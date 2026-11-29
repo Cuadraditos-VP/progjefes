@@ -142,9 +142,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   apellido del usuario (`btnMiAlmanaque`) que abre su almanaque; el admin no lo ve.
 - Copia de los meses en el celular (cajeros `cajTurnos:<mes>`, jefes `ctFb:<mes>`) para abrir al
   instante y sin internet; solo en registrados/admin y se borra si el admin libera el celular.
-- Colores de celdas: ámbar = cambio solo en este celular; azul = publicado. **El usuario común ve el azul solo en su
-  propia fila** (lo que publicó él o le cambió el admin/División); en las demás ve el turno nuevo sin marca (a pedido de
-  Guillermo, para no ensuciar la grilla). El ámbar sí en cualquier fila. El admin ve todo como siempre (`cellMark`).
+- Colores de celdas: ámbar = cambio solo en este celular; azul = publicado. **Todos ven el azul en todas las filas** (el 17/11 se había dejado solo en la fila propia; a pedido de
+  Guillermo se volvió a poner el 29/11, solo en jefes: en cajeros sigue solo en la fila propia). El ámbar también en cualquier fila (`cellMark`).
   En su propia fila, lo que oficializó el admin o la División (igual a lo oficial pero distinto de la inicial) va con
   esquinita **verde** (`ofi` → clase `oficial`) y lo que publicó él, azul (a pedido de Guillermo, para distinguirlos).
 - **Colores fijos** (a pedido de Guillermo): la app se ve igual con el celular en modo claro u oscuro

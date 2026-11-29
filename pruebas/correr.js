@@ -223,7 +223,7 @@ function chequear(nombre, cond, detalle) {
       chequear("con el celular del otro cerrado, el que confirmó ve las dos filas", (await verE(A)) === espE, await verE(A));
       chequear("con el celular del otro cerrado, un tercero ve las dos filas", (await verE(C)) === espE, await verE(C));
       const colE = await C.evaluate(([s, t]) => cellMark(t.e, t.d), [s, t]);
-      chequear("la fila del otro (publicada) se ve sin marca para un tercero (ni azul ni ámbar)", colE === "", colE);
+      chequear("la fila del otro (publicada) se ve en azul para un tercero", colE === "pub", colE);
       const colEA = await A.evaluate(([s, t]) => cellMark(s.a, t.d), [s, t]);
       chequear("en su propia fila sí la ve en azul", colEA === "pub", colEA);
       await C.evaluate(() => cerrarAvisos()); await A.evaluate(() => cerrarAvisos());
@@ -511,7 +511,7 @@ function chequear(nombre, cond, detalle) {
       chequear("lo del admin manda: C lo ve", (await C.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5])) === c2, await C.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5]));
       chequear("y A también", (await A.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5])) === c2, await A.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5]));
       chequear("al dueño le queda marcado en verde en su fila (lo oficializó el admin)", await A.evaluate(([s, d5]) => markClass(s.a, d5) === "oficial", [s, d5]));
-      chequear("a los demás les aparece sin marca", await C.evaluate(([s, d5]) => markClass(s.a, d5) === "", [s, d5]));
+      chequear("a los demás les aparece en azul", await C.evaluate(([s, d5]) => markClass(s.a, d5) === "changed", [s, d5]));
       await A.evaluate(() => cerrarAvisos());
       // A lo vuelve a cambiar: al admin le llega un aviso
       await AD.evaluate(() => cerrarAvisos());

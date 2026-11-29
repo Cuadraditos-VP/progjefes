@@ -691,6 +691,26 @@ function chequear(nombre, cond, detalle) {
         await A.evaluate(([s, d]) => { openShiftPicker(s.a, d); document.getElementById("restoreShift").click(); }, [s, pq.d]);
         await wait(800);
       }
+      // Caso Sattler: con una versión vieja de la app cambió a mano después de pedir y el pedido quedó colgado
+      const pc = await A.evaluate(s => new Promise(res => {
+        const d = [...Array(DAYS).keys()].reverse().find(x => !diaPasado(x) && !pedidoDe(people[s.a].id, x) && trabaja(actualDe(s.a, x)) && puedeEditar(s.a, x));
+        if (d == null) return res(null);
+        const id = pedDocId(currentMes, people[s.a].id, d);
+        const data = { mes: currentMes, id: String(people[s.a].id), name: people[s.a].name, dia: d + 1, quiere: "*", acepta: ["*"], ofrece: actualDe(s.a, d), t: Date.now() };
+        pedidosDocs[id] = data;
+        fbDb.collection(PED_COLLECTION).doc(id).set(data).then(() => res({ d, id }), () => res(null));
+      }), s);
+      if (pc) {
+        await wait(1200);
+        chequear("(pedido colgado) el otro celular ve el pedido", await B.evaluate(([s, pc]) => !!pedidoDe(people[s.a].id, pc.d), [s, pc]));
+        // Como la versión vieja: cambia el turno sin quitar el pedido
+        await A.evaluate(([s, d]) => { const c = actualDe(s.a, d) === "N" ? "T" : "N"; people[s.a].codes[d] = c; saveEdit(s.a, d, c); refreshAfterEdit(); }, [s, pc.d]);
+        await wait(2500);
+        chequear("si el dueño cambió ese día después de pedir (versión vieja), el pedido ya no se ve", !(await B.evaluate(([s, pc]) => !!pedidoDe(people[s.a].id, pc.d), [s, pc])));
+        chequear("y se borra de Firebase solo", !((be.st["pedidos_" + APP] || {})[pc.id]), (be.st["pedidos_" + APP] || {})[pc.id]);
+        await A.evaluate(([s, d]) => { openShiftPicker(s.a, d); document.getElementById("restoreShift").click(); }, [s, pc.d]);
+        await wait(800);
+      }
     }
 
     console.log("\nCelda del franco ofrecido");

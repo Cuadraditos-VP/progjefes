@@ -2457,9 +2457,9 @@
       if (viewMode === "division") return D_MARKS[pi + ":" + di] || "";
       if (viewMode === "cj" && CJ_MARKS[pi + ":" + di]) return CJ_MARKS[pi + ":" + di] === "propio" ? "cjp" : "cj";
       const shown = (codesFor(pi)[di] || "");
-      // El usuario común solo ve el azul en su propia fila (en las demás, el turno nuevo sin marca);
-      // el ámbar (lo que cambió en su celular) lo ve en cualquier fila. El admin ve todo.
-      const azul = !(viewMode === "actual" && currentUser !== "ADMIN" && !esMiFila(people[pi] || {})) ? "pub" : "";
+      // Todos ven el azul en todas las filas (a pedido de Guillermo se volvió a poner; el 17/11 se había
+      // dejado solo en la fila propia). El ámbar (lo que cambió en su celular) también en cualquier fila.
+      const azul = "pub";
       // Distinto de lo oficial: azul si ya está publicado por su dueño, ámbar si es solo de este celular
       if (viewMode === "actual" && shown !== ((ORIGINAL_CODES[pi] || [])[di] || ""))
         return propCode(currentMes, (people[pi] || {}).id, di) === shown || ACU_CELDAS[(people[pi] || {}).id + ":" + di] === shown ? azul : "own";

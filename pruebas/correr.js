@@ -1717,6 +1717,11 @@ function chequear(nombre, cond, detalle) {
       await X2.fill("#yoClave", "5151"); await X2.click("#yoLegajoSi"); await wait(3000);
       chequear("desde otro aparato (otro usuario de Windows) entra con legajo y clave y ya es División",
         (await X2.evaluate(() => miLegajo === "99001" && document.body.classList.contains("is-division"))));
+      const lxe = await AD.evaluate(() => { document.getElementById("btnCelulares").click(); const l = document.getElementById("extrasList");
+        const row = [...l.querySelectorAll(".acu-row")].find(r => r.textContent.includes("99001"));
+        const r = { oculto: !!row && row.offsetParent === null, ver: (l.querySelector(".extras-ver") || {}).textContent || "" };
+        document.getElementById("closeCelulares").click(); return r; });
+      chequear("cuando ya entró, no queda como pendiente: se esconde en \"Ya entraron: 1 · ver\"", lxe.oculto && /Ya entraron: 1/.test(lxe.ver), lxe);
       await AD.evaluate(() => { window.confirm = () => true; document.getElementById("btnCelulares").click();
         const row = [...document.querySelectorAll("#extrasList .acu-row")].find(r => r.textContent.includes("99001"));
         row.querySelector("button").click(); document.getElementById("closeCelulares").click(); });

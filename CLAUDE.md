@@ -114,6 +114,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Pedido y cambio a mano** (a pedido de Guillermo): si el dueño cambia a mano su propio turno de un día en el que tiene un
   pedido sin cerrar (elegir otro turno, borrar o Restaurar en el cuadro del turno), el pedido se quita solo y le sale un cartelito
   (`quitarPedidoAlCambiar`). Los acordados, autorizados y rechazados no se tocan.
+  **Pedido colgado** (caso Sattler, cambió con una versión vieja): si el dueño publicó en su fila un turno de ese día distinto de lo que
+  ofrecía y **después** de pedir (`propios_*.t` > `t` del pedido), el pedido cuenta como vencido para todos (`pedidoColgado`, dentro de
+  `pedidoVencido`) y el celular del dueño o el admin lo borra de Firebase (`limpiarColgados`, desde `rebuildPedidos`).
   Los cambios vencen el mismo día: hoy y los días pasados quedan grises en el banco (`diaPasado`),
   y los pedidos sin acordar de hoy desaparecen (`pedidoVencido`). El banco arranca en mañana.
   Excepción: la División y el admin sí pueden tocar hoy en el banco (para un cambio de palabra).

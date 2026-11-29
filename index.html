@@ -5169,10 +5169,33 @@
       const m = /^(\d{4})-(\d{2})$/.exec(String(d && d.mes || ""));
       if (!m || !d.dia) return false;
       const h = hoyFecha();
-      return new Date(+m[1], +m[2] - 1, +d.dia) <= new Date(h.getFullYear(), h.getMonth(), h.getDate());
+      return new Date(+m[1], +m[2] - 1, +d.dia) <= new Date(h.getFullYear(), h.getMonth(), h.getDate()) || pedidoColgado(d);
+    }
+    // Pedido colgado (caso Sattler): el dueño cambió a mano su turno de ese día DESPUÉS de pedir y ya no tiene
+    // lo que ofrecía (con una versión vieja de la app, que no lo quitaba sola). No se muestra más, como un vencido,
+    // y el celular del dueño o el admin lo borra de Firebase (limpiarColgados).
+    function pedidoColgado(d) {
+      if (!d || !d.quiere || cerrado(d) || d.estado === "rechazado" || !d.dia) return false;
+      const pr = propDe(d.mes, d.id), k = "d" + (Number(d.dia) - 1);
+      if (!pr || !pr.edits || !Object.prototype.hasOwnProperty.call(pr.edits, k)) return false;
+      const tm = Number((pr.t && pr.t[k]) || 0);
+      if (!tm || tm <= Number(d.t || 0)) return false;
+      return normCode(pr.edits[k]) !== String(d.ofrece || "").toUpperCase();
+    }
+    const colgadosBorrados = {};
+    function limpiarColgados() {
+      if (!fbDb || !fbReady) return;
+      Object.keys(pedidosDocs).forEach(id => {
+        const d = pedidosDocs[id];
+        if (colgadosBorrados[id] || !pedidoColgado(d)) return;
+        if (!(currentUser === "ADMIN" || (miLegajo && String(d.id) === String(miLegajo)))) return;
+        colgadosBorrados[id] = true;
+        fbDb.collection(PED_COLLECTION).doc(id).delete().catch(() => { delete colgadosBorrados[id]; });
+      });
     }
     function rebuildPedidos() {
       PED_REF = {};
+      try { limpiarColgados(); } catch (e) {}
       // Sin nombre elegido no se ven los pedidos de los demás
       if (!veCambiosAjenos()) { PED_CODES = people.map(() => Array(DAYS).fill("")); return; }
       PED_CODES = people.map((p, pi) => {

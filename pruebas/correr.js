@@ -914,6 +914,15 @@ function chequear(nombre, cond, detalle) {
       const e1 = await verEtapa();
       chequear("etapa 1 (de práctica): sin Cambios ni ⬆ Publicar, con ☰ (feriados y colores)", !e1.cambios && !e1.pub && e1.menu, e1);
       chequear("etapa 1: en D no se ve el acuerdo sin avalar y tocar la celda la cambia a mano", e1.marca !== "dacu" && e1.picker && !e1.lista, e1);
+      // Etapa 1: igual ve las rayitas de los pedidos sin acordar y, al tocarlas, el pedido (solo mirar, sin Autorizar)
+      const e1p = await D.evaluate(() => { const td = document.querySelector("td.prop, td.prop-sirve, td.prop-mio");
+        if (!td) return { hay: false };
+        td.click(); const ov = document.getElementById("pedidoOverlay");
+        const r = { hay: true, abre: ov.classList.contains("open"), autorizar: !!ov.querySelector(".ped-div"),
+          meSirve: [...ov.querySelectorAll("button")].some(b => /Me sirve/.test(b.textContent) && b.offsetParent),
+          mano: !!ov.querySelector(".ped-mano"), txt: document.getElementById("pedidoBody").textContent.slice(0, 80) };
+        closePedido(); return r; });
+      chequear("etapa 1: ve la rayita del pedido y al tocarla lo muestra (sin Autorizar ni Me sirve)", e1p.hay && e1p.abre && !e1p.autorizar && !e1p.meSirve && e1p.mano, e1p);
       await ponerEtapa();
       const e2 = await verEtapa();
       chequear("etapa 2: vuelven ⬆ Publicar, Cambios y el acuerdo, sin 🖨 Ticket", e2.cambios && e2.pub && e2.marca === "dacu" && e2.lista && !e2.ticket, e2);

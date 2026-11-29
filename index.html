@@ -3848,7 +3848,7 @@
       const etapaAntes = document.body.classList.contains("div-sin-cambios");
       document.body.classList.toggle("div-sin-cambios", divSinCambios());
       if (etapaAntes !== divSinCambios() && vistaD) { try { rebuildDMarks(); refreshAfterEdit(); } catch (e) {} }
-      if (divSinCambios()) ["bancoOverlay", "pedidoOverlay", "acuerdosOverlay", "palabraOverlay"].forEach(id => {
+      if (divSinCambios()) ["bancoOverlay", "acuerdosOverlay", "palabraOverlay"].forEach(id => {
         const el = document.getElementById(id); if (el) el.classList.remove("open");
       });
       revisarOperador();
@@ -5400,7 +5400,7 @@
     }
     // En la grilla (A y D): "prop-sirve" (verde), "prop" (gris) o "prop-mio" (★ en tu pedido). Hoy y lo pasado, nada.
     function propClase(pi, di) {
-      if ((viewMode !== "actual" && viewMode !== "division") || !veCambiosAjenos() || diaPasado(di) || divSinCambios()) return "";
+      if ((viewMode !== "actual" && viewMode !== "division") || !veCambiosAjenos() || diaPasado(di)) return "";
       const x = propuestaEn(pi, di, viewMode === "actual" ? miPersona() : null);
       return !x ? "" : x.mio ? "prop-mio" : x.sirve ? "prop-sirve" : "prop";
     }
@@ -5783,16 +5783,18 @@
     function openPedido(pi, di) {
       const p = people[pi];
       if (!p) return;
-      if (divSinCambios()) { openShiftPicker(pi, di); return; }   // División en etapa 1: sin pedidos
+      // División en etapa 1: ve los pedidos (solo mirar: sin autorizar ni responder)
+      const soloVer = divSinCambios();
       if (!veCambiosAjenos()) { openYo(); return; }
       const diTocado = di;
       if (!pedidoDe(p.id, di) && refDia(pi, di) != null) di = refDia(pi, di);
       const recienAbierto = !(pedidoOverlay.classList.contains("open") && pedPi === pi && pedDi === di);
       pedPi = pi; pedDi = di; pedDiTocado = diTocado;
       if (recienAbierto) setTimeout(() => verificarPedido(pi, di), 0);
-      const me = miPersona();
+      const me = soloVer ? null : miPersona();
       const esMio = me && me.pi === pi;
       const ped = pedidoDe(p.id, di);
+      if (soloVer && !ped) { openShiftPicker(pi, diTocado); return; }
       const ofrece = oficialDe(pi, di);
       const body = document.getElementById("pedidoBody");
       const grid = document.getElementById("pedidoGrid");
@@ -6005,7 +6007,7 @@
         }
       }
       // División (o admin): puede autorizarlo sin que haya otro que cambie
-      if (puedeAutorizar()) agregarAutorizar(body, pi, di, ped);
+      if (puedeAutorizar() && !soloVer) agregarAutorizar(body, pi, di, ped);
       // En la vista D, desde el pedido también se puede cambiar el turno a mano
       // (y en A, si se abrió tocando la propuesta en la grilla)
       if (ped && !pedidosMode && (vistaD ? (soyDivision() || currentUser === "ADMIN") : viewMode === "actual")) {
@@ -7114,8 +7116,7 @@
     let acuFiltro = null;
     function abrirCeldaD(pi, di) {
       const ks = D_KEYS[pi + ":" + di];
-      if (divSinCambios()) { openShiftPicker(pi, di); return; }
-      if (!ks || !ks.length) {
+      if (!ks || !ks.length || divSinCambios()) {
         // Un pedido sin acordar abre el pedido (para verlo o autorizarlo); si no, se cambia a mano
         if (people[pi] && propClase(pi, di)) openPedido(pi, di); else openShiftPicker(pi, di);
         return;

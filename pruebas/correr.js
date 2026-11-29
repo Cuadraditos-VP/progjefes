@@ -495,6 +495,7 @@ function chequear(nombre, cond, detalle) {
       await A.evaluate(([s, d5, c]) => { openShiftPicker(s.a, d5); applyShift(c); }, [s, d5, c1]);
       await wait(2500);
       chequear("el admin ve lo que publicó A", (await AD.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5])) === c1);
+      chequear("y al admin le aparece en azul (lo cambió el dueño, no es oficial)", await AD.evaluate(([s, d5]) => markClass(s.a, d5) === "changed", [s, d5]));
       // El admin lo cambia (sin descartar al tocarlo) y publica
       await AD.evaluate(([s, d5, c]) => { window.confirm = () => false; openShiftPicker(s.a, d5); applyShift(c); }, [s, d5, c2]);
       const pend = await AD.evaluate(() => document.getElementById("btnPublish").textContent);
@@ -511,6 +512,7 @@ function chequear(nombre, cond, detalle) {
       chequear("lo del admin manda: C lo ve", (await C.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5])) === c2, await C.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5]));
       chequear("y A también", (await A.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5])) === c2, await A.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5]));
       chequear("al dueño le queda marcado en verde en su fila (lo oficializó el admin)", await A.evaluate(([s, d5]) => markClass(s.a, d5) === "oficial", [s, d5]));
+      chequear("al admin también le aparece en verde (ya es oficial)", await AD.evaluate(([s, d5]) => markClass(s.a, d5) === "oficial", [s, d5]));
       chequear("a los demás les aparece en azul", await C.evaluate(([s, d5]) => markClass(s.a, d5) === "changed", [s, d5]));
       await A.evaluate(() => cerrarAvisos());
       // A lo vuelve a cambiar: al admin le llega un aviso

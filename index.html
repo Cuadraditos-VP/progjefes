@@ -2465,8 +2465,8 @@
         return propCode(currentMes, (people[pi] || {}).id, di) === shown || ACU_CELDAS[(people[pi] || {}).id + ":" + di] === shown ? azul : "own";
       const ini = INITIAL_CODES[pi];
       // En su propia fila, el usuario común ve en verde lo que oficializó el admin o la División
-      // (y en azul lo que publicó él), para distinguirlos
-      if (ini && shown !== (ini[di] || "")) return viewMode === "actual" && currentUser !== "ADMIN" && esMiFila(people[pi] || {}) ? "ofi" : azul;
+      // (y en azul lo que publicó él), para distinguirlos. El admin lo ve así en todas las filas.
+      if (ini && shown !== (ini[di] || "")) return viewMode === "actual" && (currentUser === "ADMIN" || esMiFila(people[pi] || {})) ? "ofi" : azul;
       return "";
     }
     function markClass(pi, di) {

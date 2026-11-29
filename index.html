@@ -8590,15 +8590,22 @@
         if (celularesOverlay.classList.contains("open")) renderExtras();
       }, err => console.warn("Legajos sin programación:", err));
     }
+    // Los legajos agregados: arriba solo los que todavía no entraron (pendientes); los que ya entraron
+    // quedan escondidos detrás de "Ya entraron: N · ver" (a pedido de Guillermo, para que no parezcan pendientes)
+    let extrasVerEntraron = false;
     function renderExtras() {
       const list = document.getElementById("extrasList");
       if (!list) return;
       list.innerHTML = "";
+      const yaEntro = k => Object.values(celularesDocs).some(c => c && String(c.id) === k);
+      const entraron = document.createElement("div");
+      entraron.className = "extras-entraron";
+      let nEntraron = 0;
       Object.keys(extrasDocs).filter(k => extrasDocs[k])
         .sort((a, b) => String(extrasDocs[a].name || "").localeCompare(String(extrasDocs[b].name || "")))
         .forEach(k => {
           const d = extrasDocs[k];
-          const entro = Object.values(celularesDocs).some(c => c && String(c.id) === k);
+          const entro = yaEntro(k);
           const row = document.createElement("div");
           row.className = "acu-row extra-row";
           row.innerHTML = '<div class="acu-top"><span>' + escH(d.name || k) + ' · ' + escH(k) + '</span></div>' +
@@ -8607,8 +8614,9 @@
           const bq = document.createElement("button");
           bq.type = "button"; bq.className = "ped-act sec"; bq.textContent = "Quitar";
           bq.addEventListener("click", () => {
-            if (!confirm("¿Quitar el legajo " + k + " (" + (d.name || k) + ")?\n\nYa no va a poder entrar con su legajo. " +
-              (entro ? "Si ya entró, liberalo también más abajo." : ""))) return;
+            if (!confirm("¿Quitar el legajo " + k + " (" + (d.name || k) + ")?\n\n" +
+              (entro ? "Los aparatos donde ya entró siguen andando, pero desde un aparato nuevo ya NO va a poder entrar con su legajo. Para dejarlo afuera del todo, liberalo también más abajo."
+                : "Ya no va a poder entrar con su legajo."))) return;
             const prev = extrasDocs[k];
             delete extrasDocs[k]; renderExtras();
             // Si está en la programación de algún mes, se le saca solo la marca (el nombre sigue en el padrón)
@@ -8618,8 +8626,17 @@
               .catch(() => { extrasDocs[k] = prev; renderExtras(); alert("No se pudo quitar. Revisá la conexión."); });
           });
           row.querySelector(".acu-top").appendChild(bq);
-          list.appendChild(row);
+          if (entro) { nEntraron++; entraron.appendChild(row); } else list.appendChild(row);
         });
+      if (nEntraron) {
+        const ver = document.createElement("button");
+        ver.type = "button"; ver.className = "extras-ver";
+        ver.style.cssText = "display:block;margin:0 0 6px;padding:2px 4px;border:0;background:none;color:#64748b;font-size:0.74rem;text-decoration:underline;cursor:pointer";
+        ver.textContent = "Ya entraron: " + nEntraron + " · " + (extrasVerEntraron ? "ocultar" : "ver");
+        ver.addEventListener("click", () => { extrasVerEntraron = !extrasVerEntraron; renderExtras(); });
+        entraron.style.display = extrasVerEntraron ? "" : "none";
+        list.appendChild(ver); list.appendChild(entraron);
+      }
     }
     document.getElementById("btnAgregarLeg").addEventListener("click", async () => {
       if (currentUser !== "ADMIN") return;

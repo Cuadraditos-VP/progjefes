@@ -74,6 +74,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   (`btnAgregarLeg`, `extrasList`, `startExtras`/`renderExtras`) agrega legajo + nombre a `padron_*` con `extra: true`. Entran con legajo y
   clave como cualquiera (desde cualquier aparato o usuario de Windows), sin fila en la grilla, y el admin los hace División con 👑.
   "Quitar" borra el doc del padrón (si está en la programación, solo le saca `extra`). No necesita reglas nuevas.
+  La lista muestra arriba solo los que **todavía no entraron**; los que ya entraron van escondidos detrás de "Ya entraron: N · ver"
+  (`extrasVerEntraron`, a pedido de Guillermo: le parecían pendientes y los quitaba). Ojo: si se quita uno que ya entró, sus aparatos
+  siguen andando pero desde uno nuevo "¿Quién sos?" dice que el legajo no existe (caso Guille D): hay que volver a agregarlo.
 - **Externos**: entran con un link de invitación del admin (Celulares → Invitar, colección
   `invitados_jefes`). No reservan legajo, no tienen fila propia (no publican ni piden cambios).
   El código de la invitación es de 3 cifras (`codigoInvitacionLibre`, no repite uno existente; a pedido de Guillermo).

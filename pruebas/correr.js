@@ -513,7 +513,7 @@ function chequear(nombre, cond, detalle) {
       chequear("y A también", (await A.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5])) === c2, await A.evaluate(([s, d5]) => people[s.a].codes[d5], [s, d5]));
       chequear("al dueño le queda marcado en verde en su fila (lo oficializó el admin)", await A.evaluate(([s, d5]) => markClass(s.a, d5) === "oficial", [s, d5]));
       chequear("al admin también le aparece en verde (ya es oficial)", await AD.evaluate(([s, d5]) => markClass(s.a, d5) === "oficial", [s, d5]));
-      chequear("a los demás les aparece en azul", await C.evaluate(([s, d5]) => markClass(s.a, d5) === "changed", [s, d5]));
+      chequear("a los demás también les aparece en verde (ya es oficial)", await C.evaluate(([s, d5]) => markClass(s.a, d5) === "oficial", [s, d5]));
       await A.evaluate(() => cerrarAvisos());
       // A lo vuelve a cambiar: al admin le llega un aviso
       await AD.evaluate(() => cerrarAvisos());
@@ -1187,6 +1187,8 @@ function chequear(nombre, cond, detalle) {
         chequear("el admin lo pasa a lo oficial (las dos filas)", codDe(s.ida, dR) === yR && codDe(s.idb, dR) === xR, [codDe(s.ida, dR), codDe(s.idb, dR)]);
         const mAd = [await A.evaluate(([s, d]) => markClass(s.a, d), [s, dR]), await B.evaluate(([s, d]) => markClass(s.b, d), [s, dR])];
         chequear("y A y B lo ven en verde en su fila", mAd.join() === "oficial,oficial", mAd);
+        const mC = await C.evaluate(([s, d]) => [markClass(s.a, d), markClass(s.b, d)], [s, dR]);
+        chequear("y un tercero también lo ve en verde en las dos filas", mC.join() === "oficial,oficial", mC);
         const btAd2 = await AD.evaluate(() => { renderAcuerdos(); return [...document.querySelectorAll("#acuerdosList button")].map(b => b.textContent); });
         chequear("después al admin le dice \"En lo oficial ✓\"", btAd2.includes("En lo oficial ✓"), btAd2);
         await A.evaluate(() => cerrarAvisos()); await B.evaluate(() => cerrarAvisos());

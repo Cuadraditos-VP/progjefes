@@ -150,9 +150,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   instante y sin internet; solo en registrados/admin y se borra si el admin libera el celular.
 - Colores de celdas: ámbar = cambio solo en este celular; azul = publicado. **Todos ven el azul en todas las filas** (el 17/11 se había dejado solo en la fila propia; a pedido de
   Guillermo se volvió a poner el 29/11, solo en jefes: en cajeros sigue solo en la fila propia). El ámbar también en cualquier fila (`cellMark`).
-  En su propia fila, lo que oficializó el admin o la División (igual a lo oficial pero distinto de la inicial) va con
+  Lo que oficializó el admin o la División (igual a lo oficial pero distinto de la inicial) va con
   esquinita **verde** (`ofi` → clase `oficial`) y lo que publicó él, azul (a pedido de Guillermo, para distinguirlos).
-  **El admin** en la vista A lo ve igual en todas las filas: verde = oficial, azul = lo cambió el dueño (a pedido de Guillermo, 29/11).
+  **Todos lo ven así en todas las filas** (el admin desde el 29/11, todos desde el 30/11, a pedido de Guillermo; en cajeros todavía no): verde = oficial, azul = lo cambió el dueño.
 - **Colores fijos** (a pedido de Guillermo): la app se ve igual con el celular en modo claro u oscuro
   (`<meta name="color-scheme" content="only light">` y `color-scheme: only light` en `:root`), para que Chrome/Samsung no la oscurezcan.
 - **Nube del iPhone**: el iPhone nuevo pone un difuminado debajo de la hora que tapaba los botones de arriba. En

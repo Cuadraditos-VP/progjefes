@@ -1934,7 +1934,7 @@
         <h3>Cambios acordados</h3>
         <button class="close-btn" id="closeAcuerdos" title="Cerrar">×</button>
       </div>
-      <p style="font-size:0.75rem;color:#64748b;margin:-6px 0 6px">Cambios que los jefes cerraron entre ellos. Ya los ven todos (cada uno lo tiene en su fila). Para que queden en lo oficial, cambialos en la grilla, tocá ⬆ Publicar y después "Ya lo pasé".</p>
+      <p style="font-size:0.75rem;color:#64748b;margin:-6px 0 6px">Cambios que los jefes cerraron entre ellos. Ya los ven todos (cada uno lo tiene en su fila). Para que queden en lo oficial, tocá "Pasar a lo oficial".</p>
       <div id="acuerdosList"></div>
     </div>
   </div>
@@ -7149,9 +7149,19 @@
       renderAcuerdos();
     }
     // División: pasa un acuerdo a lo oficial (las celdas de los dos) y lo marca como pasado
+    // Si lo oficial ya tiene las celdas del acuerdo
+    function acuerdoEnOficial(a) {
+      const cambios = cambiosDeAcuerdo(a);
+      if (!cambios) return false;
+      return cambios.every(c => {
+        const pi = people.findIndex(p => String(p.id) === String(c.id));
+        return pi < 0 || oficialDe(pi, c.di) === String(c.code || "").toUpperCase();
+      });
+    }
     async function oficializarAcuerdo(k, a) {
       const cambios = cambiosDeAcuerdo(a);
-      if (!cambios || !soyDivision() || !FB_MESES[currentMes]) return;
+      if (!cambios || !puedeAutorizar() || !FB_MESES[currentMes]) return;
+      const adm = currentUser === "ADMIN";
       const lineas = cambios.map(c => {
         const pi = people.findIndex(p => String(p.id) === String(c.id));
         return "• " + (pi >= 0 ? people[pi].name : c.id) + " el " + (c.di + 1) + ": " + ((pi >= 0 && oficialDe(pi, c.di)) || "vacío") + " → " + (c.code || "vacío");
@@ -7159,17 +7169,19 @@
       if (!confirm("¿Pasar este cambio a lo oficial?\n\n" + lineas.join("\n") + "\n\nLo ven todos y a los dos les llega un aviso.")) return;
       const choques = cambios.filter(c => { const pub = propCode(currentMes, c.id, c.di); return pub != null && pub !== c.code; });
       const nom = nombreAutorizante();
-      a.pasado = true; a.pasadoPor = nom;
+      // El admin no deja nombre (a los dos les dice "El admin")
+      const prevPasado = !!a.pasado;
+      a.pasado = true; if (!adm) a.pasadoPor = nom;
       renderAcuerdos(); updatePedidosBar();
       if (vistaD) refreshAfterEdit();
       try {
         await publicarCeldas(cambios.map(c => ({ id: String(c.id), di: c.di, code: c.code })), 2,
-          tx => tx.update(fbDb.collection(PED_COLLECTION).doc(k), { pasado: true, pasadoPor: nom }));
+          tx => tx.update(fbDb.collection(PED_COLLECTION).doc(k), adm ? { pasado: true } : { pasado: true, pasadoPor: nom }));
         choques.forEach(c => descartarPropio(currentMes, String(c.id), c.di, true));
         regDiv("pasa", "Pasó a lo oficial el cambio acordado del " + diaMesTxt(a.dia) + " (" + lineas.map(x => x.replace(/^• /, "")).join("; ") + ")");
         showShareToast("Listo: el cambio pasó a lo oficial.");
       } catch (err) {
-        a.pasado = false; delete a.pasadoPor;
+        a.pasado = prevPasado; if (!adm || !prevPasado) delete a.pasadoPor;
         renderAcuerdos(); updatePedidosBar();
         if (vistaD) refreshAfterEdit();
         errDivision(err, "pasarlo a lo oficial");
@@ -7370,14 +7382,15 @@
           list.appendChild(row);
           return;
         }
+        // Admin: lo pasa a lo oficial de verdad (antes "Ya lo pasé" solo lo marcaba y lo oficial no cambiaba:
+        // caso Nemaric/Paz, se veía avalado en la D pero seguía en azul). Si quedó marcado sin estar en lo oficial,
+        // se puede volver a pasar.
+        const yaOfi = !!a.pasado && acuerdoEnOficial(a);
         const b = document.createElement("button");
-        b.type = "button"; b.className = "ped-act" + (a.pasado ? " sec" : "");
-        b.textContent = a.pasado ? "Pasado ✓" : "Ya lo pasé";
-        b.addEventListener("click", () => {
-          a.pasado = !a.pasado;
-          renderAcuerdos(); updatePedidosBar();
-          fbDb.collection(PED_COLLECTION).doc(k).update({ pasado: a.pasado }).catch(errPed);
-        });
+        b.type = "button"; b.className = "ped-act" + (yaOfi ? " sec" : "");
+        b.textContent = yaOfi ? "En lo oficial ✓" : "Pasar a lo oficial";
+        b.disabled = yaOfi;
+        b.addEventListener("click", () => oficializarAcuerdo(k, a));
         const del = document.createElement("button");
         del.type = "button"; del.className = "ped-act sec"; del.textContent = "Eliminar";
         del.addEventListener("click", () => {

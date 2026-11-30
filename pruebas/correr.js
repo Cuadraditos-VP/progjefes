@@ -1111,6 +1111,8 @@ function chequear(nombre, cond, detalle) {
       chequear("en D, el acuerdo pasado a lo oficial pasa a avalado (en otro color)",
         (await D.evaluate(([s]) => [cellMark(s.a, s.d), cellMark(s.b, s.d), document.querySelectorAll("td.davalado").length > 0], [s])).join() === "daval,daval,true",
         await D.evaluate(([s]) => [cellMark(s.a, s.d), cellMark(s.b, s.d)], [s]));
+      const marcasAB = [await A.evaluate(([s]) => markClass(s.a, s.d), [s]), await B.evaluate(([s]) => markClass(s.b, s.d), [s])];
+      chequear("el acuerdo avalado, A y B lo ven en verde en su fila (no en azul)", marcasAB.join() === "oficial,oficial", marcasAB);
       const avP = await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
       chequear("a B le llega que la División lo pasó a lo oficial", /La División/.test(avP) && /pasó a la programación oficial/.test(avP), avP);
       await B.evaluate(() => cerrarAvisos());

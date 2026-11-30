@@ -237,6 +237,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   cualquier aparato (`startBorrador`, `aplicarBorrador`, `borrTurno`, `borrColores`; enganchado en `saveEdit`/`removeEdit`/`saveColorOverrides`).
   En el cuadro del turno dice "✎ Lo cambió Nombre (fecha)" (`shiftBorr`, `borrQuien`). ⬆ Publicar lo saca del borrador (`borrSacar`).
   Lo que una PC tenía sin publicar de antes se sube la primera vez. El admin no lo usa. Reglas: `REGLAS-FIREBASE-BORRADOR.md`.
+  **El admin también pasa acordados a lo oficial** desde Acordados ("Pasar a lo oficial", misma `oficializarAcuerdo`, sin `pasadoPor`).
+  Antes tenía "Ya lo pasé", que solo marcaba `pasado` sin tocar lo oficial (caso Nemaric/Paz: en la D se veía avalado y a los dos
+  les seguía en azul). Si un acuerdo quedó `pasado` sin estar en lo oficial (`acuerdoEnOficial`), el botón vuelve a aparecer.
   **Lo avalado NO queda trabado** (a pedido de Guillermo, se sacó la traba): el dueño puede cambiar su turno, pedir
   cambio y responder "Me sirve" con las reglas de siempre, y la app no le menciona a la División.
 - **Uso de la app** (en Celulares, solo el admin): cada celular registrado suma 1 en su doc de `yo_*` (`ab`, y `ult` =

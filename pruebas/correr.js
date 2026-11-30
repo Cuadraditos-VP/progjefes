@@ -1167,6 +1167,29 @@ function chequear(nombre, cond, detalle) {
         const avRA = await AD.evaluate(() => avisosAdmin().map(a => a.txt).join(" | "));
         chequear("al admin le llega que la División rechazó un cambio (con el nombre)", /rechazó el cambio/.test(avRA) && avRA.includes(nomD), avRA);
         chequear("A puede volver a pedir cambio ese día", await A.evaluate(([s, d]) => !pedidoDe(people[s.a].id, d) && marcasCerrados()[s.a + ":" + d] !== "daval" && acordadosDelDia(d).length === 0, [s, dR]));
+        // El admin pasa un acuerdo a lo oficial desde Acordados (caso Nemaric/Paz: antes "Ya lo pasé" solo lo marcaba
+        // como pasado, en la D se veía avalado y lo oficial no cambiaba, así que a los dos les seguía en azul)
+        await A.evaluate(([s, d, y]) => { pedTengoSel = actualDe(s.a, d); guardarPedido(s.a, d, [y]); closePedido(); }, [s, dR, yR]);
+        await wait(1000);
+        await B.evaluate(([s, d]) => { responderPedido(s.a, d, true); closePedido(); }, [s, dR]);
+        await wait(1000);
+        await A.evaluate(([s, d]) => { const r = pedidoDe(people[s.a].id, d).respuestas[s.idb]; confirmarAcuerdo(s.a, d, r); }, [s, dR]);
+        await wait(3000);
+        const kAd = await AD.evaluate(([s, d]) => Object.keys(pedidosDocs).find(k => { const a = pedidosDocs[k];
+          return a && a.estado === "acordado" && String(a.id) === s.ida && a.dia === d + 1; }), [s, dR]);
+        // Como quedaba con la versión vieja: marcado como pasado sin estar en lo oficial
+        await AD.evaluate(k => fbDb.collection(PED_COLLECTION).doc(k).update({ pasado: true }), kAd);
+        await wait(1500);
+        const btAd = await AD.evaluate(() => { renderAcuerdos(); return [...document.querySelectorAll("#acuerdosList button")].map(b => b.textContent); });
+        chequear("si quedó marcado como pasado sin estar en lo oficial, el admin tiene \"Pasar a lo oficial\"", btAd.includes("Pasar a lo oficial") && !btAd.includes("Ya lo pasé"), btAd);
+        await AD.evaluate(k => { const orig = window.confirm; window.confirm = () => true; oficializarAcuerdo(k, pedidosDocs[k]); window.confirm = orig; }, kAd);
+        await wait(3500);
+        chequear("el admin lo pasa a lo oficial (las dos filas)", codDe(s.ida, dR) === yR && codDe(s.idb, dR) === xR, [codDe(s.ida, dR), codDe(s.idb, dR)]);
+        const mAd = [await A.evaluate(([s, d]) => markClass(s.a, d), [s, dR]), await B.evaluate(([s, d]) => markClass(s.b, d), [s, dR])];
+        chequear("y A y B lo ven en verde en su fila", mAd.join() === "oficial,oficial", mAd);
+        const btAd2 = await AD.evaluate(() => { renderAcuerdos(); return [...document.querySelectorAll("#acuerdosList button")].map(b => b.textContent); });
+        chequear("después al admin le dice \"En lo oficial ✓\"", btAd2.includes("En lo oficial ✓"), btAd2);
+        await A.evaluate(() => cerrarAvisos()); await B.evaluate(() => cerrarAvisos());
       }
       await D.evaluate(() => document.getElementById("closeAcuerdos").click());
       // La División cambia a mano un turno de otro en la D y lo publica con su ⬆ Publicar

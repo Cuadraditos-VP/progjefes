@@ -4609,6 +4609,8 @@
     // El cuadro del turno y el almanaque de cada uno
     deslizarParaCerrar("shiftOverlay", () => document.getElementById("closeShift").click());
     deslizarParaCerrar("personOverlay", () => document.getElementById("closePersonCal").click());
+    // El banco de cambios (a pedido de Guillermo)
+    deslizarParaCerrar("bancoOverlay", () => document.getElementById("closeBanco").click());
 
     // Hora de cada cambio personal, por legajo:día (para que el admin vea el último en "CJ")
     function editTimesKey(mes) { return "ctEditTimes:" + mes; }

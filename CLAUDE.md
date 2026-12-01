@@ -280,3 +280,11 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Ese cartel solo sale si recién se tocó entrar con Google (`sessionStorage` `probandoGoogle`).
 - Al escribir en Firestore, actualizar solo los campos propios (ej. `respuestas.<legajo>`)
   para que dos celulares que escriben a la vez no se pisen.
+
+## Historias / videos de promoción (a pedido de Guillermo)
+- Formato: video vertical 1080×1920 (estado de WhatsApp / historia de Instagram), unos 30 s, escenas cortas con textos grandes.
+- Audio: el que usa siempre ("Cocotec"); él lo manda en el chat. **No subirlo al repo** (es público).
+- **Colores: menos azul y amarillo** (lo pidió con todo). Fondo oscuro neutro (grafito), acentos naranja (`#ea580c`),
+  verde y violeta. Nada de emojis amarillos (caritas, manitos, ⚡).
+- Nunca nombres ni datos reales: "un compañero", turnos de ejemplo.
+- Se arma en HTML con animaciones y se graba cuadro por cuadro con Playwright + ffmpeg (no va al repo).

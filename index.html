@@ -1707,6 +1707,37 @@
     .mi-btn { background: #0f766e; color: #fff; border-color: #0f766e; }
     /* Banco de cambios: los días sin propuestas quedan limpios */
     .bc-day .bc-cant.cero { visibility: hidden; }
+  /* Festejo de los 100 y 250 usos: lluvia de estrellas y felicitación */
+  #festejo { position: fixed; inset: 0; z-index: 99999; display: none; align-items: center; justify-content: center;
+    background: rgba(10, 15, 40, 0.55); overflow: hidden; }
+  #festejo.open { display: flex; }
+  #festejo .estrella { position: absolute; top: -60px; pointer-events: none; line-height: 1;
+    animation: festejoCae linear forwards; text-shadow: 0 0 8px rgba(255, 220, 80, 0.9); }
+  @keyframes festejoCae {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateY(calc(100vh + 120px)) rotate(var(--giro, 360deg)); opacity: 0; }
+  }
+  #festejo .festejo-card { position: relative; z-index: 2; background: #fff; color: #1f2937; border-radius: 20px;
+    padding: 26px 22px 20px; max-width: 320px; width: calc(100% - 48px); text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.35), 0 0 0 4px #FACC15; animation: festejoEntra 0.6s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes festejoEntra { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #festejo .festejo-num { font-size: 56px; font-weight: 800; color: #EAB308; line-height: 1; margin: 6px 0 2px; }
+  #festejo h2 { margin: 6px 0 8px; font-size: 22px; }
+  #festejo p { margin: 0 0 16px; font-size: 15px; line-height: 1.4; color: #374151; }
+  /* Fuegos artificiales (festejo de los 250 usos) */
+  #festejo .chispa { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+    pointer-events: none; animation: festejoChispa 1.8s cubic-bezier(.15,.7,.3,1) forwards; }
+  @keyframes festejoChispa {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    70% { opacity: 1; }
+    100% { transform: translate(var(--dx), calc(var(--dy) + 40px)) scale(0.3); opacity: 0; }
+  }
+  #festejo .cohete { position: absolute; width: 5px; height: 18px; margin-left: -2.5px; border-radius: 2px; pointer-events: none;
+    background: linear-gradient(#fff, rgba(255,200,80,0)); animation: festejoSube 0.7s ease-out forwards; }
+  @keyframes festejoSube { from { transform: translateY(0); opacity: 1; } to { transform: translateY(var(--sube)); opacity: 0.9; } }
+  #festejo button { background: #EAB308; color: #fff; border: 0; border-radius: 12px; padding: 11px 26px;
+    font-size: 16px; font-weight: 700; cursor: pointer; }
 </style>
 </head>
 <body class="month-view">
@@ -1745,6 +1776,15 @@
         <input id="importJsonFile" type="file" accept="application/json,.json" hidden>
       </div>
     </header>
+    <div id="festejo" role="dialog" aria-modal="true" aria-labelledby="festejoTit">
+      <div class="festejo-card">
+        <div style="font-size:40px" aria-hidden="true">🎉</div>
+        <div class="festejo-num">100</div>
+        <h2 id="festejoTit"></h2>
+        <p id="festejoTxt"></p>
+        <button type="button" id="festejoOk">¡Gracias!</button>
+      </div>
+    </div>
     <button type="button" id="avisoFijo" aria-live="polite"><span class="af-ico" aria-hidden="true">🔔</span><span id="avisoFijoTxt"></span></button>
     <div class="palette-overlay" id="bancoOverlay">
     <div class="palette-modal person-cal-modal" id="bancoCambios">
@@ -2972,7 +3012,7 @@
     // Antes de recargar se guarda dónde estaba la grilla, para volver ahí (no a tu grupo)
     function recargaAutomatica() {
       if (document.hidden) return; // guardada: no se recarga (ahorra lecturas de Firebase); se recarga en la próxima vuelta con la app a la vista
-      const openOverlay = document.querySelector(".palette-overlay.open:not(#opOverlay):not(#opNuevaOverlay), #loginOverlay.open");
+      const openOverlay = document.querySelector(".palette-overlay.open:not(#opOverlay):not(#opNuevaOverlay), #loginOverlay.open, #festejo.open");
       if (openOverlay) return;
       try {
         const w = document.getElementById("scheduleWrap");
@@ -8018,6 +8058,110 @@
     window.addEventListener("pageshow", revisarUso);
     window.addEventListener("focus", revisarUso);
     setInterval(revisarUso, 30 * 1000);
+    // Festejo: cuando alguien llega a los 100 y a los 250 usos de la app (ab), una lluvia de estrellas y lo felicita
+    // (una sola vez cada uno). En los 250, además, fuegos artificiales (a pedido de Guillermo).
+    const FESTEJO_USOS = 100, FESTEJOS = [100, 250];
+    let festejoNivel = 0, fuegosTimer = null;
+    function festejoKey(n) { return PROP_PREF + "Festejo" + (n || FESTEJO_USOS) + ":" + miLegajo; }
+    // festOtra: el admin le corrigió los usos con ✎ y ese festejo (100 o 250) puede volver a salir (true = el de 100, de antes)
+    function festOtraNivel(d) { return d.festOtra === true ? 100 : (Number(d.festOtra) || 0); }
+    function revisarFestejo100(d) {
+      if (!d || !miLegajo || currentUser === "ADMIN") return;
+      if (document.getElementById("festejo").classList.contains("open")) return;
+      // Sale si llegó a 100 (o 250) y no la vio (tocó el botón) en este celular, o si el admin le corrigió los usos
+      // (festOtra), o si el admin tocó 🎉 en Celulares (festPend). Las dos marcas se borran al tocar el botón (caso Sanchez).
+      const ab = Number(d.ab) || 0, otra = festOtraNivel(d);
+      let nivel = 0;
+      FESTEJOS.forEach(n => {
+        let visto = "";
+        try { visto = localStorage.getItem(festejoKey(n)) || ""; } catch (e) {}
+        if (ab >= n && (!visto || otra === n)) nivel = n; // si debe varios, sale solo el más alto
+      });
+      if (!nivel && !d.festPend) return;
+      const me = miPersona();
+      const nom = String((me && me.p.name) || d.name || "");
+      const pila = (nom.split(",")[1] || "").trim().split(/\s+/)[0]; // solo el nombre de pila: si no está, sin nombre (no "¡Felicitaciones, Redruello!")
+      // La que manda el admin con 🎉 no habla de los usos (a pedido de Guillermo)
+      festejar(pila ? pila.charAt(0).toUpperCase() + pila.slice(1).toLowerCase() : "", !nivel && !!d.festPend, nivel);
+    }
+    // Fuegos artificiales: cohetes que suben y explotan en chispas de colores, durante unos 9 segundos
+    function fuegosArtificiales(ov, pocas) {
+      const colores = ["#FACC15", "#F97316", "#EF4444", "#EC4899", "#A855F7", "#3B82F6", "#22C55E", "#FFFFFF"];
+      const total = pocas ? 3 : 16;
+      let hechos = 0;
+      const uno = () => {
+        if (!ov.classList.contains("open")) return;
+        const x = 10 + Math.random() * 80, y = 8 + Math.random() * 32; // en % de la pantalla
+        const c = document.createElement("span");
+        c.className = "cohete";
+        c.style.left = x + "vw"; c.style.top = "100vh";
+        c.style.setProperty("--sube", "-" + (100 - y) + "vh");
+        ov.appendChild(c);
+        setTimeout(() => {
+          c.remove();
+          if (!ov.classList.contains("open")) return;
+          const col = colores[Math.floor(Math.random() * colores.length)], col2 = colores[Math.floor(Math.random() * colores.length)];
+          const n = pocas ? 16 : 36, r = 110 + Math.random() * 80;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2, rr = r * (0.75 + Math.random() * 0.35);
+            const e = document.createElement("span");
+            e.className = "chispa";
+            e.style.left = x + "vw"; e.style.top = y + "vh";
+            e.style.background = i % 2 ? col : col2;
+            e.style.boxShadow = "0 0 10px 2px " + (i % 2 ? col : col2);
+            e.style.setProperty("--dx", Math.cos(a) * rr + "px");
+            e.style.setProperty("--dy", Math.sin(a) * rr + "px");
+            e.addEventListener("animationend", () => e.remove());
+            ov.appendChild(e);
+          }
+        }, 700);
+        if (++hechos < total) fuegosTimer = setTimeout(uno, 350 + Math.random() * 550);
+      };
+      fuegosTimer = setTimeout(uno, 400);
+    }
+    function festejar(nombre, delAdmin, nivel) {
+      const ov = document.getElementById("festejo");
+      if (!ov) return;
+      nivel = nivel || FESTEJO_USOS;
+      festejoNivel = delAdmin ? 0 : nivel;
+      document.getElementById("festejoTit").textContent = "¡Felicitaciones" + (nombre ? ", " + nombre : "") + "!";
+      document.getElementById("festejoTxt").textContent = delAdmin ? "Gracias por tus colaboraciones"
+        : nivel >= 250 ? "Llegaste a los 250 usos de la app. ¡Muchas gracias por tu colaboración con la aplicación!"
+        : "Llegaste a los 100 usos de la app. ¡Gracias por usarla!";
+      ov.querySelector(".festejo-num").textContent = String(nivel);
+      ov.querySelector(".festejo-num").style.display = delAdmin ? "none" : "";
+      if (fuegosTimer) { clearTimeout(fuegosTimer); fuegosTimer = null; }
+      ov.querySelectorAll(".estrella, .chispa, .cohete").forEach(e => e.remove());
+      const pocas = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const figuras = ["⭐", "🌟", "✨", "⭐", "💫"];
+      const cant = pocas ? 15 : 70;
+      for (let i = 0; i < cant; i++) {
+        const e = document.createElement("span");
+        e.className = "estrella";
+        e.textContent = figuras[i % figuras.length];
+        e.style.left = (Math.random() * 100) + "vw";
+        e.style.fontSize = (14 + Math.random() * 26) + "px";
+        e.style.animationDuration = (2.8 + Math.random() * 3) + "s";
+        e.style.animationDelay = (Math.random() * (i < cant / 2 ? 1.5 : 5)) + "s";
+        e.style.setProperty("--giro", (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 360) + "deg");
+        e.addEventListener("animationend", () => e.remove());
+        ov.appendChild(e);
+      }
+      ov.classList.add("open");
+      if (!delAdmin && nivel >= 250) fuegosArtificiales(ov, pocas);
+      try { if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 200]); } catch (e) {}
+    }
+    document.getElementById("festejoOk").addEventListener("click", () => {
+      const ov = document.getElementById("festejo");
+      ov.classList.remove("open");
+      if (fuegosTimer) { clearTimeout(fuegosTimer); fuegosTimer = null; }
+      ov.querySelectorAll(".estrella, .chispa, .cohete").forEach(e => e.remove());
+      // Recién acá queda como visto (si una recarga la tapaba antes de verla, se perdía). El de 250 también da por visto el de 100.
+      try { if (miLegajo) FESTEJOS.forEach(n => { if (festejoNivel && n <= festejoNivel) localStorage.setItem(festejoKey(n), String(Date.now())); }); } catch (e) {}
+      festejoNivel = 0;
+      if (fbReady && yoUid && miLegajo) fbDb.collection(YO_COLLECTION).doc(yoUid)
+        .update({ festPend: firebase.firestore.FieldValue.delete(), festOtra: firebase.firestore.FieldValue.delete() }).catch(() => {});
+    });
     function startYoSync(u) {
       if (!fbReady || !u || u.uid === yoUid) return;
       if (yoUnsub) { yoUnsub(); yoUnsub = null; }
@@ -8026,7 +8170,7 @@
       esperarPaso();
       vigilarPase();
       yoUnsub = fbDb.collection(YO_COLLECTION).doc(yoUid).onSnapshot(d => {
-        if (d.exists) { miAb = Number(d.data().ab) || 0; contarApertura(); return; }
+        if (d.exists) { miAb = Number(d.data().ab) || 0; revisarFestejo100(d.data()); contarApertura(); return; }
         if (miLegajo && paseGuardado()) { paseHecho(); return; } // la app instalada se llevó el registro
         let reg = null;
         try { reg = localStorage.getItem(yoRegKey(yoUid)); } catch (e) {}
@@ -8223,11 +8367,26 @@
           if (r === null) return;
           const n = Math.floor(Number(String(r).trim()));
           if (String(r).trim() === "" || !(n >= 0)) { alert("Escribí un número."); return; }
-          fbDb.collection(YO_COLLECTION).doc(k).update({ ab: n })
+          // Si queda en menos de 100 (o de 250), ese festejo puede volver a salir al llegar (festOtra = 100 o 250)
+          const otra = FESTEJOS.find(f => n < f);
+          fbDb.collection(YO_COLLECTION).doc(k).update(otra ? { ab: n, festOtra: otra } : { ab: n })
             .then(() => showShareToast("Listo: " + d.name + " queda con " + n + (n === 1 ? " uso." : " usos.")))
             .catch(err => showShareToast("No se pudo cambiar: " + (err && err.code === "permission-denied" ? "Firebase no lo deja (faltan las reglas nuevas)." : "revisá la conexión.")));
         });
         row.querySelector(".cel-uso").appendChild(bab);
+        // 🎉 Mostrarle la felicitación la próxima vez que abra la app (sin que tenga que hacer nada)
+        const bfe = document.createElement("button");
+        bfe.type = "button"; bfe.className = "cel-festejar"; bfe.textContent = d.festPend ? "🎉 pendiente" : "🎉";
+        bfe.title = d.festPend ? "La felicitación le sale la próxima vez que abra la app" : "Mostrarle la felicitación";
+        bfe.style.cssText = "margin-left:4px;border:none;background:none;cursor:pointer;font-size:0.8rem;padding:0 4px;color:#a16207";
+        bfe.addEventListener("click", () => {
+          if (d.festPend) { showShareToast("Ya está: le sale la próxima vez que abra la app."); return; }
+          if (!confirm("¿Mostrarle la felicitación a " + d.name + " la próxima vez que abra la app?")) return;
+          fbDb.collection(YO_COLLECTION).doc(k).update({ festPend: true })
+            .then(() => showShareToast("Listo: a " + d.name + " le sale la felicitación la próxima vez que abra la app."))
+            .catch(err => showShareToast("No se pudo: " + (err && err.code === "permission-denied" ? "Firebase no lo deja." : "revisá la conexión.")));
+        });
+        row.querySelector(".cel-uso").appendChild(bfe);
         const b = document.createElement("button");
         b.type = "button"; b.className = "ped-act"; b.textContent = "Liberar";
         b.addEventListener("click", () => {

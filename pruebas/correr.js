@@ -1457,6 +1457,52 @@ function chequear(nombre, cond, detalle) {
     chequear("si el celular la congeló sin avisar, al volver a los 30 min cuenta (una sola vez)", ab5 === ab4 + 1, { ab4, ab5 });
     await C.evaluate(() => sessionStorage.setItem("recargaAuto", "1")); await C.reload(); await wait(2500);
     chequear("la recarga automática con la app en uso sigue sin contar", abC() === ab5, { ab5, ab6: abC() });
+    if (html.includes("revisarFestejo100")) {
+      // Festejo de los 100 usos: al llegar a 100 se abre la lluvia de estrellas, y una sola vez
+      const festejo = () => C.evaluate(() => ({ abierto: document.getElementById("festejo").classList.contains("open"),
+        estrellas: document.querySelectorAll("#festejo .estrella").length, tit: document.getElementById("festejoTit").textContent }));
+      chequear("con menos de 100 usos no hay festejo", !(await festejo()).abierto);
+      be.st[YOC]["uC"].ab = 99;
+      await C.reload(); await wait(2500);
+      const f1 = await festejo();
+      chequear("al llegar a los 100 usos se abre la lluvia de estrellas y lo felicita", abC() === 100 && f1.abierto && f1.estrellas > 10 && /Felicitaciones/.test(f1.tit), { ab: abC(), f1 });
+      await C.evaluate(() => document.getElementById("festejoOk").click());
+      chequear("el botón lo cierra", !(await festejo()).abierto);
+      await C.reload(); await wait(2500);
+      chequear("y no se repite la próxima vez que abre la app", !(await festejo()).abierto && abC() === 101, { ab: abC() });
+      // Si el admin le corrige los usos a menos de 100 (✎), al llegar de nuevo vuelve a festejar (caso Sanchez)
+      be.st[YOC]["uC"].ab = 99; be.st[YOC]["uC"].festOtra = true;
+      await C.reload(); await wait(2500);
+      chequear("si el admin le corrige los usos, al llegar a 100 vuelve a festejar", (await festejo()).abierto && abC() === 100, { ab: abC() });
+      // Si se recarga antes de tocar el botón (no la vio), vuelve a salir
+      await C.reload(); await wait(2500);
+      chequear("si se recargó antes de tocar el botón, la felicitación vuelve a salir", (await festejo()).abierto, { ab: abC() });
+      await C.evaluate(() => document.getElementById("festejoOk").click()); await wait(800);
+      chequear("al tocar el botón se borra la marca del admin", !be.st[YOC]["uC"].festOtra, be.st[YOC]["uC"]);
+      // 🎉 del admin: le sale la próxima vez que abre la app, aunque ya haya pasado los 100
+      be.st[YOC]["uC"].festPend = true;
+      await C.reload(); await wait(2500);
+      chequear("con 🎉 del admin le sale la felicitación al abrir la app", (await festejo()).abierto, be.st[YOC]["uC"]);
+      const txtAdm = await C.evaluate(() => ({ txt: document.getElementById("festejoTxt").textContent,
+        num: getComputedStyle(document.querySelector("#festejo .festejo-num")).display }));
+      chequear("y dice \"Gracias por tus colaboraciones\" (sin hablar de los 100 usos)", txtAdm.txt === "Gracias por tus colaboraciones" && txtAdm.num === "none", txtAdm);
+      await C.evaluate(() => document.getElementById("festejoOk").click()); await wait(800);
+      await C.reload(); await wait(2500);
+      chequear("y después de verla no se repite", !(await festejo()).abierto && !be.st[YOC]["uC"].festPend, be.st[YOC]["uC"]);
+      if (html.includes("fuegosArtificiales")) {
+        // Festejo de los 250 usos: estrellas + fuegos artificiales y agradece la colaboración (una sola vez)
+        be.st[YOC]["uC"].ab = 249;
+        await C.reload(); await wait(3500);
+        const f2 = await festejo();
+        const f2b = await C.evaluate(() => ({ num: document.querySelector("#festejo .festejo-num").textContent,
+          txt: document.getElementById("festejoTxt").textContent, fuegos: document.querySelectorAll("#festejo .chispa, #festejo .cohete").length }));
+        chequear("al llegar a los 250 usos: estrellas, fuegos artificiales y agradece la colaboración",
+          abC() === 250 && f2.abierto && f2.estrellas > 10 && f2b.num === "250" && /colaboración/.test(f2b.txt) && f2b.fuegos > 0, { ab: abC(), f2, f2b });
+        await C.evaluate(() => document.getElementById("festejoOk").click());
+        await C.reload(); await wait(2500);
+        chequear("y el de 250 no se repite", !(await festejo()).abierto && abC() === 251, { ab: abC() });
+      }
+    }
     const usoAd = await AD.evaluate(id => {
       renderCelulares();
       const fila = [...document.querySelectorAll("#celularesList .acu-row")].find(r => r.textContent.includes(id));

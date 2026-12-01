@@ -8170,7 +8170,12 @@
       esperarPaso();
       vigilarPase();
       yoUnsub = fbDb.collection(YO_COLLECTION).doc(yoUid).onSnapshot(d => {
-        if (d.exists) { miAb = Number(d.data().ab) || 0; revisarFestejo100(d.data()); contarApertura(); return; }
+        if (d.exists) {
+          miAb = Number(d.data().ab) || 0; revisarFestejo100(d.data()); contarApertura();
+          // Tiene clave pero su registro no lo dice (al elegirla se cortó la conexión y no se anotó): se corrige solo (caso Parrado)
+          if (tengoClave() && d.data().id && !d.data().clave) fbDb.collection(YO_COLLECTION).doc(yoUid).update({ clave: true }).catch(() => {});
+          return;
+        }
         if (miLegajo && paseGuardado()) { paseHecho(); return; } // la app instalada se llevó el registro
         let reg = null;
         try { reg = localStorage.getItem(yoRegKey(yoUid)); } catch (e) {}

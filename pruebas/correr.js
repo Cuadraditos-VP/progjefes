@@ -1327,7 +1327,8 @@ function chequear(nombre, cond, detalle) {
         chequear("con su clave elegida entra y arriba dice quién es", !l1.open && /OPERADOR/.test(l1.btn), l1);
         chequear("su clave queda guardada en " + CLV + " (sin la clave a la vista)", Object.keys(be.st[CLV] || {}).length === 1 && !JSON.stringify(be.st[CLV]).includes("4321"), be.st[CLV]);
         chequear("lo que hace queda a su nombre", (await D.evaluate(() => nombreAutorizante())) === "OPERADOR, UNO");
-        const d10 = (s.d + 23) % 28;
+        // Un día que no sea cerrado (en diciembre el 24, 25 y 31 van en gris y no se pueden tocar)
+        const d10 = await D.evaluate(s => { let d = (s.d + 23) % 28; while (esDiaCerrado(d)) d = (d + 1) % DAYS; return d; }, s);
         await D.evaluate(([s, d10]) => { const t = ORIGINAL_CODES[s.c][d10]; const n = ["MD", "M", "N"].find(c => c !== t && c !== people[s.c].codes[d10]);
           document.querySelector('td[data-pi="' + s.c + '"][data-di="' + d10 + '"]').click(); applyShift(n); document.getElementById("closeShift").click();
           window.confirm = () => true; document.getElementById("btnPublicarDiv").click(); }, [s, d10]);

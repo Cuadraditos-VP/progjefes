@@ -8586,6 +8586,17 @@
     document.getElementById("btnCelTop").addEventListener("click", () => document.getElementById("btnCelulares").click());
     document.getElementById("closeCelulares").addEventListener("click", cerrarCelulares);
     celularesOverlay.addEventListener("click", (e) => { if (e.target === celularesOverlay) cerrarCelulares(); });
+    // Inicio y Fin: saltan al comienzo o al final de la lista (no mientras se escribe ni con otra ventana abierta encima)
+    document.addEventListener("keydown", (e) => {
+      if ((e.key !== "Home" && e.key !== "End") || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      if (!celularesOverlay.classList.contains("open")) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if ([...document.querySelectorAll('[id$="Overlay"].open, [id$="overlay"].open, .overlay.open')].some(o => o !== celularesOverlay)) return;
+      const m = celularesOverlay.querySelector(".palette-modal");
+      e.preventDefault();
+      m.scrollTo({ top: e.key === "Home" ? 0 : m.scrollHeight, behavior: "smooth" });
+    });
     // Celular: deslizar la ventana de Celulares hacia abajo la cierra (a pedido de Guillermo)
     function cerrarAlDeslizar(overlay, cerrar) {
       const modal = overlay.querySelector(".palette-modal");

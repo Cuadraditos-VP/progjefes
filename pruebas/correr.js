@@ -1824,6 +1824,22 @@ function chequear(nombre, cond, detalle) {
       await Promise.all([X1.close(), X2.close()]);
     }
 
+    console.log("\nCelulares registrados: Inicio y Fin saltan al comienzo y al final");
+    {
+      const PC = await be.celular(browser, URL, "uCelTeclas", "guillermo.nemaric@gmail.com", errores);
+      await PC.setViewportSize({ width: 1400, height: 800 }); await wait(2500);
+      await PC.evaluate(() => { document.querySelectorAll('[id$="Overlay"].open, [id$="overlay"].open').forEach(o => o.classList.remove("open"));
+        document.getElementById("btnCelulares").click(); document.querySelector("#celularesOverlay .palette-modal").style.maxHeight = "200px"; });
+      await wait(500);
+      const pos = () => PC.evaluate(() => { const m = document.querySelector("#celularesOverlay .palette-modal"); return { y: Math.round(m.scrollTop), max: m.scrollHeight - m.clientHeight }; });
+      await PC.keyboard.press("End"); await wait(900);
+      const p1 = await pos();
+      chequear("con Fin va al final de la lista", p1.max > 0 && p1.y >= p1.max - 1, p1);
+      await PC.keyboard.press("Home"); await wait(900);
+      chequear("con Inicio vuelve al comienzo", (await pos()).y === 0);
+      await PC.close();
+    }
+
     console.log("\nVista por turno: pasar de día y salir");
     {
       const sacar = pg => pg.evaluate(() => document.querySelectorAll('[id$="Overlay"].open, [id$="overlay"].open').forEach(o => o.classList.remove("open")));

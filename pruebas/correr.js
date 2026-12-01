@@ -1829,7 +1829,7 @@ function chequear(nombre, cond, detalle) {
       const PC = await be.celular(browser, URL, "uCelTeclas", "guillermo.nemaric@gmail.com", errores);
       await PC.setViewportSize({ width: 1400, height: 800 }); await wait(2500);
       await PC.evaluate(() => { document.querySelectorAll('[id$="Overlay"].open, [id$="overlay"].open').forEach(o => o.classList.remove("open"));
-        document.getElementById("btnCelulares").click(); document.querySelector("#celularesOverlay .palette-modal").style.maxHeight = "200px"; });
+        setPedidosMode(true); document.getElementById("btnCelulares").click(); document.querySelector("#celularesOverlay .palette-modal").style.maxHeight = "200px"; });
       await wait(500);
       const pos = () => PC.evaluate(() => { const m = document.querySelector("#celularesOverlay .palette-modal"); return { y: Math.round(m.scrollTop), max: m.scrollHeight - m.clientHeight }; });
       await PC.keyboard.press("End"); await wait(900);

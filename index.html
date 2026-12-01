@@ -8592,7 +8592,9 @@
       if (!celularesOverlay.classList.contains("open")) return;
       const t = e.target;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if ([...document.querySelectorAll('[id$="Overlay"].open, [id$="overlay"].open, .overlay.open')].some(o => o !== celularesOverlay)) return;
+      // Cambios queda abierto debajo: solo cuenta una ventana que esté encima (más abajo en la página)
+      if ([...document.querySelectorAll('[id$="Overlay"].open, [id$="overlay"].open, .overlay.open')].some(o => o !== celularesOverlay &&
+        (celularesOverlay.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING))) return;
       const m = celularesOverlay.querySelector(".palette-modal");
       e.preventDefault();
       m.scrollTo({ top: e.key === "Home" ? 0 : m.scrollHeight, behavior: "smooth" });

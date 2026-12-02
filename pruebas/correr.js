@@ -1287,6 +1287,15 @@ function chequear(nombre, cond, detalle) {
       const colB = await B.evaluate(() => String(colorMap.T || "").toUpperCase());
       chequear("B ve el color que publicó la División", colB === nuevoColor, colB);
       if (conFer) chequear("B ve el feriado que marcó la División", await B.evaluate(() => isFeriado(9)));
+      // "↺ Restaurar todo al original" en Colores: vuelve a los colores originales y se publica con ⬆ Publicar
+      const rest = await D.evaluate(async id => { document.getElementById("btnDivMenu").click(); document.getElementById(id).click();
+        window.confirm = () => true; document.getElementById("restaurarTodoColores").click(); document.getElementById("closeColors").click();
+        return { t: String(colorMap.T || "").toUpperCase(), orig: COLORES_ORIGINALES.T, btn: document.getElementById("btnPublicarDiv").textContent }; }, btnCol);
+      chequear("Colores → Restaurar todo al original vuelve al color original (y hay que publicarlo)", rest.t === rest.orig && /⬆ [1-9]/.test(rest.btn), rest);
+      await D.evaluate(() => document.getElementById("btnPublicarDiv").click());
+      await wait(3000);
+      const colB2 = await B.evaluate(() => String(colorMap.T || "").toUpperCase());
+      chequear("B ve otra vez el color original", colB2 === rest.orig, colB2);
       const avAdD = await AD.evaluate(() => { revisarAvisos(); return document.getElementById("avisosOverlay").classList.contains("open") ? document.getElementById("avisosList").innerText : ""; });
       chequear("al admin le llega lo que hizo la División", /\(División\) autorizó/.test(avAdD) && /\(División\) pasó a lo oficial un cambio acordado/.test(avAdD) && /\(División\) cargó un cambio de palabra/.test(avAdD) && /\(División\) publicó/.test(avAdD), avAdD);
       await AD.evaluate(() => cerrarAvisos());

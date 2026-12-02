@@ -334,6 +334,7 @@
       text-shadow: 0 0 3px white;
       pointer-events: none;
     }
+    .restaurar-todo-btn { display: block; width: 100%; margin-top: 12px; }
     .palette-actions {
       margin-top: 14px;
       display: flex;
@@ -1899,11 +1900,12 @@
         <button type="button" class="lineas-btn" data-lineas="claro"><i style="background:#E5E7EB"></i>Gris claro</button>
         <button type="button" class="lineas-btn" data-lineas="oscuro"><i style="background:#6B7280"></i>Gris oscuro</button>
       </div>
+      <button type="button" class="btn btn-clear restaurar-todo-btn" id="restaurarTodoColores">↺ Restaurar todo al original</button>
       <div class="palette-actions">
         <button class="btn btn-clear" id="resetCodeColor">Color original</button>
         <button class="btn btn-done" id="doneColors">Listo</button>
       </div>
-      <p class="color-note">Se guarda en este dispositivo. Para que lo vean todos, exportá el JSON y subilo a GitHub.</p>
+      <p class="color-note">Se guarda en este dispositivo. Para que lo vean todos, tocá ⬆ Publicar.</p>
     </div>
   </div>
   <div class="palette-overlay" id="pedidoOverlay">
@@ -9206,6 +9208,25 @@
       if (base) colorMap[colorEditCode] = base; else delete colorMap[colorEditCode];
       afterColorChange();
     });
+    // Colores originales (a pedido de Guillermo, 2/12/2026: los que estaban publicados en diciembre 2026).
+    // "↺ Restaurar todo al original" deja todos los CT con estos colores; para que lo vean todos, ⬆ Publicar.
+    const COLORES_ORIGINALES = {
+      "M": "#FFC000", "T1": "#D9D9D9", "T": "#FFFFFF", "MD": "#F79646", "F": "#FF6B6B", "N": "#9DC3E6",
+      "NC": "#0070C0", "LAO": "#047857", "INT/P": "#7030A0", "T/P": "#7030A0", "N/P": "#7030A0", "POK": "#7030A0",
+      "10A": "#374151", "10J": "#374151", "C/A": "#374151", "LIC": "#F8BBD0", "IN": "#B4A7D6", "LINEAS": "#E5E7EB"
+    };
+    function restaurarTodoColores() {
+      if (!puedeColores()) return;
+      if (!confirm("¿Volver todos los colores (y las líneas de la grilla) a los originales?\n\nQueda en este dispositivo; para que lo vean todos, tocá ⬆ Publicar.")) return;
+      let n = 0;
+      Object.keys(COLORES_ORIGINALES).forEach(k => {
+        const v = COLORES_ORIGINALES[k];
+        if (String(colorMap[k] || "").toUpperCase() !== v) { colorMap[k] = v; colorOverrides[k] = v; n++; }
+      });
+      afterColorChange();
+      showShareToast(n || Object.keys(colorOverrides).length ? "Colores originales puestos. Para que los vean todos, tocá ⬆ Publicar." : "Ya estaban los colores originales.");
+    }
+    document.getElementById("restaurarTodoColores").addEventListener("click", restaurarTodoColores);
     function closeColors() { colorOverlay.classList.remove("open"); }
     function openColors() {
       if (!puedeColores()) return;

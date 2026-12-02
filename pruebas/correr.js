@@ -1215,6 +1215,12 @@ function chequear(nombre, cond, detalle) {
       await wait(3000);
       chequear("lo que publica la División queda en lo oficial", codDe(s.idc, d7) === nuevo7, codDe(s.idc, d7));
       chequear("B lo ve", (await B.evaluate(([s, d7]) => people[s.c].codes[d7], [s, d7])) === nuevo7);
+      // Al admin le llega el aviso solo (sin que nada más se mueva en Cambios): lo que la División publica a mano cambia solo el mes
+      const avSolo = await AD.evaluate(() => document.getElementById("avisosOverlay").classList.contains("open") ? document.getElementById("avisosList").innerText : "");
+      chequear("al admin le aparece solo el aviso de lo que la División publicó a mano", /\(División\) publicó un cambio/.test(avSolo), avSolo);
+      const revisaAlLlegar = await AD.evaluate(() => { const f = revisarAvisos; let n = 0; revisarAvisos = function () { n++; return f.apply(this, arguments); };
+        try { turnosLlegaron([]); } finally { revisarAvisos = f; } return n; });
+      chequear("al llegar la programación nueva se revisan los avisos (no hace falta que se mueva Cambios)", revisaAlLlegar > 0, revisaAlLlegar);
       // Cambio de palabra: con contraparte (A y C intercambian) y sin contraparte (C pasa a otro turno)
       const d8 = (s.d + 17) % 28, d9 = (s.d + 19) % 28;
       const antes8 = [codDe(s.ida, d8), codDe(s.idc, d8)];

@@ -3267,6 +3267,8 @@
       updatePedidosBar();
       abrirAlmanaqueInicial();
       if (currentUser === "ADMIN") migrarLegado();
+      // Lo que publicó la División a mano solo cambia el doc del mes (no los pedidos): sin esto el admin no se enteraba
+      if (typeof revisarAvisos === "function") revisarAvisos();
     }
     // Cartel cuando no hay turnos para mostrar (sin registrarse, cargando o sin meses)
     function actualizarSinDatos() {

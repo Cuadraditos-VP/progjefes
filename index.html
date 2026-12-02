@@ -2511,7 +2511,7 @@
     }
     function markClass(pi, di) {
       const m = cellMark(pi, di);
-      return m === "own" ? "edited" : (m === "pub" ? "changed" : (m === "cj" ? "cjchanged" : (m === "cjp" ? "cjpropio" : (m === "dacu" ? "dacordado" : (m === "daval" ? "davalado" : (m === "dped" ? "dpedido" : (m === "ofi" ? "oficial" : "")))))));
+      return m === "own" ? "edited" : (m === "pub" ? "changed" : (m === "cj" ? "cjchanged" : (m === "cjp" || m === "dprop" ? "cjpropio" : (m === "dacu" ? "dacordado" : (m === "daval" ? "davalado" : (m === "dped" ? "dpedido" : (m === "ofi" ? "oficial" : "")))))));
     }
     function cellWasEdited(pi, fromDi, toDi) {
       if (viewMode !== "actual") return false;
@@ -7124,7 +7124,7 @@
     // Noviembre 2026: todo el mes, hasta el 27/11 3:20 (para presentarlo en la División como recién creado).
     const D_OCULTAR_VIEJO = { "2026-11": { desdeDia: 1, antesDe: Date.parse("2026-11-27T03:20:00-03:00") } };
     function marcasCerrados() {
-      const marcas = {}, keys = {};
+      const marcas = {}, keys = {}, tPed = {};
       const codes = people.map((p, pi) => (INITIAL_CODES[pi] || p.codes || []).slice());
       const pos = {};
       people.forEach((p, pi) => { if (p && p.id != null) pos[String(p.id)] = pi; });
@@ -7164,7 +7164,24 @@
         const key = pi + ":" + c.di;
         codes[pi][c.di] = c.code;
         marcas[key] = c.m;
-        if (c.k) (keys[key] = keys[key] || []).push(c.k);
+        if (c.k) { (keys[key] = keys[key] || []).push(c.k); tPed[key] = c.t; }
+      });
+      // Etapa 2 en adelante (y el admin): lo que cada uno publicó en SU fila (propios), con esquinita azul,
+      // igual que lo ven todos en la A: manda sobre lo oficial; sobre un cambio del banco, solo si lo publicó después.
+      if (!divSinCambios()) people.forEach((p, pi) => {
+        const d = p && p.id != null ? propDe(currentMes, p.id) : null;
+        if (!d || !d.edits) return;
+        Object.keys(d.edits).forEach(k => {
+          const di = Number(k.slice(1));
+          if (!(di >= 0 && di < DAYS)) return;
+          const key = pi + ":" + di;
+          const code = String(d.edits[k] || "").trim().toUpperCase();
+          if (code === (codes[pi][di] || "")) return;
+          const t = Number((d.t || {})[k]) || Number(d.updated) || 0;
+          if (tPed[key] && t < tPed[key]) return;
+          codes[pi][di] = code;
+          marcas[key] = "dprop";
+        });
       });
       // Los pedidos del banco sin acordar ya no llevan esquinita: se ven con la rayita gris (propClase)
       Object.keys(editsMap).forEach(key => {

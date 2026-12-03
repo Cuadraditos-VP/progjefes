@@ -484,6 +484,18 @@ function chequear(nombre, cond, detalle) {
       const pub = be.st[TURNOS] && be.st[TURNOS][s.mes];
       chequear("queda publicado en Firebase", pub && pub.people[s.b].codes[d3] === nuevo, pub && pub.people[s.b].codes[d3]);
       chequear("C lo ve", (await C.evaluate(([s, d3]) => people[s.b].codes[d3], [s, d3])) === nuevo);
+      chequear("C lo ve en verde en la fila de B (lo publicó el admin)", (await C.evaluate(([s, d3]) => cellMark(s.b, d3), [s, d3])) === "ofi");
+      chequear("a B no le llega aviso por lo que publicó el admin", !(await B.evaluate(() => calcAvisos().some(a => /cambió tu turno/.test(a.txt)))));
+      // El admin lo vuelve a lo de la inicial: sigue en verde para todos
+      await AD.evaluate(([s, d3]) => { openShiftPicker(s.b, d3); applyShift((INITIAL_CODES[s.b] || [])[d3] || ""); document.getElementById("closeShift").click();
+        document.getElementById("btnPublish").click(); }, [s, d3]);
+      await wait(3000);
+      const vuelta = await C.evaluate(([s, d3]) => ({ igual: (people[s.b].codes[d3] || "") === ((INITIAL_CODES[s.b] || [])[d3] || ""), m: cellMark(s.b, d3) }), [s, d3]);
+      chequear("si el admin lo vuelve a lo de la inicial, C lo sigue viendo en verde", vuelta.igual && vuelta.m === "ofi", vuelta);
+      // Lo deja otra vez como estaba (las pruebas de más adelante lo usan)
+      await AD.evaluate(([s, d3, n]) => { openShiftPicker(s.b, d3); applyShift(n); document.getElementById("closeShift").click();
+        document.getElementById("btnPublish").click(); }, [s, d3, nuevo]);
+      await wait(3000);
     }
 
     if (html.includes("function choquesConPropios")) {

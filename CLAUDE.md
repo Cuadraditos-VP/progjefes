@@ -156,7 +156,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Lo que oficializó el admin o la División (igual a lo oficial pero distinto de la inicial) va con
   esquinita **verde** (`ofi` → clase `oficial`) y lo que publicó él, azul (a pedido de Guillermo, para distinguirlos).
   **Todos lo ven así en todas las filas** (el admin desde el 29/11, todos desde el 30/11, a pedido de Guillermo; en cajeros todavía no): verde = oficial, azul = lo cambió el dueño.
-  Lo que publicó la División (`publicadoPor` sin `adm`) queda en verde aunque lo haya vuelto a lo de la inicial (`ppMesActual` en `cellMark`, 3/12).
+  Lo que publicó la División o el admin queda en verde para todos aunque lo hayan vuelto a lo de la inicial (`ppMesActual` en `cellMark`, 3/12).
+  El ⬆ Publicar del admin y "Pasar a lo oficial" de CJ anotan `publicadoPor[k] = {n: "admin", t, adm: 1}` (`publicadoPorAdmin`; antes lo
+  borraban). Al empleado no le llega aviso por lo del admin (a pedido de Guillermo).
 - **Colores fijos** (a pedido de Guillermo): la app se ve igual con el celular en modo claro u oscuro
   (`<meta name="color-scheme" content="only light">` y `color-scheme: only light` en `:root`), para que Chrome/Samsung no la oscurezcan.
 - **Nube del iPhone**: el iPhone nuevo pone un difuminado debajo de la hora que tapaba los botones de arriba. En

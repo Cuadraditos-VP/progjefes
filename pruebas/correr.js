@@ -394,12 +394,13 @@ function chequear(nombre, cond, detalle) {
     chequear("A recibe aviso del descarte", /descartó/.test(avX), avX);
     await A.evaluate(() => cerrarAvisos());
     if (html.includes('id="btnMsgCal"')) {
-      console.log("\nMensaje al administrador (desde el almanaque)");
+      console.log("\nMensajes: al administrador (💬) y entre compañeros (✉ en el almanaque)");
       const msgVis = (pg, pi) => pg.evaluate(pi => { openPersonCalendar(pi); const b = document.getElementById("btnMsgCal");
         const r = getComputedStyle(b).display !== "none" && b.nextElementSibling && b.nextElementSibling.id === "btnShareCal"; closePersonCalendar(); return r; }, pi);
-      chequear("en su almanaque está el ✉, a la izquierda de compartir", await msgVis(A, s.a));
-      chequear("en el almanaque de otro no está", !(await msgVis(A, s.b)));
-      await A.evaluate(s => { openPersonCalendar(s.a); document.getElementById("btnMsgCal").click(); }, s);
+      chequear("en su propio almanaque no está el ✉", !(await msgVis(A, s.a)));
+      chequear("en el de un compañero sí, a la izquierda de compartir", await msgVis(A, s.b));
+      chequear("arriba está 💬 Mensajes", await A.evaluate(() => getComputedStyle(document.getElementById("btnChats")).display !== "none"));
+      await A.evaluate(() => { document.getElementById("btnChats").click(); document.querySelector("#chatsLista .chat-adm").click(); });
       await A.fill("#msgTxt", "Hola, prueba de mensaje"); await A.click("#msgEnviar"); await wait(1200);
       const msgs = Object.values(be.st["mensajes_" + APP] || {});
       chequear("el mensaje queda guardado a nombre de su legajo", msgs.length === 1 && msgs[0].id === s.ida && msgs[0].txt === "Hola, prueba de mensaje", msgs);
@@ -408,14 +409,14 @@ function chequear(nombre, cond, detalle) {
       await A.fill("#msgTxt", "Segundo mensaje"); await A.click("#msgEnviar"); await wait(1200);
       const orden = await A.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
       chequear("como WhatsApp: el más nuevo queda abajo", orden.length === 2 && orden[1] === "Segundo mensaje", orden);
-      await A.evaluate(() => { document.getElementById("closeMensaje").click(); closePersonCalendar(); });
+      await A.evaluate(() => { document.getElementById("closeMensaje").click(); document.getElementById("closeChats").click(); });
       const bLee = await B.evaluate(a => fbDb.collection(MSG_COLLECTION).where("id", "==", a).get().then(() => "leyó", e => e.code), s.ida)
         .catch(() => null);
       chequear("otro empleado no puede leer los mensajes de A", await B.evaluate(() => Object.keys(msgDocs).length === 0) && bLee !== "leyó", bLee);
       await wait(800);
       const avAd = await AD.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
       chequear("al admin le llega el mensaje en sus novedades", /te mandó un mensaje/.test(avAd) && /prueba de mensaje/.test(avAd), avAd);
-      await AD.evaluate(() => { cerrarAvisos(); abrirMensajes(); });
+      await AD.evaluate(() => { cerrarAvisos(); abrirMensajes(null); });
       const ordenAd = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
       chequear("al admin también: lo más nuevo abajo", ordenAd.length === 2 && ordenAd[1] === "Segundo mensaje", ordenAd);
       await AD.fill("#msgLista textarea", "Recibido, gracias");
@@ -431,6 +432,53 @@ function chequear(nombre, cond, detalle) {
       const k = Object.keys(be.st["mensajes_" + APP]).sort()[0];
       const aEdita = await A.evaluate(k => fbDb.collection(MSG_COLLECTION).doc(k).update({ resp: { txt: "falso", t: 1 } }).then(() => "ok", e => e.code), k);
       chequear("un empleado no puede escribir la respuesta", aEdita === "permission-denied", aEdita);
+      // El admin le escribe primero a alguien, desde el almanaque de esa persona
+      chequear("en ☰ → Mensajes (todos) el admin no tiene cuadro para escribir", await AD.evaluate(() => { abrirMensajes(null);
+        const r = document.getElementById("msgNuevo").hidden; document.getElementById("closeMensaje").click(); return r; }));
+      chequear("el admin ve el ✉ en el almanaque de cualquiera", await msgVis(AD, s.b));
+      const nomB = await AD.evaluate(id => (people.find(p => String(p.id) === id) || {}).name, s.idb);
+      await AD.evaluate(s => { openPersonCalendar(s.b); document.getElementById("btnMsgCal").click(); }, s); await wait(200);
+      const charla = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
+      chequear("se abre la charla con esa persona (sin los mensajes de otros)", !charla.some(t => /prueba de mensaje|Segundo mensaje/.test(t)), charla);
+      await AD.fill("#msgTxt", "Hola B, te escribo yo"); await AD.click("#msgEnviar"); await wait(1200);
+      await AD.evaluate(() => closePersonCalendar());
+      const deAd = Object.values(be.st["mensajes_" + APP]).find(m => m.de === "admin") || {};
+      chequear("el admin le escribe primero a un empleado", deAd.id === s.idb && deAd.txt === "Hola B, te escribo yo" && deAd.name === nomB, deAd);
+      chequear("ese mensaje no le figura al admin como \"sin contestar\"", !(await AD.evaluate(() => /sin contestar/.test(document.getElementById("btnMensajesAdm").textContent) &&
+        document.getElementById("btnMensajesAdm").textContent.includes("(2"))));
+      await AD.evaluate(() => document.getElementById("closeMensaje").click());
+      const avB = await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
+      chequear("a B le llega en sus novedades", /te escribió/.test(avB) && /te escribo yo/.test(avB), avB);
+      await B.evaluate(() => { cerrarAvisos(); abrirMensajes(); });
+      chequear("B lo ve en su ✉ como del administrador", /El administrador/.test(await B.evaluate(() => document.getElementById("msgLista").innerText)));
+      await B.evaluate(() => document.getElementById("closeMensaje").click());
+      chequear("A no ve el mensaje que el admin le mandó a B", !(await A.evaluate(() => Object.values(msgDocs).some(m => m.de === "admin"))));
+      // Charla entre compañeros: A le escribe a B desde el almanaque de B
+      const nomA = await A.evaluate(id => (people.find(p => String(p.id) === id) || {}).name, s.ida);
+      await A.evaluate(s => { openPersonCalendar(s.b); document.getElementById("btnMsgCal").click(); }, s); await wait(200);
+      chequear("el ✉ del almanaque de B abre la charla con B", await A.evaluate(n => document.getElementById("msgTitulo").textContent.includes(n), nomB));
+      await A.fill("#msgTxt", "Hola B, soy A"); await A.click("#msgEnviar"); await wait(1200);
+      await A.evaluate(() => { document.getElementById("closeMensaje").click(); closePersonCalendar(); });
+      const ch = Object.values(be.st["chats_" + APP] || {});
+      chequear("la charla queda guardada de A para B", ch.length === 1 && ch[0].de === s.ida && ch[0].para === s.idb && ch[0].txt === "Hola B, soy A", ch);
+      chequear("a B le aparece el globito en 💬", (await B.evaluate(() => document.getElementById("btnChats").dataset.n)) === "1",
+        await B.evaluate(() => document.getElementById("btnChats").dataset.n));
+      chequear("y no se le abre ninguna ventana sola (no va a Novedades)", !(await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosOverlay").classList.contains("open"); })));
+      await B.evaluate(() => document.getElementById("btnChats").click());
+      const filas = await B.evaluate(() => [...document.querySelectorAll("#chatsLista .chat-row")].map(b => b.innerText));
+      chequear("en 💬 ve primero al Administrador y después la charla con A", filas.length === 2 && /Administrador/.test(filas[0]) && filas[1].includes(nomA), filas);
+      await B.evaluate(() => document.querySelectorAll("#chatsLista .chat-row")[1].click()); await wait(200);
+      chequear("B lee el mensaje de A", /Hola B, soy A/.test(await B.evaluate(() => document.getElementById("msgLista").innerText)));
+      chequear("al leerlo se va el globito", !(await B.evaluate(() => document.getElementById("btnChats").dataset.n)));
+      await B.fill("#msgTxt", "Hola A"); await B.click("#msgEnviar"); await wait(1200);
+      await B.evaluate(() => { document.getElementById("closeMensaje").click(); document.getElementById("closeChats").click(); });
+      chequear("a A le llega la respuesta de B (globito)", (await A.evaluate(b => noLeidosCon(b), s.idb)) === 1 && !!(await A.evaluate(() => document.getElementById("btnChats").dataset.n)));
+      const cLee = await C.evaluate(a => fbDb.collection(CHAT_COLLECTION).where("para", "==", a).get().then(() => "leyó", e => e.code), s.ida);
+      chequear("otro compañero no puede leer la charla de A y B", cLee === "permission-denied" && (await C.evaluate(() => Object.keys(chatDocs).length)) === 0, cLee);
+      const adLee = await AD.evaluate(a => fbDb.collection(CHAT_COLLECTION).where("de", "==", a).get().then(() => "leyó", e => e.code), s.ida);
+      chequear("el admin tampoco (son privadas)", adLee === "permission-denied", adLee);
+      const aFalso = await A.evaluate(([b, c]) => fbDb.collection(CHAT_COLLECTION).doc("x").set({ de: b, para: c, uid: fbAuth.currentUser.uid, txt: "falso", t: 1 }).then(() => "ok", e => e.code), [s.idb, s.idc]);
+      chequear("nadie puede mandar a nombre de otro", aFalso === "permission-denied", aFalso);
     }
     if (/const SEED_[A-Z]+ = \[/.test(html)) {
       const legado = await AD.evaluate(() => AVAILABLE_MESES.filter(k => !FB_MESES[k] && (MES_DATA[k] || SEED_BY_MES[k])));

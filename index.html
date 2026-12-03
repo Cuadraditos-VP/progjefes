@@ -420,6 +420,20 @@
     #msgEnviar { width: 100%; margin-top: 8px; padding: 10px; font-size: 0.92rem; }
     #msgEnviar:disabled { opacity: 0.6; }
     #msgNuevo[hidden] { display: none; }
+    /* Charlas entre compañeros (💬 arriba, a pedido de Guillermo) */
+    #btnChats { position: relative; overflow: visible; display: inline-flex; align-items: center; justify-content: center; height: 34px; min-width: 36px;
+      padding: 0 9px; border-radius: 17px; border: 1px solid #0f766e; background: #f0fdfa; color: #0f766e; font-size: 1rem; cursor: pointer; flex-shrink: 0; }
+    #btnChats[data-n]::after { content: attr(data-n); position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #dc2626; color: #fff; font-size: 0.65rem; font-weight: 800; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+    #chatsOverlay { z-index: 1500; }
+    #chatsLista { display: flex; flex-direction: column; gap: 6px; }
+    .chat-row { display: flex; gap: 10px; align-items: center; width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; text-align: left; font: inherit; cursor: pointer; color: #1e293b; }
+    .chat-row.chat-adm { border-color: #5eead4; background: #f0fdfa; }
+    .chat-row > div { min-width: 0; flex: 1; }
+    .chat-row .chat-nom { font-weight: 700; font-size: 0.9rem; }
+    .chat-row .chat-ult { font-size: 0.78rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-row .chat-n { background: #dc2626; color: #fff; border-radius: 999px; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; font-size: 0.72rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .msg-item.msg-otro { border-color: #86efac; background: #ecfdf5; }
+    .msg-item.msg-admin { border-color: #86efac; background: #ecfdf5; }
     .aviso-row.aviso-m { border-color: #5eead4; background: #f0fdfa; }
     .aviso-row.aviso-m .ped-act { background: #0f766e; white-space: nowrap; }
     .compartir-modal { max-width: 320px; }
@@ -1794,6 +1808,7 @@
         <button type="button" id="btnImportJson" class="json-btn admin-only" title="Importar JSON">↑ JSON</button>
         <button type="button" id="btnColors" class="json-btn admin-only" title="Colores de los CT">🎨 Colores</button>
         <button type="button" id="btnMiAlmanaque" class="mi-btn" title="Mi almanaque" style="display:none"></button>
+        <button type="button" id="btnChats" title="Mensajes" aria-label="Mensajes" style="display:none">💬</button>
         <button type="button" id="btnPedidos" class="json-btn fb-only ped-btn" title="Pedidos de cambio de turno"><span class="ped-txt">Cambios</span><span class="ped-sim" aria-hidden="true">⇄</span></button>
         <button type="button" id="btnCelTop" class="json-btn admin-only cel-top-btn" title="Celulares" aria-label="Celulares">📱</button>
         <button type="button" id="btnOperador" class="json-btn fb-only division-only op-btn" style="display:none"></button>
@@ -2173,6 +2188,16 @@
         </div>
       </div>
       <div class="cal-grid" id="personCalGrid"></div>
+    </div>
+  </div>
+  <div class="palette-overlay" id="chatsOverlay">
+    <div class="palette-modal msg-modal">
+      <div class="palette-header">
+        <h3>💬 Mensajes</h3>
+        <button class="close-btn" id="closeChats" title="Cerrar">×</button>
+      </div>
+      <div id="chatsLista"></div>
+      <p class="msg-ayuda" style="margin:12px 0 0">Para escribirle a un compañero, abrí su almanaque y tocá ✉. Lo que se escriben entre ustedes lo leen solo los dos.</p>
     </div>
   </div>
   <div class="palette-overlay" id="mensajeOverlay">
@@ -3273,6 +3298,7 @@
       startPropios();
       startDivision();
       startMensajes();
+      startChats();
     }
     // Si Firebase no deja leer (todavía no terminó el registro), se reintenta más tarde
     function errProtegido(nombre, reset) {
@@ -4970,8 +4996,10 @@
       personCalTitle.textContent = calModoPedir ? "Tocá el día que querés cambiar" : person.name + " · " + person.id;
       // Solo se comparte el almanaque propio (el admin, cualquiera)
       btnShareCal.style.display = (!calModoPedir && (currentUser === "ADMIN" || esMiFila(person))) ? "" : "none";
-      // Mensaje al administrador: solo en el almanaque propio
-      document.getElementById("btnMsgCal").style.display = (!calModoPedir && esMiFila(person)) ? "" : "none";
+      // ✉: escribirle a esa persona (no en el propio; el admin, en el de cualquiera). Al admin se le escribe desde 💬
+      const bMsg = document.getElementById("btnMsgCal");
+      bMsg.style.display = (!calModoPedir && (currentUser === "ADMIN" || (puedoChatear() && !esMiFila(person)))) ? "" : "none";
+      bMsg.title = "Mensaje a " + person.name; bMsg.setAttribute("aria-label", bMsg.title);
 
       // Vista almanaque (grilla de 7 columnas)
       let gridHtml = WEEKDAY_ABBR.map(d => `<div class="cal-wd">${d}</div>`).join("");
@@ -5440,6 +5468,7 @@
     });
     function updatePedidosBar() {
       actualizarMiBoton();
+      if (typeof actualizarBtnChats === "function") actualizarBtnChats();
       const me = miPersona();
       const n = Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.quiere && !cerrado(d) && d.estado !== "rechazado" && !pedidoVencido(d)).length;
       const nAcu = Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.estado === "acordado" && !d.pasado).length;
@@ -6605,6 +6634,11 @@
       // El administrador contestó un mensaje tuyo
       if (miLegajo && currentUser !== "ADMIN") Object.keys(msgDocs || {}).forEach(k => {
         const m = msgDocs[k], r = m && m.resp;
+        if (m && m.de === "admin" && String(m.id) === yo) {
+          out.push({ k: "ma:" + k, tipo: "m", t: m.t || 0, accion: "Ver", abrir: 1,
+            txt: "✉ <b>El administrador te escribió:</b> «" + escH(m.txt) + "»" });
+          return;
+        }
         if (!r || !r.txt || String(m.id) !== yo) return;
         out.push({ k: "mr:" + k + ":" + (r.t || 0), tipo: "m", t: r.t || 0, accion: "Ver", abrir: 1,
           txt: "✉ <b>El administrador te contestó:</b> «" + escH(r.txt) + "»" });
@@ -6623,8 +6657,8 @@
       // Mensajes nuevos sin contestar
       Object.keys(msgDocs || {}).forEach(k => {
         const m = msgDocs[k];
-        if (!m || (m.resp && m.resp.txt)) return;
-        out.push({ k: "mm:" + k, tipo: "m", t: m.t || 0, accion: "Contestar", abrir: 1,
+        if (!m || m.de === "admin" || (m.resp && m.resp.txt)) return;
+        out.push({ k: "mm:" + k, tipo: "m", t: m.t || 0, accion: "Contestar", abrir: 1, para: { id: m.id, name: m.name },
           txt: "✉ <b>" + escH(m.name || m.id) + "</b> te mandó un mensaje: «" + escH(m.txt) + "»" });
       });
       Object.keys(pedidosDocs).forEach(k => {
@@ -6772,7 +6806,7 @@
         } else if (a.abrir) {
           const b = document.createElement("button");
           b.type = "button"; b.className = "ped-act"; b.textContent = a.accion || "Ver";
-          b.addEventListener("click", () => { cerrarAvisos(); abrirMensajes(); });
+          b.addEventListener("click", () => { cerrarAvisos(); abrirMensajes(a.para || null); });
           row.appendChild(b);
         }
         list.appendChild(row);
@@ -9222,7 +9256,7 @@
     // ========== MENSAJE AL ADMINISTRADOR (a pedido de Guillermo, 3/12) ==========
     // Desde su almanaque (✉, a la izquierda de compartir) cada uno le escribe al admin. Va a "mensajes_jefes"
     // (doc "<legajo>_<hora>": id, name, uid, txt, t, mes). Cada uno lee solo los de su legajo; el admin todos,
-    // los contesta (resp = {txt, t}) y los puede borrar. La respuesta le llega como aviso (Novedades).
+    // los contesta (resp = {txt, t}), los puede borrar y también le escribe primero a alguien (de: "admin"). La respuesta le llega como aviso (Novedades).
     // Al admin le llega un aviso por cada mensaje sin contestar. Reglas: REGLAS-FIREBASE-MENSAJES.md.
     const MSG_COLLECTION = "mensajes_jefes";
     var msgDocs = {}, msgUnsub = null, msgListo = false, msgLeg = "", msgAbajo = "";
@@ -9239,6 +9273,7 @@
         });
         msgListo = true;
         renderMensajes();
+        actualizarBadgeChats();
         if (typeof revisarAvisos === "function") revisarAvisos();
       }, err => { console.warn("Mensajes:", err); msgUnsub = null; });
     }
@@ -9246,35 +9281,47 @@
       const d = new Date(Number(t) || 0);
       return d.getDate() + "/" + (d.getMonth() + 1) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
     }
-    function abrirMensajes() {
+    // para = {id, name}: el admin abre la charla con esa persona (desde su almanaque). Sin para: todos (☰ → ✉ Mensajes)
+    function abrirMensajes(para) {
       const admin = currentUser === "ADMIN";
-      document.getElementById("msgTitulo").textContent = admin ? "✉ Mensajes de los jefes" : "✉ Mensaje al administrador";
-      document.getElementById("msgAyuda").textContent = admin
-        ? "Contestá desde acá: la respuesta le llega en las novedades de la app."
-        : "Lo lee solo el administrador. Su respuesta te llega en las novedades de la app.";
-      document.getElementById("msgNuevo").hidden = admin;
+      chatCon = null;
+      msgPara = admin && para ? { id: String(para.id), name: para.name || String(para.id) } : null;
+      document.getElementById("msgTitulo").textContent = !admin ? "✉ Mensaje al administrador"
+        : msgPara ? "✉ Mensajes con " + msgPara.name : "✉ Mensajes de los jefes";
+      document.getElementById("msgAyuda").textContent = !admin
+        ? "Lo lee solo el administrador. Su respuesta te llega en las novedades de la app."
+        : msgPara ? "Lo que le escribas le llega en las novedades de la app."
+        : "Contestá desde acá. Para escribirle primero a alguien, abrí su almanaque y tocá ✉.";
+      document.getElementById("msgNuevo").hidden = admin && !msgPara;
+      document.getElementById("msgTxt").placeholder = admin ? "Escribile a " + (msgPara ? msgPara.name : "") + "…" : "Escribile al administrador…";
       document.getElementById("mensajeOverlay").classList.add("open");
       msgAbajo = "";
       renderMensajes();
       if (!admin) setTimeout(() => { try { document.getElementById("msgTxt").focus(); } catch (e) {} }, 50);
     }
-    function cerrarMensajes() { document.getElementById("mensajeOverlay").classList.remove("open"); }
+    function cerrarMensajes() {
+      document.getElementById("mensajeOverlay").classList.remove("open");
+      chatCon = null;
+      renderChats();
+    }
     function renderMensajes() {
       const lista = document.getElementById("msgLista");
       if (!lista) return;
+      if (chatCon) return renderChat();
+      if (currentUser !== "ADMIN" && document.getElementById("mensajeOverlay").classList.contains("open")) { chatVisto("admin", ultimoDelAdmin()); actualizarBadgeChats(); }
       const admin = currentUser === "ADMIN";
       const yo = String(miLegajo || "");
       const todos = Object.keys(msgDocs).map(k => Object.assign({ k }, msgDocs[k]))
-        .filter(m => admin || String(m.id) === yo);
-      const sinResp = m => !(m.resp && m.resp.txt);
+        .filter(m => admin ? (!msgPara || String(m.id) === msgPara.id) : String(m.id) === yo);
+      const sinResp = m => m.de !== "admin" && !(m.resp && m.resp.txt);
       // Como WhatsApp: lo más viejo arriba y lo nuevo abajo (a pedido de Guillermo)
       todos.sort((a, b) => (a.t || 0) - (b.t || 0));
       // El botón del menú del admin dice cuántos faltan contestar
       const bm = document.getElementById("btnMensajesAdm");
-      if (bm) { const n = todos.filter(sinResp).length; bm.textContent = "✉ Mensajes" + (n ? " (" + n + " sin contestar)" : ""); }
+      if (bm) { const n = Object.values(msgDocs).filter(sinResp).length; bm.textContent = "✉ Mensajes" + (n ? " (" + n + " sin contestar)" : ""); }
       if (!document.getElementById("mensajeOverlay").classList.contains("open")) return;
       if (!todos.length) {
-        lista.innerHTML = admin ? '<div class="msg-sin">Todavía no hay mensajes.</div>' : "";
+        lista.innerHTML = admin && !msgPara ? '<div class="msg-sin">Todavía no hay mensajes.</div>' : "";
         return;
       }
       // Lo que el admin estaba escribiendo no se pierde si llega otro mensaje mientras tanto
@@ -9284,8 +9331,11 @@
       lista.innerHTML = "";
       todos.forEach(m => {
         const div = document.createElement("div");
-        div.className = "msg-item" + (sinResp(m) ? " msg-pend" : "");
-        div.innerHTML = '<div class="msg-meta">' + (admin ? escH(m.name || "") + " · " + escH(m.id) + " · " : "Vos · ") + msgFecha(m.t) + "</div>" +
+        div.className = "msg-item" + (sinResp(m) ? " msg-pend" : "") + (m.de === "admin" ? " msg-admin" : "");
+        // Mensaje que el admin escribió primero
+        if (m.de === "admin") div.innerHTML = '<div class="msg-meta">' + (admin ? "Vos → " + escH(m.name || "") + " · " + escH(m.id) : "El administrador") +
+          " · " + msgFecha(m.t) + '</div><div class="msg-txt">' + escH(m.txt) + "</div>";
+        else div.innerHTML = '<div class="msg-meta">' + (admin ? escH(m.name || "") + " · " + escH(m.id) + " · " : "Vos · ") + msgFecha(m.t) + "</div>" +
           '<div class="msg-txt">' + escH(m.txt) + "</div>" +
           (m.resp && m.resp.txt
             ? '<div class="msg-resp"><b>' + (admin ? "Contestaste" : "El administrador") + " · " + msgFecha(m.resp.t) + "</b>" + escH(m.resp.txt) + "</div>"
@@ -9332,6 +9382,8 @@
       const ta = document.getElementById("msgTxt"), bt = document.getElementById("msgEnviar");
       const txt = ta.value.trim();
       if (!txt) { ta.focus(); return; }
+      if (currentUser === "ADMIN") return enviarMensajeAdmin(txt, ta, bt);
+      if (chatCon) return enviarChat(txt, ta, bt);
       if (!fbReady || !miLegajo || !fbAuth || !fbAuth.currentUser) { showShareToast("No se pudo mandar: todavía no estás registrado."); return; }
       const per = people.find(p => String(p.id) === String(miLegajo));
       let nom = per ? per.name : "";
@@ -9348,6 +9400,24 @@
       } catch (err) {
         console.warn("Mensaje:", err);
         showShareToast(errMensaje(err));
+      } finally { bt.disabled = false; bt.textContent = "Enviar"; }
+    }
+    // ---- El admin le escribe primero a alguien ----
+    var msgPara = null;
+    async function enviarMensajeAdmin(txt, ta, bt) {
+      if (!msgPara) return;
+      const t = Date.now(), id = msgPara.id + "_" + t;
+      const data = { id: msgPara.id, name: msgPara.name, de: "admin", txt: txt.slice(0, 1000), t, mes: String(currentMes || "") };
+      bt.disabled = true; bt.textContent = "Mandando…";
+      try {
+        await fbDb.collection(MSG_COLLECTION).doc(id).set(data);
+        msgDocs[id] = data;
+        ta.value = "";
+        renderMensajes();
+        showShareToast("Listo: le llega a " + msgPara.name + " en sus novedades.");
+      } catch (err) {
+        console.warn("Mensaje del admin:", err);
+        showShareToast(err && err.code === "permission-denied" ? "Firebase no lo deja todavía (faltan las reglas nuevas de los mensajes)." : errMensaje(err));
       } finally { bt.disabled = false; bt.textContent = "Enviar"; }
     }
     async function contestarMensaje(k, ta, bt) {
@@ -9380,16 +9450,197 @@
         bt.disabled = false;
       }
     }
+    // ========== CHARLAS ENTRE COMPAÑEROS (a pedido de Guillermo, 3/12) ==========
+    // En el almanaque de otro, el ✉ abre la charla con esa persona. Arriba, 💬 Mensajes: la lista de charlas
+    // ("Administrador" fija arriba, después las demás, la más reciente primero) con globito de no leídos.
+    // Van a "chats_jefes" (doc "<de>_<para>_<hora>": de, deName, para, paraName, uid, txt, t, mes). Las leen solo los dos
+    // (ni el admin). Avisan solo con el globito (y vibra en Android), no en Novedades. Lo leído se guarda en el celular
+    // (<PROP_PREF>ChatVisto:<legajo o "admin">). Reglas: REGLAS-FIREBASE-MENSAJES.md.
+    const CHAT_COLLECTION = "chats_jefes";
+    var chatDocs = {}, chatUnsubs = [], chatListo = false, chatCon = null;
+    function puedoChatear() { return currentUser !== "ADMIN" && !!miLegajo && !soyExterno() && habilitado(); }
+    function startChats() {
+      if (chatUnsubs.length || !fbReady || !puedoChatear()) return;
+      const yo = String(miLegajo);
+      ["de", "para"].forEach(campo => {
+        let primera = true;
+        const un = fbDb.collection(CHAT_COLLECTION).where(campo, "==", yo).onSnapshot(qs => {
+          let nuevo = false;
+          qs.docChanges().forEach(ch => {
+            if (ch.type === "removed") { delete chatDocs[ch.doc.id]; return; }
+            const d = ch.doc.data();
+            if (!primera && ch.type === "added" && String(d.para) === yo && !chatDocs[ch.doc.id]) nuevo = true;
+            chatDocs[ch.doc.id] = d;
+          });
+          primera = false;
+          chatListo = true;
+          if (nuevo && !(chatCon && document.getElementById("mensajeOverlay").classList.contains("open"))) {
+            try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+          }
+          if (chatCon) renderMensajes();
+          renderChats();
+          actualizarBadgeChats();
+        }, err => { console.warn("Charlas:", err); });
+        chatUnsubs.push(un);
+      });
+    }
+    function chatVisto(id, t) {
+      const k = PROP_PREF + "ChatVisto:" + id;
+      try {
+        if (t === undefined) return Number(localStorage.getItem(k)) || 0;
+        if (t > (Number(localStorage.getItem(k)) || 0)) localStorage.setItem(k, String(t));
+      } catch (e) {}
+      return 0;
+    }
+    // Lo último que escribió el admin (mensaje propio o respuesta)
+    function ultimoDelAdmin() {
+      let t = 0;
+      Object.values(msgDocs).forEach(m => {
+        if (!m || String(m.id) !== String(miLegajo)) return;
+        if (m.de === "admin") t = Math.max(t, Number(m.t) || 0);
+        if (m.resp && m.resp.txt) t = Math.max(t, Number(m.resp.t) || 0);
+      });
+      return t;
+    }
+    function noLeidosCon(id) {
+      const yo = String(miLegajo), v = chatVisto(id);
+      if (id === "admin") {
+        let n = 0;
+        Object.values(msgDocs).forEach(m => {
+          if (!m || String(m.id) !== yo) return;
+          if (m.de === "admin" && (m.t || 0) > v) n++;
+          if (m.resp && m.resp.txt && (m.resp.t || 0) > v) n++;
+        });
+        return n;
+      }
+      return Object.values(chatDocs).filter(m => m && String(m.de) === id && String(m.para) === yo && (m.t || 0) > v).length;
+    }
+    // Charlas agrupadas por compañero: [{id, name, ult}] (la más reciente primero)
+    function misCharlas() {
+      const yo = String(miLegajo), por = {};
+      Object.values(chatDocs).forEach(m => {
+        if (!m) return;
+        const mio = String(m.de) === yo, otro = String(mio ? m.para : m.de);
+        const nom = (mio ? m.paraName : m.deName) || otro;
+        if (!por[otro] || (m.t || 0) > (por[otro].ult.t || 0)) por[otro] = { id: otro, name: nom, ult: m };
+      });
+      return Object.values(por).sort((a, b) => (b.ult.t || 0) - (a.ult.t || 0));
+    }
+    function actualizarBadgeChats() {
+      const b = document.getElementById("btnChats");
+      if (!b || !chatDocs || !msgDocs) return; // (al arrancar la página todavía no están)
+      if (!puedoChatear()) { delete b.dataset.n; return; }
+      const n = noLeidosCon("admin") + misCharlas().reduce((s, c) => s + noLeidosCon(c.id), 0);
+      if (n) b.dataset.n = n; else delete b.dataset.n;
+    }
+    function renderChats() {
+      const lista = document.getElementById("chatsLista");
+      if (!lista || !document.getElementById("chatsOverlay").classList.contains("open")) return;
+      lista.innerHTML = "";
+      const fila = (cls, nom, ult, n, onClick) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "chat-row" + (cls ? " " + cls : "");
+        b.innerHTML = "<div><div class=\"chat-nom\"></div><div class=\"chat-ult\"></div></div>" + (n ? "<span class=\"chat-n\">" + n + "</span>" : "");
+        b.querySelector(".chat-nom").textContent = nom;
+        b.querySelector(".chat-ult").textContent = ult;
+        b.addEventListener("click", onClick);
+        lista.appendChild(b);
+      };
+      // Administrador, siempre arriba
+      const yo = String(miLegajo);
+      let uAdm = null;
+      Object.values(msgDocs).forEach(m => {
+        if (!m || String(m.id) !== yo) return;
+        const cand = [{ t: m.t || 0, txt: (m.de === "admin" ? "" : "Vos: ") + m.txt }];
+        if (m.resp && m.resp.txt) cand.push({ t: m.resp.t || 0, txt: m.resp.txt });
+        cand.forEach(c => { if (!uAdm || c.t > uAdm.t) uAdm = c; });
+      });
+      fila("chat-adm", "✉ Administrador", uAdm ? uAdm.txt : "Escribile al administrador", noLeidosCon("admin"), () => abrirMensajes(null));
+      misCharlas().forEach(c => fila("", c.name, (String(c.ult.de) === yo ? "Vos: " : "") + c.ult.txt + " · " + msgFecha(c.ult.t), noLeidosCon(c.id),
+        () => abrirChat({ id: c.id, name: c.name })));
+    }
+    function abrirChats() {
+      document.getElementById("chatsOverlay").classList.add("open");
+      renderChats();
+    }
+    function abrirChat(per) {
+      chatCon = { id: String(per.id), name: per.name || String(per.id) };
+      msgPara = null;
+      document.getElementById("msgTitulo").textContent = "💬 " + chatCon.name;
+      document.getElementById("msgAyuda").textContent = "Lo leen solo ustedes dos.";
+      document.getElementById("msgNuevo").hidden = false;
+      document.getElementById("msgTxt").placeholder = "Escribile a " + chatCon.name + "…";
+      document.getElementById("mensajeOverlay").classList.add("open");
+      msgAbajo = "";
+      renderMensajes();
+      setTimeout(() => { try { document.getElementById("msgTxt").focus(); } catch (e) {} }, 50);
+    }
+    function renderChat() {
+      const lista = document.getElementById("msgLista"), yo = String(miLegajo), otro = chatCon.id;
+      if (!document.getElementById("mensajeOverlay").classList.contains("open")) return;
+      const todos = Object.values(chatDocs).filter(m => m && ((String(m.de) === yo && String(m.para) === otro) || (String(m.de) === otro && String(m.para) === yo)))
+        .sort((a, b) => (a.t || 0) - (b.t || 0));
+      lista.innerHTML = "";
+      todos.forEach(m => {
+        const mio = String(m.de) === yo;
+        const div = document.createElement("div");
+        div.className = "msg-item" + (mio ? "" : " msg-otro");
+        div.innerHTML = '<div class="msg-meta">' + (mio ? "Vos" : escH(m.deName || otro)) + " · " + msgFecha(m.t) + '</div><div class="msg-txt">' + escH(m.txt) + "</div>";
+        lista.appendChild(div);
+      });
+      // Leído: lo que te escribió hasta ahora
+      const ult = todos.filter(m => String(m.de) === otro).reduce((t, m) => Math.max(t, m.t || 0), 0);
+      if (ult) { chatVisto(otro, ult); actualizarBadgeChats(); }
+      const firma = "c" + todos.length;
+      if (msgAbajo !== firma) {
+        msgAbajo = firma;
+        const caja = document.querySelector("#mensajeOverlay .palette-modal");
+        if (caja) caja.scrollTop = caja.scrollHeight;
+      }
+    }
+    async function enviarChat(txt, ta, bt) {
+      if (!fbReady || !puedoChatear() || !fbAuth || !fbAuth.currentUser) { showShareToast("No se pudo mandar: todavía no estás registrado."); return; }
+      const yo = String(miLegajo), per = people.find(p => String(p.id) === yo);
+      let nom = per ? per.name : "";
+      if (!nom) { try { nom = localStorage.getItem("jefYoNombre") || ""; } catch (e) {} }
+      const t = Date.now(), id = yo + "_" + chatCon.id + "_" + t;
+      const data = { de: yo, deName: nom, para: chatCon.id, paraName: chatCon.name, uid: fbAuth.currentUser.uid, txt: txt.slice(0, 1000), t, mes: String(currentMes || "") };
+      bt.disabled = true; bt.textContent = "Mandando…";
+      try {
+        await fbDb.collection(CHAT_COLLECTION).doc(id).set(data);
+        chatDocs[id] = data;
+        ta.value = "";
+        renderMensajes();
+      } catch (err) {
+        console.warn("Charla:", err);
+        showShareToast(err && err.code === "permission-denied" ? "Firebase no lo deja todavía (faltan las reglas de las charlas)." : errMensaje(err));
+      } finally { bt.disabled = false; bt.textContent = "Enviar"; }
+    }
+    function actualizarBtnChats() {
+      const b = document.getElementById("btnChats");
+      if (b) b.style.display = (currentUser !== "ADMIN" && miLegajo && !soyExterno()) ? "" : "none";
+      actualizarBadgeChats();
+    }
+    (function charlas() {
+      const ov = document.getElementById("chatsOverlay");
+      document.getElementById("btnChats").addEventListener("click", abrirChats);
+      document.getElementById("closeChats").addEventListener("click", () => ov.classList.remove("open"));
+      ov.addEventListener("click", e => { if (e.target === ov) ov.classList.remove("open"); });
+    })();
     (function mensajes() {
       const ov = document.getElementById("mensajeOverlay");
-      document.getElementById("btnMsgCal").addEventListener("click", abrirMensajes);
+      document.getElementById("btnMsgCal").addEventListener("click", () => {
+        const per = people[currentCalPi];
+        if (!per) return;
+        if (currentUser === "ADMIN") abrirMensajes(per); else abrirChat({ id: per.id, name: per.name });
+      });
       document.getElementById("closeMensaje").addEventListener("click", cerrarMensajes);
       ov.addEventListener("click", e => { if (e.target === ov) cerrarMensajes(); });
       document.getElementById("msgEnviar").addEventListener("click", enviarMensaje);
       // En el menú ☰ del admin
       const b = document.createElement("button");
       b.type = "button"; b.id = "btnMensajesAdm"; b.className = "json-btn"; b.textContent = "✉ Mensajes";
-      b.addEventListener("click", () => { document.getElementById("adminMenuOverlay").classList.remove("open"); abrirMensajes(); });
+      b.addEventListener("click", () => { document.getElementById("adminMenuOverlay").classList.remove("open"); abrirMensajes(null); });
       const lista = document.getElementById("adminMenuList");
       if (lista) lista.appendChild(b);
     })();

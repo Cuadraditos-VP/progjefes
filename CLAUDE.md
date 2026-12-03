@@ -150,7 +150,16 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   (doc `<legajo>_<hora>`: `id`, `name`, `uid`, `txt`, `t`, `mes`); cada uno lee solo los de su legajo (`where("id", "==", …)`, `startMensajes`).
   Al admin le llega cada mensaje sin contestar en sus novedades ("Contestar") y los ve todos en ☰ → ✉ Mensajes (`btnMensajesAdm`);
   contesta (`resp = {txt, t}`, `contestarMensaje`) o borra. La respuesta le llega al empleado como aviso (tipo `m`).
+  El admin también le escribe primero a alguien: en el almanaque de cualquiera ve el ✉, que abre la charla con esa persona
+  (`abrirMensajes(para)`, `msgPara`, `enviarMensajeAdmin`; a pedido de Guillermo, en lugar de un "Mensaje nuevo" con buscador). En ☰ → ✉ Mensajes
+  están todos, sin cuadro para escribir; "Contestar" en las novedades abre la charla de esa persona. Doc con `de: "admin"`, sin `uid`;
+  al empleado le llega "El administrador te escribió", no cuenta como "sin contestar".
   Reglas: `REGLAS-FIREBASE-MENSAJES.md`. El Firebase falso de las pruebas ahora recibe el filtro de la consulta (`filtro` en `__fbCanRead`).
+  **Charlas entre compañeros** (a pedido de Guillermo, 3/12): para el usuario, el ✉ ya no está en su propio almanaque sino en el de cada
+  compañero y abre la charla con él (`abrirChat`, `renderChat`, `enviarChat`). Arriba, 💬 (`btnChats`, globito de no leídos) abre la lista
+  (`chatsOverlay`, `renderChats`): "✉ Administrador" fija arriba (abre `abrirMensajes(null)`) y las charlas, la más reciente primero.
+  Van a `chats_*` (`de`, `deName`, `para`, `paraName`, `uid`, `txt`, `t`, `mes`); las leen **solo los dos, ni el admin** (a pedido de Guillermo).
+  Avisan solo con el globito y vibrando en Android, no en Novedades. Leído = `localStorage` `<PROP_PREF>ChatVisto:<legajo|admin>`.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"
   (o "Ver mi pedido…"), que abre `openPedido` de ese día (`shiftPedir`).
   Ese cuadro, el almanaque individual y el banco de cambios se cierran arrastrándolos con el dedo hacia arriba (`deslizarParaCerrar(overlayId, cerrar)`,

@@ -431,6 +431,22 @@ function chequear(nombre, cond, detalle) {
       const k = Object.keys(be.st["mensajes_" + APP]).sort()[0];
       const aEdita = await A.evaluate(k => fbDb.collection(MSG_COLLECTION).doc(k).update({ resp: { txt: "falso", t: 1 } }).then(() => "ok", e => e.code), k);
       chequear("un empleado no puede escribir la respuesta", aEdita === "permission-denied", aEdita);
+      // El admin le escribe primero a alguien
+      await AD.evaluate(() => abrirMensajes());
+      const nomB = await AD.evaluate(id => (people.find(p => String(p.id) === id) || {}).name, s.idb);
+      await AD.fill("#msgParaBusca", s.idb); await wait(200);
+      await AD.click("#msgParaLista button"); await AD.fill("#msgTxt", "Hola B, te escribo yo"); await AD.click("#msgEnviar"); await wait(1200);
+      const deAd = Object.values(be.st["mensajes_" + APP]).find(m => m.de === "admin") || {};
+      chequear("el admin le escribe primero a un empleado", deAd.id === s.idb && deAd.txt === "Hola B, te escribo yo" && deAd.name === nomB, deAd);
+      chequear("ese mensaje no le figura al admin como \"sin contestar\"", !(await AD.evaluate(() => /sin contestar/.test(document.getElementById("btnMensajesAdm").textContent) &&
+        document.getElementById("btnMensajesAdm").textContent.includes("(2"))));
+      await AD.evaluate(() => document.getElementById("closeMensaje").click());
+      const avB = await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
+      chequear("a B le llega en sus novedades", /te escribió/.test(avB) && /te escribo yo/.test(avB), avB);
+      await B.evaluate(() => { cerrarAvisos(); abrirMensajes(); });
+      chequear("B lo ve en su ✉ como del administrador", /El administrador/.test(await B.evaluate(() => document.getElementById("msgLista").innerText)));
+      await B.evaluate(() => document.getElementById("closeMensaje").click());
+      chequear("A no ve el mensaje que el admin le mandó a B", !(await A.evaluate(() => Object.values(msgDocs).some(m => m.de === "admin"))));
     }
     if (/const SEED_[A-Z]+ = \[/.test(html)) {
       const legado = await AD.evaluate(() => AVAILABLE_MESES.filter(k => !FB_MESES[k] && (MES_DATA[k] || SEED_BY_MES[k])));

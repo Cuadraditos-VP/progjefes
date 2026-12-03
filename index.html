@@ -419,7 +419,17 @@
     .msg-acc button.msg-borrar { background: #e2e8f0; color: #475569; }
     #msgEnviar { width: 100%; margin-top: 8px; padding: 10px; font-size: 0.92rem; }
     #msgEnviar:disabled { opacity: 0.6; }
-    #msgNuevo[hidden] { display: none; }
+    #msgNuevo[hidden], #msgPara[hidden] { display: none; }
+    .msg-item.msg-admin { border-color: #86efac; background: #ecfdf5; }
+    #msgPara { margin-top: 4px; padding-top: 10px; border-top: 1px solid #e2e8f0; }
+    #msgPara b { display: block; font-size: 0.85rem; color: #0f766e; margin-bottom: 5px; }
+    #msgParaBusca { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 16px; }
+    #msgParaLista { display: flex; flex-direction: column; gap: 4px; margin-top: 5px; max-height: 180px; overflow-y: auto; }
+    #msgParaLista:empty { display: none; }
+    #msgParaLista button { text-align: left; padding: 7px 9px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; font: inherit; font-size: 0.86rem; cursor: pointer; }
+    #msgParaElegido { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 8px; background: #f0fdfa; border: 1px solid #5eead4; font-size: 0.88rem; font-weight: 600; }
+    #msgParaElegido[hidden] { display: none; }
+    #msgParaElegido button { border: 0; background: none; color: #0f766e; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
     .aviso-row.aviso-m { border-color: #5eead4; background: #f0fdfa; }
     .aviso-row.aviso-m .ped-act { background: #0f766e; white-space: nowrap; }
     .compartir-modal { max-width: 320px; }
@@ -2184,6 +2194,12 @@
       <p class="msg-ayuda" id="msgAyuda">Lo lee solo el administrador. Su respuesta te llega en las novedades de la app.</p>
       <div id="msgLista"></div>
       <div id="msgNuevo">
+        <div id="msgPara" hidden>
+          <b>＋ Mensaje nuevo</b>
+          <input id="msgParaBusca" type="search" placeholder="¿A quién? Apellido o legajo" autocomplete="off">
+          <div id="msgParaLista"></div>
+          <div id="msgParaElegido" hidden><span></span><button type="button" id="msgParaCambiar">Cambiar</button></div>
+        </div>
         <textarea id="msgTxt" maxlength="1000" placeholder="Escribile al administrador…"></textarea>
         <button type="button" id="msgEnviar">Enviar</button>
       </div>
@@ -6605,6 +6621,11 @@
       // El administrador contestó un mensaje tuyo
       if (miLegajo && currentUser !== "ADMIN") Object.keys(msgDocs || {}).forEach(k => {
         const m = msgDocs[k], r = m && m.resp;
+        if (m && m.de === "admin" && String(m.id) === yo) {
+          out.push({ k: "ma:" + k, tipo: "m", t: m.t || 0, accion: "Ver", abrir: 1,
+            txt: "✉ <b>El administrador te escribió:</b> «" + escH(m.txt) + "»" });
+          return;
+        }
         if (!r || !r.txt || String(m.id) !== yo) return;
         out.push({ k: "mr:" + k + ":" + (r.t || 0), tipo: "m", t: r.t || 0, accion: "Ver", abrir: 1,
           txt: "✉ <b>El administrador te contestó:</b> «" + escH(r.txt) + "»" });
@@ -6623,7 +6644,7 @@
       // Mensajes nuevos sin contestar
       Object.keys(msgDocs || {}).forEach(k => {
         const m = msgDocs[k];
-        if (!m || (m.resp && m.resp.txt)) return;
+        if (!m || m.de === "admin" || (m.resp && m.resp.txt)) return;
         out.push({ k: "mm:" + k, tipo: "m", t: m.t || 0, accion: "Contestar", abrir: 1,
           txt: "✉ <b>" + escH(m.name || m.id) + "</b> te mandó un mensaje: «" + escH(m.txt) + "»" });
       });
@@ -9222,7 +9243,7 @@
     // ========== MENSAJE AL ADMINISTRADOR (a pedido de Guillermo, 3/12) ==========
     // Desde su almanaque (✉, a la izquierda de compartir) cada uno le escribe al admin. Va a "mensajes_jefes"
     // (doc "<legajo>_<hora>": id, name, uid, txt, t, mes). Cada uno lee solo los de su legajo; el admin todos,
-    // los contesta (resp = {txt, t}) y los puede borrar. La respuesta le llega como aviso (Novedades).
+    // los contesta (resp = {txt, t}), los puede borrar y también le escribe primero a alguien (de: "admin"). La respuesta le llega como aviso (Novedades).
     // Al admin le llega un aviso por cada mensaje sin contestar. Reglas: REGLAS-FIREBASE-MENSAJES.md.
     const MSG_COLLECTION = "mensajes_jefes";
     var msgDocs = {}, msgUnsub = null, msgListo = false, msgLeg = "", msgAbajo = "";
@@ -9250,9 +9271,12 @@
       const admin = currentUser === "ADMIN";
       document.getElementById("msgTitulo").textContent = admin ? "✉ Mensajes de los jefes" : "✉ Mensaje al administrador";
       document.getElementById("msgAyuda").textContent = admin
-        ? "Contestá desde acá: la respuesta le llega en las novedades de la app."
+        ? "Contestá desde acá o escribile a alguien abajo: le llega en las novedades de la app."
         : "Lo lee solo el administrador. Su respuesta te llega en las novedades de la app.";
-      document.getElementById("msgNuevo").hidden = admin;
+      // El admin también puede escribirle primero a alguien (a pedido de Guillermo)
+      document.getElementById("msgPara").hidden = !admin;
+      document.getElementById("msgTxt").placeholder = admin ? "Escribí el mensaje…" : "Escribile al administrador…";
+      if (admin) elegirPara(null);
       document.getElementById("mensajeOverlay").classList.add("open");
       msgAbajo = "";
       renderMensajes();
@@ -9266,7 +9290,7 @@
       const yo = String(miLegajo || "");
       const todos = Object.keys(msgDocs).map(k => Object.assign({ k }, msgDocs[k]))
         .filter(m => admin || String(m.id) === yo);
-      const sinResp = m => !(m.resp && m.resp.txt);
+      const sinResp = m => m.de !== "admin" && !(m.resp && m.resp.txt);
       // Como WhatsApp: lo más viejo arriba y lo nuevo abajo (a pedido de Guillermo)
       todos.sort((a, b) => (a.t || 0) - (b.t || 0));
       // El botón del menú del admin dice cuántos faltan contestar
@@ -9284,8 +9308,11 @@
       lista.innerHTML = "";
       todos.forEach(m => {
         const div = document.createElement("div");
-        div.className = "msg-item" + (sinResp(m) ? " msg-pend" : "");
-        div.innerHTML = '<div class="msg-meta">' + (admin ? escH(m.name || "") + " · " + escH(m.id) + " · " : "Vos · ") + msgFecha(m.t) + "</div>" +
+        div.className = "msg-item" + (sinResp(m) ? " msg-pend" : "") + (m.de === "admin" ? " msg-admin" : "");
+        // Mensaje que el admin escribió primero
+        if (m.de === "admin") div.innerHTML = '<div class="msg-meta">' + (admin ? "Vos → " + escH(m.name || "") + " · " + escH(m.id) : "El administrador") +
+          " · " + msgFecha(m.t) + '</div><div class="msg-txt">' + escH(m.txt) + "</div>";
+        else div.innerHTML = '<div class="msg-meta">' + (admin ? escH(m.name || "") + " · " + escH(m.id) + " · " : "Vos · ") + msgFecha(m.t) + "</div>" +
           '<div class="msg-txt">' + escH(m.txt) + "</div>" +
           (m.resp && m.resp.txt
             ? '<div class="msg-resp"><b>' + (admin ? "Contestaste" : "El administrador") + " · " + msgFecha(m.resp.t) + "</b>" + escH(m.resp.txt) + "</div>"
@@ -9332,6 +9359,7 @@
       const ta = document.getElementById("msgTxt"), bt = document.getElementById("msgEnviar");
       const txt = ta.value.trim();
       if (!txt) { ta.focus(); return; }
+      if (currentUser === "ADMIN") return enviarMensajeAdmin(txt, ta, bt);
       if (!fbReady || !miLegajo || !fbAuth || !fbAuth.currentUser) { showShareToast("No se pudo mandar: todavía no estás registrado."); return; }
       const per = people.find(p => String(p.id) === String(miLegajo));
       let nom = per ? per.name : "";
@@ -9348,6 +9376,54 @@
       } catch (err) {
         console.warn("Mensaje:", err);
         showShareToast(errMensaje(err));
+      } finally { bt.disabled = false; bt.textContent = "Enviar"; }
+    }
+    // ---- El admin le escribe primero a alguien ----
+    var msgPara = null;
+    function msgGente() {
+      const vistos = {}, out = [];
+      const sumar = list => (list || []).forEach(p => { const id = String(p.id || ""); if (id && !vistos[id]) { vistos[id] = 1; out.push({ id, name: p.name || id }); } });
+      sumar(people);
+      AVAILABLE_MESES.forEach(m => { try { sumar(officialPeopleFor(m)); } catch (e) {} });
+      return out.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    function sinAcento(x) { return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+    function buscarPara() {
+      const q = sinAcento(document.getElementById("msgParaBusca").value.trim());
+      const lista = document.getElementById("msgParaLista");
+      lista.innerHTML = "";
+      if (!q) return;
+      msgGente().filter(p => sinAcento(p.name).includes(q) || p.id.includes(q)).slice(0, 30).forEach(p => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = p.name + " · " + p.id;
+        b.addEventListener("click", () => elegirPara(p));
+        lista.appendChild(b);
+      });
+    }
+    function elegirPara(p) {
+      msgPara = p;
+      const busca = document.getElementById("msgParaBusca"), el = document.getElementById("msgParaElegido");
+      document.getElementById("msgParaLista").innerHTML = "";
+      busca.value = ""; busca.hidden = !!p; el.hidden = !p;
+      el.querySelector("span").textContent = p ? "Para: " + p.name + " · " + p.id : "";
+      if (p) setTimeout(() => { try { document.getElementById("msgTxt").focus(); } catch (e) {} }, 30);
+    }
+    async function enviarMensajeAdmin(txt, ta, bt) {
+      if (!msgPara) { showShareToast("Elegí primero a quién se lo mandás."); document.getElementById("msgParaBusca").focus(); return; }
+      const t = Date.now(), id = msgPara.id + "_" + t;
+      const data = { id: msgPara.id, name: msgPara.name, de: "admin", txt: txt.slice(0, 1000), t, mes: String(currentMes || "") };
+      bt.disabled = true; bt.textContent = "Mandando…";
+      try {
+        await fbDb.collection(MSG_COLLECTION).doc(id).set(data);
+        msgDocs[id] = data;
+        ta.value = "";
+        const nom = msgPara.name;
+        elegirPara(null);
+        renderMensajes();
+        showShareToast("Listo: le llega a " + nom + " en sus novedades.");
+      } catch (err) {
+        console.warn("Mensaje del admin:", err);
+        showShareToast(err && err.code === "permission-denied" ? "Firebase no lo deja todavía (faltan las reglas nuevas de los mensajes)." : errMensaje(err));
       } finally { bt.disabled = false; bt.textContent = "Enviar"; }
     }
     async function contestarMensaje(k, ta, bt) {
@@ -9386,6 +9462,8 @@
       document.getElementById("closeMensaje").addEventListener("click", cerrarMensajes);
       ov.addEventListener("click", e => { if (e.target === ov) cerrarMensajes(); });
       document.getElementById("msgEnviar").addEventListener("click", enviarMensaje);
+      document.getElementById("msgParaBusca").addEventListener("input", buscarPara);
+      document.getElementById("msgParaCambiar").addEventListener("click", () => { elegirPara(null); document.getElementById("msgParaBusca").focus(); });
       // En el menú ☰ del admin
       const b = document.createElement("button");
       b.type = "button"; b.id = "btnMensajesAdm"; b.className = "json-btn"; b.textContent = "✉ Mensajes";

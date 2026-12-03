@@ -2,7 +2,7 @@
 
 Desde su almanaque (botón ✉, a la izquierda de compartir) cada uno le escribe al administrador.
 Los mensajes van a `mensajes_jefes` (doc `<legajo>_<hora>`: `id`, `name`, `uid`, `txt`, `t`, `mes`).
-Cada uno lee solo los de su legajo; el admin los lee todos, los contesta (`resp = {txt, t}`) y los borra.
+Cada uno lee solo los de su legajo; el admin los lee todos, los contesta (`resp = {txt, t}`), los borra y también le escribe primero a alguien (`de: "admin"`).
 
 Sin estas reglas la app sigue andando: al tocar Enviar avisa que Firebase todavía no lo deja.
 
@@ -12,7 +12,7 @@ Agregar a las reglas (dentro de `match /databases/{database}/documents`, donde y
 ```
     // Mensajes al administrador: cada registrado manda y lee los de su legajo; el admin lee, contesta y borra
     match /mensajes_jefes/{id} {
-      allow read, update, delete: if esAdmin();
+      allow read, write: if esAdmin();
       allow read: if registrado()
         && resource.data.id == string(get(yoPath()).data.get('id', '-'));
       allow create: if registrado()

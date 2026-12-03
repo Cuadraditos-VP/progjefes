@@ -41,6 +41,13 @@ module.exports = function crearBackend(app, turnosColl) {
     return registrado(uid) && !!(st["division_" + app] || {})[yo.id];
   }
   function puedeLeer(coll, id, uid, email, filtro) {
+    // chats_<app>: charlas entre compañeros, las leen solo los dos (ni el admin): de a uno, o consultando where("de"|"para", "==", su legajo)
+    if (coll === "chats_" + app) {
+      const yo = (st["yo_" + app] || {})[uid];
+      if (!registrado(uid)) return false;
+      if (id != null) { const m = (st[coll] || {})[id]; return !m || String(m.de) === String(yo.id) || String(m.para) === String(yo.id); }
+      return !!filtro && (filtro.campo === "de" || filtro.campo === "para") && filtro.op === "==" && String(filtro.val) === String(yo.id);
+    }
     if (email === ADMIN) return true;
     // mensajes_<app>: cada uno lee solo los de su legajo (de a uno, o consultando where("id", "==", su legajo))
     if (coll === "mensajes_" + app) {
@@ -155,6 +162,13 @@ module.exports = function crearBackend(app, turnosColl) {
       const yo = (st["yo_" + app] || {})[w.uid];
       return w.op === "set" && !prev && !!next && registrado(w.uid) && next.uid === w.uid && String(next.id) === String(yo.id) &&
         Object.keys(next).every(k => ["id", "name", "uid", "txt", "t", "mes"].includes(k)) && typeof next.txt === "string" && next.txt.length <= 1000;
+    }
+    // chats_<app>: cada registrado manda a su nombre (no a sí mismo); nadie cambia ni borra (ni el admin)
+    if (w.coll === "chats_" + app) {
+      const yo = (st["yo_" + app] || {})[w.uid];
+      return w.op === "set" && !prev && !!next && registrado(w.uid) && next.uid === w.uid && String(next.de) === String(yo.id) &&
+        typeof next.para === "string" && next.para !== next.de &&
+        Object.keys(next).every(k => ["de", "deName", "para", "paraName", "uid", "txt", "t", "mes"].includes(k)) && typeof next.txt === "string" && next.txt.length <= 1000;
     }
     if (w.coll !== "propios_" + app) return true;
     if (w.email === ADMIN) return true;

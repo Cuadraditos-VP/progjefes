@@ -26,3 +26,24 @@ Agregar a las reglas (dentro de `match /databases/{database}/documents`, donde y
 
 ## Cómo verificar desde afuera
 Un anónimo sin registrar no puede leer ni escribir en `mensajes_jefes` (PERMISSION_DENIED).
+
+## Charlas entre compañeros (`chats_jefes`)
+En el almanaque de un compañero, el ✉ abre la charla con él; arriba, 💬 Mensajes lista las charlas.
+Doc `<de>_<para>_<hora>`: `de`, `deName`, `para`, `paraName`, `uid`, `txt`, `t`, `mes`. Las leen **solo los dos** (ni el admin).
+
+```
+    // Charlas entre compañeros: las leen solo los dos (ni el admin). Cada uno manda a su nombre.
+    match /chats_jefes/{id} {
+      allow read: if registrado()
+        && (resource.data.de == string(get(yoPath()).data.get('id', '-'))
+            || resource.data.para == string(get(yoPath()).data.get('id', '-')));
+      allow create: if registrado()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.de == string(get(yoPath()).data.get('id', '-'))
+        && request.resource.data.para is string
+        && request.resource.data.para != request.resource.data.de
+        && request.resource.data.keys().hasOnly(['de', 'deName', 'para', 'paraName', 'uid', 'txt', 't', 'mes'])
+        && request.resource.data.txt is string
+        && request.resource.data.txt.size() <= 1000;
+    }
+```

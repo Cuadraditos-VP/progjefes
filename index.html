@@ -9616,9 +9616,11 @@
         showShareToast(err && err.code === "permission-denied" ? "Firebase no lo deja todavía (faltan las reglas de las charlas)." : errMensaje(err));
       } finally { bt.disabled = false; bt.textContent = "Enviar"; }
     }
+    var MOSTRAR_CHATS_ARRIBA = false;
     function actualizarBtnChats() {
       const b = document.getElementById("btnChats");
-      if (b) b.style.display = (currentUser !== "ADMIN" && miLegajo && !soyExterno()) ? "" : "none";
+      // Escondido por ahora (a pedido de Guillermo, 3/12: "después vemos"). Para volver a mostrarlo: MOSTRAR_CHATS_ARRIBA = true
+      if (b) b.style.display = (MOSTRAR_CHATS_ARRIBA && currentUser !== "ADMIN" && miLegajo && !soyExterno()) ? "" : "none";
       actualizarBadgeChats();
     }
     (function charlas() {

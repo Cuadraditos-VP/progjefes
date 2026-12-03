@@ -399,7 +399,9 @@ function chequear(nombre, cond, detalle) {
         const r = getComputedStyle(b).display !== "none" && b.nextElementSibling && b.nextElementSibling.id === "btnShareCal"; closePersonCalendar(); return r; }, pi);
       chequear("en su propio almanaque no está el ✉", !(await msgVis(A, s.a)));
       chequear("en el de un compañero sí, a la izquierda de compartir", await msgVis(A, s.b));
-      chequear("arriba está 💬 Mensajes", await A.evaluate(() => getComputedStyle(document.getElementById("btnChats")).display !== "none"));
+      if (await A.evaluate(() => typeof MOSTRAR_CHATS_ARRIBA !== "undefined" && !MOSTRAR_CHATS_ARRIBA))
+        chequear("el 💬 de arriba está escondido (por ahora)", await A.evaluate(() => getComputedStyle(document.getElementById("btnChats")).display === "none"));
+      else chequear("arriba está 💬 Mensajes", await A.evaluate(() => getComputedStyle(document.getElementById("btnChats")).display !== "none"));
       await A.evaluate(() => { document.getElementById("btnChats").click(); document.querySelector("#chatsLista .chat-adm").click(); });
       await A.fill("#msgTxt", "Hola, prueba de mensaje"); await A.click("#msgEnviar"); await wait(1200);
       const msgs = Object.values(be.st["mensajes_" + APP] || {});

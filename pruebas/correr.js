@@ -235,6 +235,9 @@ function chequear(nombre, cond, detalle) {
       // Lo mismo con "Restaurar" (volver a lo original)
       await A.evaluate(([s, t]) => { openShiftPicker(s.a, t.d); applyShift(t.y); }, [s, t]);
       await wait(2000);
+      const iniV = await A.evaluate(([s, t]) => { openShiftPicker(s.a, t.d); const el = document.getElementById("shiftIni"), ini = (INITIAL_CODES[s.a] || [])[t.d] || "";
+        const r = { ini, ahora: codesFor(s.a)[t.d], ve: el.style.display !== "none", txt: el.innerText }; document.getElementById("closeShift").click(); return r; }, [s, t]);
+      chequear("en el cuadro del turno cambiado dice cuál era el turno inicial", iniV.ini !== iniV.ahora && iniV.ve && iniV.txt.includes("Turno inicial: " + (iniV.ini || "sin turno")), iniV);
       await A.evaluate(([s, t]) => { openShiftPicker(s.a, t.d); document.getElementById("restoreShift").click(); }, [s, t]);
       await wait(2500);
       const rest = await C.evaluate(([s, t]) => people[s.a].codes[t.d], [s, t]);

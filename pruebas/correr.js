@@ -1006,6 +1006,33 @@ function chequear(nombre, cond, detalle) {
       chequear("al publicar, el turno pasa a lo oficial y sale del borrador", codDe(idBor, dBor) === nuevoBor && !(bDoc.e || {})[idBor + "_" + dBor] && !bDoc.fer, bDoc);
       const ve3 = await D2.evaluate(([id, di]) => { const pi = people.findIndex(p => String(p.id) === String(id)); return { code: codesFor(pi)[di], marca: cellMark(pi, di) }; }, [idBor, dBor]);
       chequear("y en el otro aparato ya no está en ámbar: está en lo oficial", ve3.code === nuevoBor && ve3.marca !== "own", ve3);
+      // La División cambia a mano un turno de A y lo publica: a A le llega el aviso y la celda queda en verde
+      const dMa = await A.evaluate(([s]) => [...Array(DAYS).keys()].find(d => d !== s.d && d > 1 && (codesFor(s.a)[d] || "") === (ORIGINAL_CODES[s.a][d] || "")
+        && (ORIGINAL_CODES[s.a][d] || "") === ((INITIAL_CODES[s.a] || [])[d] || "") && !!(ORIGINAL_CODES[s.a][d] || "") && !pedidoDe(people[s.a].id, d) && !esLicencia(s.a, d)), [s]);
+      if (dMa != null) {
+        const pubDivA = async volver => {
+          const code = await D.evaluate(([id, di, volver]) => { const pi = people.findIndex(p => String(p.id) === String(id));
+            const ini = (INITIAL_CODES[pi] || [])[di] || "";
+            const c = volver ? ini : ALL_SHIFT_CODES.find(c => c && c !== ini && c !== "LIC" && trabaja(c));
+            openShiftPicker(pi, di); applyShift(c); closeShiftPicker(); return c; }, [s.ida, dMa, volver]);
+          await wait(1500);
+          await D.evaluate(() => { window.confirm = () => true; updateDivPublishBtn(); document.getElementById("btnPublicarDiv").click(); });
+          await wait(3500);
+          return code;
+        };
+        const cMa = await pubDivA(false);
+        const avA = await A.evaluate(([s, d]) => ({ txt: calcAvisos().filter(a => /cambió tu turno/.test(a.txt)).map(a => a.txt).join(" | "),
+          marca: cellMark(s.a, d), code: codesFor(s.a)[d] }), [s, dMa]);
+        chequear("si la División le cambia el turno a mano, a A le llega el aviso", avA.txt.includes("La División cambió tu turno") && avA.txt.includes(cMa) && avA.code === cMa, avA);
+        chequear("y A lo ve en verde", avA.marca === "ofi", avA);
+        chequear("el aviso no dice qué persona de la División fue", !/División \(/.test(avA.txt), avA.txt);
+        chequear("a B no le llega ese aviso", !(await B.evaluate(() => calcAvisos().some(a => /cambió tu turno/.test(a.txt)))));
+        await pubDivA(true);
+        const avA2 = await A.evaluate(([s, d]) => ({ n: calcAvisos().filter(a => /cambió tu turno/.test(a.txt)).length, marca: cellMark(s.a, d),
+          igual: (codesFor(s.a)[d] || "") === ((INITIAL_CODES[s.a] || [])[d] || "") }), [s, dMa]);
+        chequear("si la División lo vuelve a lo de la inicial, sigue en verde y el aviso dice el turno nuevo", avA2.igual && avA2.marca === "ofi" && avA2.n === 1, avA2);
+        chequear("B también ve en verde la fila de A que cambió la División", (await B.evaluate(([s, d]) => cellMark(s.a, d), [s, dMa])) === "ofi");
+      } else console.log("  (sin día para probar el aviso de la División)");
       chequear("un común no tiene el botón de vistas", !(await vD(B)).vis);
       chequear("en D, el acuerdo de A y B (sin avalar) se marca como acordado",
         (await D.evaluate(([s]) => [cellMark(s.a, s.d), cellMark(s.b, s.d), document.querySelectorAll("td.dacordado").length > 0], [s])).join() === "dacu,dacu,true",

@@ -1058,6 +1058,8 @@ function chequear(nombre, cond, detalle) {
       chequear("queda guardado en " + DIVC, !!(be.st[DIVC] || {})[idD], be.st[DIVC]);
       chequear("ese celular pasa a ser División (⬆ Publicar y Acordados)", JSON.stringify(await esDiv(D)) === JSON.stringify({ div: true, pub: true, acu: true }), await esDiv(D));
       const nomD = await D.evaluate(() => miPersona().p.name);
+      if (await D.evaluate(() => typeof LOGO_CHATS !== "undefined" && LOGO_CHATS))
+        chequear("a la División el logo no le abre los mensajes", await D.evaluate(() => !document.getElementById("logoChats").classList.contains("puede") && !document.getElementById("logoNovedad")));
       // Vista D: la División arranca en D y su botón pasa a I y vuelve (no ve la A)
       const vD = pg => pg.evaluate(() => { const b = document.getElementById("btnOriginalView");
         return { txt: b.textContent, vis: getComputedStyle(b).display !== "none", d: vistaD, modo: viewMode }; });

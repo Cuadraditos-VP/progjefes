@@ -160,6 +160,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   (`chatsOverlay`, `renderChats`): "✉ Administrador" fija arriba (abre `abrirMensajes(null)`) y las charlas, la más reciente primero.
   Van a `chats_*` (`de`, `deName`, `para`, `paraName`, `uid`, `txt`, `t`, `mes`); las leen **solo los dos, ni el admin** (a pedido de Guillermo).
   Avisan solo con el globito y vibrando en Android, no en Novedades. Leído = `localStorage` `<PROP_PREF>ChatVisto:<legajo|admin>`.
+  **El 💬 de arriba está escondido por ahora** (a pedido de Guillermo, 3/12: "después vemos"; `MOSTRAR_CHATS_ARRIBA = false`). Las charlas siguen desde el ✉ del almanaque de cada compañero.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"
   (o "Ver mi pedido…"), que abre `openPedido` de ese día (`shiftPedir`).
   Ese cuadro, el almanaque individual y el banco de cambios se cierran arrastrándolos con el dedo hacia arriba (`deslizarParaCerrar(overlayId, cerrar)`,

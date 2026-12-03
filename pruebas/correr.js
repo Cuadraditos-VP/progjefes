@@ -415,7 +415,7 @@ function chequear(nombre, cond, detalle) {
       await wait(800);
       const avAd = await AD.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
       chequear("al admin le llega el mensaje en sus novedades", /te mandó un mensaje/.test(avAd) && /prueba de mensaje/.test(avAd), avAd);
-      await AD.evaluate(() => { cerrarAvisos(); abrirMensajes(); });
+      await AD.evaluate(() => { cerrarAvisos(); abrirMensajes(null); });
       const ordenAd = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
       chequear("al admin también: lo más nuevo abajo", ordenAd.length === 2 && ordenAd[1] === "Segundo mensaje", ordenAd);
       await AD.fill("#msgLista textarea", "Recibido, gracias");
@@ -431,11 +431,16 @@ function chequear(nombre, cond, detalle) {
       const k = Object.keys(be.st["mensajes_" + APP]).sort()[0];
       const aEdita = await A.evaluate(k => fbDb.collection(MSG_COLLECTION).doc(k).update({ resp: { txt: "falso", t: 1 } }).then(() => "ok", e => e.code), k);
       chequear("un empleado no puede escribir la respuesta", aEdita === "permission-denied", aEdita);
-      // El admin le escribe primero a alguien
-      await AD.evaluate(() => abrirMensajes());
+      // El admin le escribe primero a alguien, desde el almanaque de esa persona
+      chequear("en ☰ → Mensajes (todos) el admin no tiene cuadro para escribir", await AD.evaluate(() => { abrirMensajes(null);
+        const r = document.getElementById("msgNuevo").hidden; document.getElementById("closeMensaje").click(); return r; }));
+      chequear("el admin ve el ✉ en el almanaque de cualquiera", await msgVis(AD, s.b));
       const nomB = await AD.evaluate(id => (people.find(p => String(p.id) === id) || {}).name, s.idb);
-      await AD.fill("#msgParaBusca", s.idb); await wait(200);
-      await AD.click("#msgParaLista button"); await AD.fill("#msgTxt", "Hola B, te escribo yo"); await AD.click("#msgEnviar"); await wait(1200);
+      await AD.evaluate(s => { openPersonCalendar(s.b); document.getElementById("btnMsgCal").click(); }, s); await wait(200);
+      const charla = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
+      chequear("se abre la charla con esa persona (sin los mensajes de otros)", !charla.some(t => /prueba de mensaje|Segundo mensaje/.test(t)), charla);
+      await AD.fill("#msgTxt", "Hola B, te escribo yo"); await AD.click("#msgEnviar"); await wait(1200);
+      await AD.evaluate(() => closePersonCalendar());
       const deAd = Object.values(be.st["mensajes_" + APP]).find(m => m.de === "admin") || {};
       chequear("el admin le escribe primero a un empleado", deAd.id === s.idb && deAd.txt === "Hola B, te escribo yo" && deAd.name === nomB, deAd);
       chequear("ese mensaje no le figura al admin como \"sin contestar\"", !(await AD.evaluate(() => /sin contestar/.test(document.getElementById("btnMensajesAdm").textContent) &&

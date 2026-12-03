@@ -150,8 +150,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   (doc `<legajo>_<hora>`: `id`, `name`, `uid`, `txt`, `t`, `mes`); cada uno lee solo los de su legajo (`where("id", "==", …)`, `startMensajes`).
   Al admin le llega cada mensaje sin contestar en sus novedades ("Contestar") y los ve todos en ☰ → ✉ Mensajes (`btnMensajesAdm`);
   contesta (`resp = {txt, t}`, `contestarMensaje`) o borra. La respuesta le llega al empleado como aviso (tipo `m`).
-  El admin también le escribe primero a alguien ("＋ Mensaje nuevo" abajo: busca por apellido o legajo, `msgPara`, `enviarMensajeAdmin`;
-  doc con `de: "admin"`, sin `uid`; al empleado le llega "El administrador te escribió", no cuenta como "sin contestar").
+  El admin también le escribe primero a alguien: en el almanaque de cualquiera ve el ✉, que abre la charla con esa persona
+  (`abrirMensajes(para)`, `msgPara`, `enviarMensajeAdmin`; a pedido de Guillermo, en lugar de un "Mensaje nuevo" con buscador). En ☰ → ✉ Mensajes
+  están todos, sin cuadro para escribir; "Contestar" en las novedades abre la charla de esa persona. Doc con `de: "admin"`, sin `uid`;
+  al empleado le llega "El administrador te escribió", no cuenta como "sin contestar".
   Reglas: `REGLAS-FIREBASE-MENSAJES.md`. El Firebase falso de las pruebas ahora recibe el filtro de la consulta (`filtro` en `__fbCanRead`).
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"
   (o "Ver mi pedido…"), que abre `openPedido` de ese día (`shiftPedir`).

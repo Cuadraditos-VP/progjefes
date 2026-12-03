@@ -413,7 +413,7 @@
     .msg-item .msg-resp { margin-top: 7px; padding: 7px 9px; border-radius: 8px; background: #ecfdf5; border: 1px solid #86efac; white-space: pre-wrap; word-break: break-word; }
     .msg-item .msg-resp b { display: block; font-size: 0.72rem; color: #15803d; }
     .msg-item .msg-sin { margin-top: 5px; font-size: 0.75rem; color: #94a3b8; font-style: italic; }
-    .msg-item textarea, #msgTxt { width: 100%; box-sizing: border-box; min-height: 64px; margin-top: 7px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 0.9rem; resize: vertical; }
+    .msg-item textarea, #msgTxt { width: 100%; box-sizing: border-box; min-height: 64px; margin-top: 7px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 16px; resize: vertical; } /* 16px: con menos, el iPhone agranda la pantalla al escribir */
     .msg-acc { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
     .msg-acc button, #msgEnviar { border: 0; border-radius: 8px; padding: 8px 12px; font: inherit; font-weight: 700; font-size: 0.82rem; cursor: pointer; background: #0f766e; color: #fff; }
     .msg-acc button.msg-borrar { background: #e2e8f0; color: #475569; }
@@ -9225,7 +9225,7 @@
     // los contesta (resp = {txt, t}) y los puede borrar. La respuesta le llega como aviso (Novedades).
     // Al admin le llega un aviso por cada mensaje sin contestar. Reglas: REGLAS-FIREBASE-MENSAJES.md.
     const MSG_COLLECTION = "mensajes_jefes";
-    var msgDocs = {}, msgUnsub = null, msgListo = false, msgLeg = "";
+    var msgDocs = {}, msgUnsub = null, msgListo = false, msgLeg = "", msgAbajo = "";
     function startMensajes() {
       if (msgUnsub || !fbReady || !habilitado()) return;
       const admin = currentUser === "ADMIN";
@@ -9254,6 +9254,7 @@
         : "Lo lee solo el administrador. Su respuesta te llega en las novedades de la app.";
       document.getElementById("msgNuevo").hidden = admin;
       document.getElementById("mensajeOverlay").classList.add("open");
+      msgAbajo = "";
       renderMensajes();
       if (!admin) setTimeout(() => { try { document.getElementById("msgTxt").focus(); } catch (e) {} }, 50);
     }
@@ -9266,9 +9267,8 @@
       const todos = Object.keys(msgDocs).map(k => Object.assign({ k }, msgDocs[k]))
         .filter(m => admin || String(m.id) === yo);
       const sinResp = m => !(m.resp && m.resp.txt);
-      // Admin: primero los sin contestar, después lo más nuevo. Usuario: en orden, como una charla
-      if (admin) todos.sort((a, b) => (sinResp(b) - sinResp(a)) || (b.t || 0) - (a.t || 0));
-      else todos.sort((a, b) => (a.t || 0) - (b.t || 0));
+      // Como WhatsApp: lo más viejo arriba y lo nuevo abajo (a pedido de Guillermo)
+      todos.sort((a, b) => (a.t || 0) - (b.t || 0));
       // El botón del menú del admin dice cuántos faltan contestar
       const bm = document.getElementById("btnMensajesAdm");
       if (bm) { const n = todos.filter(sinResp).length; bm.textContent = "✉ Mensajes" + (n ? " (" + n + " sin contestar)" : ""); }
@@ -9277,6 +9277,10 @@
         lista.innerHTML = admin ? '<div class="msg-sin">Todavía no hay mensajes.</div>' : "";
         return;
       }
+      // Lo que el admin estaba escribiendo no se pierde si llega otro mensaje mientras tanto
+      const escrito = {};
+      let foco = null;
+      lista.querySelectorAll("textarea[data-k]").forEach(t => { if (t.value) escrito[t.dataset.k] = t.value; if (t === document.activeElement) foco = t.dataset.k; });
       lista.innerHTML = "";
       todos.forEach(m => {
         const div = document.createElement("div");
@@ -9290,6 +9294,8 @@
           if (sinResp(m)) {
             const ta = document.createElement("textarea");
             ta.maxLength = 1000; ta.placeholder = "Escribí tu respuesta…";
+            ta.dataset.k = m.k;
+            if (escrito[m.k]) ta.value = escrito[m.k];
             div.appendChild(ta);
           }
           const acc = document.createElement("div");
@@ -9308,7 +9314,14 @@
         }
         lista.appendChild(div);
       });
-      if (!admin) lista.scrollTop = lista.scrollHeight;
+      if (foco) { const t = lista.querySelector('textarea[data-k="' + foco + '"]'); if (t) t.focus({ preventScroll: true }); }
+      // Abre mostrando lo último (abajo), y baja solo si llegó un mensaje o una respuesta nueva
+      const firma = todos.length + ":" + todos.filter(m => !sinResp(m)).length;
+      if (msgAbajo !== firma) {
+        msgAbajo = firma;
+        const caja = document.querySelector("#mensajeOverlay .palette-modal");
+        if (caja) caja.scrollTop = caja.scrollHeight;
+      }
     }
     function errMensaje(err) {
       return err && err.code === "permission-denied"

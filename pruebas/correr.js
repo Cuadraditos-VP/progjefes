@@ -404,6 +404,10 @@ function chequear(nombre, cond, detalle) {
       const msgs = Object.values(be.st["mensajes_" + APP] || {});
       chequear("el mensaje queda guardado a nombre de su legajo", msgs.length === 1 && msgs[0].id === s.ida && msgs[0].txt === "Hola, prueba de mensaje", msgs);
       chequear("A lo ve en su lista", /prueba de mensaje/.test(await A.evaluate(() => document.getElementById("msgLista").innerText)));
+      chequear("la letra del cuadro es de 16 px (si no, el iPhone agranda la pantalla)", await A.evaluate(() => parseFloat(getComputedStyle(document.getElementById("msgTxt")).fontSize) >= 16));
+      await A.fill("#msgTxt", "Segundo mensaje"); await A.click("#msgEnviar"); await wait(1200);
+      const orden = await A.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
+      chequear("como WhatsApp: el más nuevo queda abajo", orden.length === 2 && orden[1] === "Segundo mensaje", orden);
       await A.evaluate(() => { document.getElementById("closeMensaje").click(); closePersonCalendar(); });
       const bLee = await B.evaluate(a => fbDb.collection(MSG_COLLECTION).where("id", "==", a).get().then(() => "leyó", e => e.code), s.ida)
         .catch(() => null);
@@ -412,13 +416,19 @@ function chequear(nombre, cond, detalle) {
       const avAd = await AD.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
       chequear("al admin le llega el mensaje en sus novedades", /te mandó un mensaje/.test(avAd) && /prueba de mensaje/.test(avAd), avAd);
       await AD.evaluate(() => { cerrarAvisos(); abrirMensajes(); });
-      await AD.fill("#msgLista textarea", "Recibido, gracias"); await AD.click("#msgLista .msg-acc button:not(.msg-borrar)"); await wait(1200);
-      chequear("el admin contesta", ((Object.values(be.st["mensajes_" + APP])[0] || {}).resp || {}).txt === "Recibido, gracias");
+      const ordenAd = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
+      chequear("al admin también: lo más nuevo abajo", ordenAd.length === 2 && ordenAd[1] === "Segundo mensaje", ordenAd);
+      await AD.fill("#msgLista textarea", "Recibido, gracias");
+      chequear("si llega otro mensaje mientras contesta, no se le borra lo escrito",
+        await AD.evaluate(() => { renderMensajes(); return document.querySelector("#msgLista textarea").value === "Recibido, gracias"; }));
+      await AD.click("#msgLista .msg-acc button:not(.msg-borrar)"); await wait(1200);
+      const primero = Object.values(be.st["mensajes_" + APP]).sort((a, b) => a.t - b.t)[0] || {};
+      chequear("el admin contesta", (primero.resp || {}).txt === "Recibido, gracias", primero);
       await AD.evaluate(() => document.getElementById("closeMensaje").click());
       const avA = await A.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
       chequear("a A le llega la respuesta", /te contestó/.test(avA) && /Recibido, gracias/.test(avA), avA);
       await A.evaluate(() => cerrarAvisos());
-      const k = Object.keys(be.st["mensajes_" + APP])[0];
+      const k = Object.keys(be.st["mensajes_" + APP]).sort()[0];
       const aEdita = await A.evaluate(k => fbDb.collection(MSG_COLLECTION).doc(k).update({ resp: { txt: "falso", t: 1 } }).then(() => "ok", e => e.code), k);
       chequear("un empleado no puede escribir la respuesta", aEdita === "permission-denied", aEdita);
     }

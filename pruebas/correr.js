@@ -466,12 +466,16 @@ function chequear(nombre, cond, detalle) {
       chequear("a B le aparece el globito en 💬", (await B.evaluate(() => document.getElementById("btnChats").dataset.n)) === "1",
         await B.evaluate(() => document.getElementById("btnChats").dataset.n));
       chequear("y no se le abre ninguna ventana sola (no va a Novedades)", !(await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosOverlay").classList.contains("open"); })));
-      await B.evaluate(() => document.getElementById("btnChats").click());
+      if (await B.evaluate(() => typeof LOGO_CHATS !== "undefined" && LOGO_CHATS)) {
+        chequear("el logo (chalequito) también tiene el puntito rojo", (await B.evaluate(() => document.getElementById("logoChats").dataset.n)) === "1");
+        await B.evaluate(() => document.getElementById("logoChats").click());
+        chequear("tocar el logo abre los mensajes", await B.evaluate(() => document.getElementById("chatsOverlay").classList.contains("open")));
+      } else await B.evaluate(() => document.getElementById("btnChats").click());
       const filas = await B.evaluate(() => [...document.querySelectorAll("#chatsLista .chat-row")].map(b => b.innerText));
       chequear("en 💬 ve primero al Administrador y después la charla con A", filas.length === 2 && /Administrador/.test(filas[0]) && filas[1].includes(nomA), filas);
       await B.evaluate(() => document.querySelectorAll("#chatsLista .chat-row")[1].click()); await wait(200);
       chequear("B lee el mensaje de A", /Hola B, soy A/.test(await B.evaluate(() => document.getElementById("msgLista").innerText)));
-      chequear("al leerlo se va el globito", !(await B.evaluate(() => document.getElementById("btnChats").dataset.n)));
+      chequear("al leerlo se va el globito", !(await B.evaluate(() => document.getElementById("btnChats").dataset.n || (document.getElementById("logoChats") || {dataset: {}}).dataset.n)));
       await B.fill("#msgTxt", "Hola A"); await B.click("#msgEnviar"); await wait(1200);
       await B.evaluate(() => { document.getElementById("closeMensaje").click(); document.getElementById("closeChats").click(); });
       chequear("a A le llega la respuesta de B (globito)", (await A.evaluate(b => noLeidosCon(b), s.idb)) === 1 && !!(await A.evaluate(() => document.getElementById("btnChats").dataset.n)));

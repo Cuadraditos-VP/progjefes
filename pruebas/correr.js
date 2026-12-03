@@ -769,6 +769,33 @@ function chequear(nombre, cond, detalle) {
       chequear("con × se cierra y queda la grilla", bc.vuelve, bc);
     }
 
+    console.log("\nEscape cierra las ventanas y el banco no se mueve de arriba");
+    {
+      const tope = () => A.evaluate(() => Math.round(document.getElementById("bancoCambios").getBoundingClientRect().top));
+      await A.evaluate(() => { setPedidosMode(true); });
+      await wait(300);
+      const topes = [];
+      for (const d of await A.evaluate(() => [...Array(DAYS).keys()].filter(d => d > 0).slice(0, 28))) {
+        await A.evaluate(d => { bancoDiaSel = d; renderBanco(); }, d);
+        topes.push(await tope());
+      }
+      const altos = await A.evaluate(() => document.getElementById("bancoCambios").getBoundingClientRect().height);
+      chequear("el banco tiene el borde de arriba siempre en el mismo lugar", new Set(topes).size === 1 && altos > 0, topes);
+      // Encima del banco, un pedido: Escape cierra solo el de arriba
+      const conPed = await A.evaluate(s => { openPedido(s.a, DAYS - 1); return document.getElementById("pedidoOverlay").classList.contains("open"); }, s);
+      chequear("(se abre un pedido encima del banco)", conPed);
+      const abiertos = () => A.evaluate(() => ["bancoOverlay", "pedidoOverlay"].map(id => document.getElementById(id).classList.contains("open")).join());
+      if (conPed) {
+        await A.keyboard.press("Escape"); await wait(200);
+        chequear("Escape cierra solo el pedido (el banco sigue abierto)", (await abiertos()) === "true,false", await abiertos());
+      }
+      await A.keyboard.press("Escape"); await wait(200);
+      chequear("otro Escape cierra el banco", (await abiertos()) === "false,false", await abiertos());
+      await A.evaluate(() => document.getElementById("closeAvisos") && document.getElementById("avisosOverlay").classList.add("open"));
+      await A.keyboard.press("Escape"); await wait(200);
+      chequear("Escape cierra también las otras ventanas (Novedades)", !(await A.evaluate(() => document.getElementById("avisosOverlay").classList.contains("open"))));
+    }
+
     console.log("\nPedidos vencidos");
     const ven = await A.evaluate(s => {
       const d = [...Array(DAYS).keys()].find(x => x !== s.d && !pedidoDe(people[s.a].id, x) && trabaja(actualDe(s.a, x)));

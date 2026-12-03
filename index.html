@@ -1547,6 +1547,9 @@
     .acu-row .acu-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
     /* ---- Banco de cambios: almanaque del mes con las propuestas de cada día ---- */
     #bancoCambios { overscroll-behavior: contain; }
+    /* El banco de cambios siempre con el borde de arriba en el mismo lugar: si un día tiene más pedidos,
+       crece para abajo (a pedido de Guillermo, 3/12). 5vh = donde queda cuando ocupa el 90% de la pantalla. */
+    #bancoOverlay { align-items: flex-start; padding-top: 5vh; }
     #bancoCambios .palette-header { align-items: flex-start; margin-bottom: 8px; }
     #bancoCal { gap: 4px; }
     .bc-day { position: relative; min-height: 62px; border-radius: 8px; border: 1px solid #94a3b8; background: #fff;
@@ -4784,6 +4787,20 @@
         }, 300);
       }, true);
     })();
+    // Escape (en la PC) cierra la ventana que está más arriba, como su × (a pedido de Guillermo, 3/12).
+    // Las que no tienen × a la vista (elegir la clave, quién usa la PC…) no se cierran.
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const abiertas = [...document.querySelectorAll(".palette-overlay.open")];
+      if (!abiertas.length) return;
+      const z = o => Number(getComputedStyle(o).zIndex) || 0;
+      let arriba = abiertas[0];
+      abiertas.forEach(o => { if (z(o) >= z(arriba)) arriba = o; });   // a igual altura, la última de la página
+      const cruz = [...arriba.querySelectorAll('button[id^="close"], button.close-btn')].find(b => b.offsetParent !== null && !b.disabled);
+      if (!cruz) return;
+      e.preventDefault();
+      cruz.click();
+    });
     // Vista "por turno": deslizar el dedo a los costados (en el celular) o las flechas ← → (en la PC)
     // pasan al día siguiente o al anterior. Para volver al mes: doble toque, Escape o "Ver mes".
     function irADia(d) {

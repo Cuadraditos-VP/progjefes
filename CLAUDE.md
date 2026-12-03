@@ -205,10 +205,12 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   admin o al volver a subir el mes; a pedido de Guillermo, caso Aguiar). Excepción por mes (`D_OCULTAR_VIEJO`): en
   noviembre 2026, para todo el mes (a pedido de Guillermo, para presentarlo en la División), lo publicado (admin o División) antes del 27/11 3:20 (según `changedAt`) no
   aparece en la D; lo publicado después sí, y los pedidos del banco siempre. Si se vuelve a subir el mes con ↑ JSON se
-  pierde `changedAt` y todo lo de esos días queda oculto. Desde la **etapa 2** (y para el admin) muestra también
+  pierde `changedAt` y todo lo de esos días queda oculto. **Esquinita fucsia** = acordado sin avalar (antes naranja; a pedido de Guillermo, 3/12, para no confundirlo con el ámbar).
+  El admin, en la vista **A**, también ve en fucsia los acuerdos sin avalar (`cellMark` → `dacu` con `ACU_CELDAS`); los usuarios comunes no:
+  así el azul le queda solo para lo que cada uno cambió a mano en su fila. Desde la **etapa 2** (y para el admin) muestra también
   **lo que cada uno publicó en su fila** (`propios_*`), con esquinita azul (`dprop` → clase `cjpropio`; a pedido de Guillermo, 2/12):
   manda sobre lo oficial, y sobre un cambio del banco solo si se publicó después. En la etapa 1, no. Lo que otro celular cambió
-  en una fila ajena (CJ) nunca se ve en D. Esquinita naranja = acordado entre los dos (falta
+  en una fila ajena (CJ) nunca se ve en D. Esquinita fucsia = acordado entre los dos (falta
   avalarlo), verde = avalado (pasado a lo oficial, autorizado, de palabra o publicado a mano por la División). En D se
   cambian turnos a mano igual que en A (ámbar hasta que la División toca ⬆ Publicar; ahí pasan a verde); tocar una celda de un cambio acordado abre Acordados filtrado a ese
   cambio (`abrirCeldaD`, `acuFiltro`, con "Ver todos" y "✎ Cambiar a mano") para pasarlo a lo oficial, imprimir el

@@ -1203,13 +1203,14 @@
       border-color: transparent #16a34a transparent transparent;
       pointer-events: none; z-index: 3;
     }
-    /* Vista D (División): naranja = acordado entre los dos (falta avalarlo); verde = avalado (ya es oficial) */
+    /* Vista D (División), y en la A para el admin: fucsia = acordado entre los dos (falta avalarlo; antes naranja,
+       a pedido de Guillermo, para no confundirlo con el ámbar); verde = avalado (ya es oficial) */
     td.dacordado, td.davalado, .cal-day.dacordado, .cal-day.davalado, .cal-day-h.dacordado, .cal-day-h.davalado { position: relative; }
     td.dacordado::before, td.davalado::before, .cal-day.dacordado::before, .cal-day.davalado::before,
     .cal-day-h.dacordado::before, .cal-day-h.davalado::before {
       content: ""; position: absolute; top: 0; right: 0; width: 0; height: 0;
       border-style: solid; border-width: 0 14px 14px 0;
-      border-color: transparent #ea580c transparent transparent;
+      border-color: transparent #db2777 transparent transparent;
       filter: drop-shadow(-1px 1px 0 #fff);
       pointer-events: none; z-index: 3;
     }
@@ -2503,6 +2504,9 @@
       // dejado solo en la fila propia). El ámbar (lo que cambió en su celular) también en cualquier fila.
       const azul = "pub";
       // Distinto de lo oficial: azul si ya está publicado por su dueño, ámbar si es solo de este celular
+      // El admin ve en fucsia (como en la D) los acuerdos del banco que falta avalar, para no mezclarlos con el azul.
+      if (viewMode === "actual" && currentUser === "ADMIN" && shown !== ((ORIGINAL_CODES[pi] || [])[di] || "")
+          && ACU_CELDAS[(people[pi] || {}).id + ":" + di] === shown) return "dacu";
       if (viewMode === "actual" && shown !== ((ORIGINAL_CODES[pi] || [])[di] || ""))
         return propCode(currentMes, (people[pi] || {}).id, di) === shown || ACU_CELDAS[(people[pi] || {}).id + ":" + di] === shown ? azul : "own";
       const ini = INITIAL_CODES[pi];
@@ -4827,7 +4831,7 @@
       actual: "Actual (editable)",
       inicial: "Programación inicial del mes",
       cj: "Cambios de los jefes (último cambio de cada celda)",
-      division: "División: la inicial + los pedidos del banco sin acordar (rayita gris), los cambios acordados (naranja, tocá para avalar), avalados (verde) y lo que cambiaste a mano (ámbar)"
+      division: "División: la inicial + los pedidos del banco sin acordar (rayita gris), los cambios acordados (fucsia, tocá para avalar), avalados (verde) y lo que cambiaste a mano (ámbar)"
     };
     const VIEW_MODE_COLOR = { actual: "#7c3aed", inicial: "#0f766e", cj: "#9333ea", division: "#15803d" };
     const btnOriginalView = document.getElementById("btnOriginalView");

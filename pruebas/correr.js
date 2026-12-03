@@ -831,6 +831,13 @@ function chequear(nombre, cond, detalle) {
       for (const [nom, tactil] of [["PC", false], ["celular", true]]) {
         const ADM = await be.celular(browser, URL, "uAdM" + nom, "guillermo.nemaric@gmail.com", errores, { tactil });
         await wait(2500);
+        if (nom === "PC") {
+          const acuA = await ADM.evaluate(([s]) => { if (viewMode !== "actual") return null; renderGroups();
+            return [cellMark(s.a, s.d), cellMark(s.b, s.d), document.querySelectorAll("td.dacordado").length > 0]; }, [s]);
+          if (acuA) chequear("en la A, el admin ve en fucsia el acuerdo de A y B sin avalar", acuA.join() === "dacu,dacu,true", acuA);
+          const acuB = await B.evaluate(([s]) => [cellMark(s.a, s.d), cellMark(s.b, s.d)], [s]);
+          chequear("un común no lo ve en fucsia", !acuB.includes("dacu"), acuB);
+        }
         chequear("en " + nom + " Publicar no está en la barra de arriba", !(await enBarra(ADM)));
         await ADM.evaluate(() => document.querySelectorAll(".palette-overlay.open").forEach(o => o.classList.remove("open")));
         const vp0 = ADM.viewportSize();

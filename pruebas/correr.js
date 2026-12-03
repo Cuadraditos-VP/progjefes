@@ -467,6 +467,10 @@ function chequear(nombre, cond, detalle) {
         await B.evaluate(() => document.getElementById("btnChats").dataset.n));
       chequear("y no se le abre ninguna ventana sola (no va a Novedades)", !(await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosOverlay").classList.contains("open"); })));
       if (await B.evaluate(() => typeof LOGO_CHATS !== "undefined" && LOGO_CHATS)) {
+        for (let i = 0; i < 20 && !(await B.$("#logoNovedad")); i++) await wait(300);
+        chequear("la primera vez sale el globito de la novedad", !!(await B.$("#logoNovedad")));
+        await B.click("#logoNovedad button"); await wait(100);
+        chequear("con Entendido se va y no vuelve", !(await B.$("#logoNovedad")) && !!(await B.evaluate(() => localStorage.getItem(NOVEDAD_LOGO_KEY))));
         chequear("el logo (chalequito) también tiene el puntito rojo", (await B.evaluate(() => document.getElementById("logoChats").dataset.n)) === "1");
         await B.evaluate(() => document.getElementById("logoChats").click());
         chequear("tocar el logo abre los mensajes", await B.evaluate(() => document.getElementById("chatsOverlay").classList.contains("open")));

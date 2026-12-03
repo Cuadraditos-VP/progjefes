@@ -392,6 +392,36 @@ function chequear(nombre, cond, detalle) {
     chequear("vuelve a lo oficial para todos", (await B.evaluate(([s, d2]) => people[s.a].codes[d2], [s, d2])) === ofi);
     const avX = await A.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
     chequear("A recibe aviso del descarte", /descartó/.test(avX), avX);
+    await A.evaluate(() => cerrarAvisos());
+    if (html.includes('id="btnMsgCal"')) {
+      console.log("\nMensaje al administrador (desde el almanaque)");
+      const msgVis = (pg, pi) => pg.evaluate(pi => { openPersonCalendar(pi); const b = document.getElementById("btnMsgCal");
+        const r = getComputedStyle(b).display !== "none" && b.nextElementSibling && b.nextElementSibling.id === "btnShareCal"; closePersonCalendar(); return r; }, pi);
+      chequear("en su almanaque está el ✉, a la izquierda de compartir", await msgVis(A, s.a));
+      chequear("en el almanaque de otro no está", !(await msgVis(A, s.b)));
+      await A.evaluate(s => { openPersonCalendar(s.a); document.getElementById("btnMsgCal").click(); }, s);
+      await A.fill("#msgTxt", "Hola, prueba de mensaje"); await A.click("#msgEnviar"); await wait(1200);
+      const msgs = Object.values(be.st["mensajes_" + APP] || {});
+      chequear("el mensaje queda guardado a nombre de su legajo", msgs.length === 1 && msgs[0].id === s.ida && msgs[0].txt === "Hola, prueba de mensaje", msgs);
+      chequear("A lo ve en su lista", /prueba de mensaje/.test(await A.evaluate(() => document.getElementById("msgLista").innerText)));
+      await A.evaluate(() => { document.getElementById("closeMensaje").click(); closePersonCalendar(); });
+      const bLee = await B.evaluate(a => fbDb.collection(MSG_COLLECTION).where("id", "==", a).get().then(() => "leyó", e => e.code), s.ida)
+        .catch(() => null);
+      chequear("otro empleado no puede leer los mensajes de A", await B.evaluate(() => Object.keys(msgDocs).length === 0) && bLee !== "leyó", bLee);
+      await wait(800);
+      const avAd = await AD.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
+      chequear("al admin le llega el mensaje en sus novedades", /te mandó un mensaje/.test(avAd) && /prueba de mensaje/.test(avAd), avAd);
+      await AD.evaluate(() => { cerrarAvisos(); abrirMensajes(); });
+      await AD.fill("#msgLista textarea", "Recibido, gracias"); await AD.click("#msgLista .msg-acc button:not(.msg-borrar)"); await wait(1200);
+      chequear("el admin contesta", ((Object.values(be.st["mensajes_" + APP])[0] || {}).resp || {}).txt === "Recibido, gracias");
+      await AD.evaluate(() => document.getElementById("closeMensaje").click());
+      const avA = await A.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
+      chequear("a A le llega la respuesta", /te contestó/.test(avA) && /Recibido, gracias/.test(avA), avA);
+      await A.evaluate(() => cerrarAvisos());
+      const k = Object.keys(be.st["mensajes_" + APP])[0];
+      const aEdita = await A.evaluate(k => fbDb.collection(MSG_COLLECTION).doc(k).update({ resp: { txt: "falso", t: 1 } }).then(() => "ok", e => e.code), k);
+      chequear("un empleado no puede escribir la respuesta", aEdita === "permission-denied", aEdita);
+    }
     if (/const SEED_[A-Z]+ = \[/.test(html)) {
       const legado = await AD.evaluate(() => AVAILABLE_MESES.filter(k => !FB_MESES[k] && (MES_DATA[k] || SEED_BY_MES[k])));
       const enFb = Object.keys(be.st[TURNOS] || {});

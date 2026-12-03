@@ -40,8 +40,15 @@ module.exports = function crearBackend(app, turnosColl) {
     const yo = (st["yo_" + app] || {})[uid];
     return registrado(uid) && !!(st["division_" + app] || {})[yo.id];
   }
-  function puedeLeer(coll, id, uid, email) {
+  function puedeLeer(coll, id, uid, email, filtro) {
     if (email === ADMIN) return true;
+    // mensajes_<app>: cada uno lee solo los de su legajo (de a uno, o consultando where("id", "==", su legajo))
+    if (coll === "mensajes_" + app) {
+      const yo = (st["yo_" + app] || {})[uid];
+      if (!registrado(uid)) return false;
+      if (id != null) { const m = (st[coll] || {})[id]; return !m || String(m.id) === String(yo.id); }
+      return !!filtro && filtro.campo === "id" && filtro.op === "==" && String(filtro.val) === String(yo.id);
+    }
     if (coll === "padron_" + app) return id != null;  // de a un legajo, nunca la lista
     if (coll === "historial_" + app) return false; // el historial de la División: solo el admin
     if (coll === "claves_" + app) return esDivision(uid); // las claves que eligió cada usuario de la PC de la División
@@ -142,6 +149,13 @@ module.exports = function crearBackend(app, turnosColl) {
       if (w.email !== ADMIN && !esDivision(w.uid)) return false;
       return w.op === "set" && !!next && Object.keys(next).every(k => ["mes", "version", "colores", "feriados", "letras"].includes(k));
     }
+    // mensajes_<app>: cada registrado manda los suyos (a nombre de su legajo, sin respuesta); el admin contesta y borra
+    if (w.coll === "mensajes_" + app) {
+      if (w.email === ADMIN) return true;
+      const yo = (st["yo_" + app] || {})[w.uid];
+      return w.op === "set" && !prev && !!next && registrado(w.uid) && next.uid === w.uid && String(next.id) === String(yo.id) &&
+        Object.keys(next).every(k => ["id", "name", "uid", "txt", "t", "mes"].includes(k)) && typeof next.txt === "string" && next.txt.length <= 1000;
+    }
     if (w.coll !== "propios_" + app) return true;
     if (w.email === ADMIN) return true;
     if (esDivision(w.uid) && w.op === "update") return true;
@@ -189,7 +203,7 @@ module.exports = function crearBackend(app, turnosColl) {
     pages.add(pg);
     await pg.exposeBinding("__fbWrite", (_, j) => write(j));
     await pg.exposeBinding("__fbState", () => JSON.stringify(st));
-    await pg.exposeBinding("__fbCanRead", (_, coll, id, u, e) => puedeLeer(coll, id, u || uid, u ? e : (email || null)));
+    await pg.exposeBinding("__fbCanRead", (_, coll, id, u, e, filtro) => puedeLeer(coll, id, u || uid, u ? e : (email || null), filtro));
     await pg.exposeBinding("__fbAuth", (_, j) => auth(j));
     await pg.addInitScript(([u, e, c]) => { window.__UID = u; window.__EMAIL = e; if (c) window.__CUENTAS = true; }, [uid, email || null, !!o.cuentas]);
     // "Hoy" fijo antes del mes de prueba, así los pedidos no quedan vencidos según la fecha real

@@ -36,7 +36,8 @@
   // Lecturas: el "servidor" decide si este celular puede leer (reglas de Firebase)
   const denegado = () => { const e = new Error("permission-denied"); e.code = "permission-denied"; return e; };
   // Sin internet se lee la copia guardada en el celular (lo que ya tenía)
-  const puede = (coll, id) => ready.then(() => window.__SIN_RED ? true : window.__fbCanRead(coll, id == null ? null : id, window.__UID, window.__EMAIL || null));
+  // filtro: {campo, op, val} de la consulta (las reglas de Firebase miran que la consulta solo pida lo permitido)
+  const puede = (coll, id, filtro) => ready.then(() => window.__SIN_RED ? true : window.__fbCanRead(coll, id == null ? null : id, window.__UID, window.__EMAIL || null, filtro || null));
   function docRef(coll, id) {
     return {
       id,
@@ -55,15 +56,15 @@
       }
     };
   }
-  function consulta(coll, f) {
+  function consulta(coll, f, filtro) {
     const docsDe = () => Object.entries(local[coll] || {}).filter(([, d]) => !f || f(d));
     return {
-      get: () => puede(coll, null).then(ok => { if (!ok) throw denegado(); const docs = docsDe().map(([id, d]) => ({ id, data: () => d, exists: true })); return { docs, forEach: fn => docs.forEach(fn), size: docs.length, empty: !docs.length }; }),
+      get: () => puede(coll, null, filtro).then(ok => { if (!ok) throw denegado(); const docs = docsDe().map(([id, d]) => ({ id, data: () => d, exists: true })); return { docs, forEach: fn => docs.forEach(fn), size: docs.length, empty: !docs.length }; }),
       onSnapshot: (cb, errCb) => {
         const l = { coll, id: null, cb, f }; let vivo = true;
         // Para probar el orden de carga: localStorage "__demora" = {colección: ms} demora la primera entrega
         let dem = 0; try { dem = (JSON.parse(localStorage.getItem("__demora") || "{}") || {})[coll] || 0; } catch (e) {}
-        puede(coll, null).then(ok => new Promise(r => setTimeout(() => r(ok), dem))).then(ok => {
+        puede(coll, null, filtro).then(ok => new Promise(r => setTimeout(() => r(ok), dem))).then(ok => {
           if (!vivo) return;
           if (!ok) { if (errCb) errCb(denegado()); return; }
           listeners.push(l);
@@ -78,7 +79,7 @@
     collection: (coll) => Object.assign(consulta(coll, null), {
       doc: (id) => docRef(coll, id),
       // Consultas: where("campo", "in", [..]) o where("campo", "==", valor)
-      where: (campo, op, val) => consulta(coll, d => !!d && (op === "in" ? val.includes(d[campo]) : d[campo] === val))
+      where: (campo, op, val) => consulta(coll, d => !!d && (op === "in" ? val.includes(d[campo]) : d[campo] === val), { campo, op, val })
     }),
     batch: () => { const ops = []; return {
       set: (r, d, o) => ops.push(() => r.set(d, o)), update: (r, d) => ops.push(() => r.update(d)), delete: (r) => ops.push(() => r.delete()),

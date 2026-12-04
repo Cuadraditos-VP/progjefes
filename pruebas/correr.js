@@ -237,6 +237,9 @@ function chequear(nombre, cond, detalle) {
       await wait(2000);
       chequear("en su propia fila no sale el cartel de \"Tu fila: lo ven todos\"", await A.evaluate(([s, t]) => { openShiftPicker(s.a, t.d);
         const v = getComputedStyle(document.getElementById("shiftAlcance")).display === "none"; document.getElementById("closeShift").click(); return v; }, [s, t]));
+      chequear("en la fila de otro tampoco sale el cartel de \"lo ves solo vos\"", await A.evaluate(([s, t]) => { openShiftPicker(s.c, t.d);
+        const ov = document.getElementById("shiftOverlay").classList.contains("open"), v = getComputedStyle(document.getElementById("shiftAlcance")).display === "none";
+        document.getElementById("closeShift").click(); return !ov || v; }, [s, t]));
       const iniV = await A.evaluate(([s, t]) => { openShiftPicker(s.a, t.d); const el = document.getElementById("shiftIni"), ini = (INITIAL_CODES[s.a] || [])[t.d] || "";
         const r = { ini, ahora: codesFor(s.a)[t.d], ve: el.style.display !== "none", txt: el.innerText }; document.getElementById("closeShift").click(); return r; }, [s, t]);
       chequear("en el cuadro del turno cambiado dice cuál era el turno inicial", iniV.ini !== iniV.ahora && iniV.ve && iniV.txt.includes("Turno inicial: " + (iniV.ini || "sin turno")), iniV);
@@ -472,10 +475,12 @@ function chequear(nombre, cond, detalle) {
         await B.evaluate(() => document.getElementById("btnChats").dataset.n));
       chequear("y no se le abre ninguna ventana sola (no va a Novedades)", !(await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosOverlay").classList.contains("open"); })));
       if (await B.evaluate(() => typeof LOGO_CHATS !== "undefined" && LOGO_CHATS)) {
-        for (let i = 0; i < 20 && !(await B.$("#logoNovedad")); i++) await wait(300);
-        chequear("la primera vez sale el globito de la novedad", !!(await B.$("#logoNovedad")));
-        await B.click("#logoNovedad button"); await wait(100);
-        chequear("con Entendido se va y no vuelve", !(await B.$("#logoNovedad")) && !!(await B.evaluate(() => localStorage.getItem(NOVEDAD_LOGO_KEY))));
+        if (await B.evaluate(() => typeof novedadLogo === "function")) { // (solo cajeros: en jefes no hay globito de novedad)
+          for (let i = 0; i < 20 && !(await B.$("#logoNovedad")); i++) await wait(300);
+          chequear("la primera vez sale el globito de la novedad", !!(await B.$("#logoNovedad")));
+          await B.click("#logoNovedad button"); await wait(100);
+          chequear("con Entendido se va y no vuelve", !(await B.$("#logoNovedad")) && !!(await B.evaluate(() => localStorage.getItem(NOVEDAD_LOGO_KEY))));
+        } else chequear("sin globito de novedad (jefes)", !(await B.$("#logoNovedad")));
         chequear("el logo (chalequito) también tiene el puntito rojo", (await B.evaluate(() => document.getElementById("logoChats").dataset.n)) === "1");
         await B.evaluate(() => document.getElementById("logoChats").click());
         chequear("tocar el logo abre los mensajes", await B.evaluate(() => document.getElementById("chatsOverlay").classList.contains("open")));

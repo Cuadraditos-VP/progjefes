@@ -1902,6 +1902,7 @@
       <div id="shiftBorr" class="ped-note info" style="display:none;margin:0 0 8px"></div>
       <div id="shiftIni" style="display:none;margin:0 0 8px;padding:7px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:0.88rem;color:#334155"></div>
       <button type="button" class="bd-pedir" id="shiftPedir" style="display:none;margin:0 0 10px">⇄ Pedir cambio</button>
+      <button type="button" class="bd-pedir" id="shiftDescartar" style="display:none;margin:0 0 10px;background:#fee2e2;color:#991b1b;border-color:#fca5a5">✖ Descartar</button>
       <div class="shift-grid" id="shiftGrid"></div>
       <div id="shiftCommentWrap">
         <label for="shiftComment">Comentario</label>
@@ -4646,8 +4647,18 @@
       if (iniEl) {
         const ini = ((INITIAL_CODES[pi] || [])[di] || "").trim(), ahora = ((codesFor(pi) || [])[di] || "").trim();
         const cambiado = !!INITIAL_CODES[pi] && ini.toUpperCase() !== ahora.toUpperCase();
-        iniEl.style.display = cambiado ? "" : "none";
-        iniEl.innerHTML = cambiado ? "Turno inicial: <b>" + (ini ? escHtmlIni(ini) : "sin turno") + "</b>" + (ahora ? " · ahora: <b>" + escHtmlIni(ahora) + "</b>" : "") : "";
+        // En D, si es un cambio publicado (verde): quién lo avaló (a pedido de Guillermo, 4/12)
+        const av = avaladoPor(pi, di);
+        iniEl.style.display = cambiado || av ? "" : "none";
+        iniEl.innerHTML = (cambiado ? "Turno inicial: <b>" + (ini ? escHtmlIni(ini) : "sin turno") + "</b>" + (ahora ? " · ahora: <b>" + escHtmlIni(ahora) + "</b>" : "") : "") +
+          (av ? (cambiado ? "<br>" : "") + "Avalado por <b>" + escHtmlIni(av) + "</b>" : "");
+      }
+      // Admin y División: si el dueño publicó algo en esa celda, botón para descartarlo (vuelve a lo oficial y le llega un aviso)
+      const dsB = document.getElementById("shiftDescartar");
+      if (dsB) {
+        const pc = puedeDescartar() && String(people[pi].id) !== String(miLegajo) ? propCode(currentMes, people[pi].id, di) : null;
+        dsB.style.display = pc != null ? "" : "none";
+        if (pc != null) dsB.textContent = "✖ Descartar lo que publicó " + people[pi].name + " (" + (pc || "vacío") + "): vuelve a " + (((ORIGINAL_CODES[pi] || [])[di]) || "vacío");
       }
       const bq = document.getElementById("shiftBorr"), qv = borrQuien(pi, di);
       if (bq) {
@@ -4810,6 +4821,14 @@
       else delete commentsMap[k];
       saveComments();
     }
+    document.getElementById("shiftDescartar").addEventListener("click", () => {
+      const pi = shiftPersonIdx, di = shiftDayIdx;
+      if (pi == null || di == null || !people[pi] || !puedeDescartar()) return;
+      closeShiftPicker();
+      if ((pi + ":" + di) in editsMap) removeEdit(pi, di);   // lo que había cambiado acá en esa celda también vuelve a lo oficial
+      descartarPropio(currentMes, people[pi].id, di);
+    });
+    function puedeDescartar() { return currentUser === "ADMIN" || (soyDivision() && !divSinCambios()); }
     document.getElementById("shiftPedir").addEventListener("click", () => {
       const pi = shiftPersonIdx, di = shiftDayIdx;
       if (pi == null || di == null) return;
@@ -6577,6 +6596,13 @@
     const AVISO_DIV_MANO_DESDE = new Date(2026, 11, 3).getTime();   // avisos de "la División cambió tu turno": desde el 3/12/2026
     // publicadoPor del mes que se está mirando (se guarda un momento: cellMark lo pide por cada celda)
     let ppMemo = { mes: null, t: 0, pp: {} };
+    // Vista D: quién avaló (publicó en lo oficial) lo que se ve en esa celda; "" si no es un cambio publicado
+    function avaladoPor(pi, di) {
+      if (viewMode !== "division" || !people[pi]) return "";
+      const pp = ppMesActual()[people[pi].id + ":" + di];
+      if (!pp || !["oficial", "davalado"].includes(markClass(pi, di))) return "";
+      return pp.adm ? "el administrador" : (String(pp.n || "") || "la División");   // la D la usan solo la División y el admin: ven el nombre
+    }
     function ppMesActual() {
       const now = Date.now();
       if (ppMemo.mes !== currentMes || now - ppMemo.t > 300)
@@ -7207,10 +7233,8 @@
         showShareToast("Es un día de licencia: no se puede cambiar.");
         return false;
       }
-      // Admin: si toca algo que publicó otro, primero se le ofrece descartarlo
-      if (currentUser === "ADMIN" && String(p.id) !== String(miLegajo) && propCode(currentMes, p.id, di) != null) {
-        if (ofrecerDescartar(pi, di)) return false;
-      }
+      // Admin: lo que publicó otro en su fila ya no se pregunta al tocar; se descarta con el botón del cuadro del turno
+      // (shiftDescartar; a pedido de Guillermo, 4/12)
       return true;
     }
     // Dónde va a quedar el cambio de esa fila
@@ -7227,16 +7251,6 @@
       if (!me) return { cls: "priv", txt: "Solo en tu celular. Elegí quién sos (en Cambios) para que los cambios de tu fila los vean todos." };
       // En la fila de otro tampoco (a pedido de Guillermo, 4/12)
       return { cls: "priv", txt: "Fila de otro: este cambio lo ves solo vos.", oculto: true };
-    }
-    function ofrecerDescartar(pi, di) {
-      const p = people[pi];
-      const code = propCode(currentMes, p.id, di);
-      const ofi = (ORIGINAL_CODES[pi] || [])[di] || "";
-      if (!confirm(p.name + " publicó " + (code || "vacío") + " el " + fechaTxt(di) + ".\n\n" +
-        "¿Descartar este cambio? Vuelve a lo oficial (" + (ofi || "vacío") + ") para todos y a " + p.name + " le llega un aviso.\n\n" +
-        "(Cancelar = cambiarlo solo para vos)")) return false;
-      descartarPropio(currentMes, p.id, di);
-      return true;
     }
     function descartarPropio(mes, id, di, silencioso) {
       const docId = mes + "_" + id;

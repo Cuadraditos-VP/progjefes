@@ -394,7 +394,14 @@ function chequear(nombre, cond, detalle) {
     await AD.evaluate(() => { document.getElementById("btnCelulares").click(); document.getElementById("closeCelulares").click(); });
     chequear("al abrir Celulares dejan de contarse", !/nuevo/.test(await celTxt()), await celTxt());
     chequear("el admin ve el cambio de A", (await AD.evaluate(([s, d2]) => people[s.a].codes[d2], [s, d2])) === "X");
-    await AD.evaluate(([s, d2]) => openShiftPicker(s.a, d2), [s, d2]);
+    if (html.includes('id="shiftDescartar"')) {
+      const dsc = await AD.evaluate(([s, d2]) => { window.__preg = 0; window.confirm = () => { window.__preg++; return true; }; openShiftPicker(s.a, d2);
+        const b = document.getElementById("shiftDescartar");
+        const r = { abierto: document.getElementById("shiftOverlay").classList.contains("open"), boton: getComputedStyle(b).display !== "none", txt: b.textContent, preg: window.__preg };
+        if (r.boton) b.click(); r.cerrado = !document.getElementById("shiftOverlay").classList.contains("open"); return r; }, [s, d2]);
+      chequear("al tocar lo que publicó A, el admin va directo al cuadro del turno (sin cartel) y ahí tiene \"Descartar\"",
+        dsc.abierto && dsc.boton && dsc.preg === 0 && /Descartar lo que publicó/.test(dsc.txt) && dsc.cerrado, dsc);
+    } else await AD.evaluate(([s, d2]) => openShiftPicker(s.a, d2), [s, d2]);
     await wait(2500);
     const ofi = await AD.evaluate(([s, d2]) => ORIGINAL_CODES[s.a][d2], [s, d2]);
     chequear("vuelve a lo oficial para todos", (await B.evaluate(([s, d2]) => people[s.a].codes[d2], [s, d2])) === ofi);
@@ -1175,6 +1182,35 @@ function chequear(nombre, cond, detalle) {
         chequear("si la División le cambia el turno a mano, a A le llega el aviso", avA.txt.includes("La División cambió tu turno") && avA.txt.includes(cMa) && avA.code === cMa, avA);
         chequear("y A lo ve en verde", avA.marca === "ofi", avA);
         chequear("el aviso no dice qué persona de la División fue", !/División \(/.test(avA.txt), avA.txt);
+        if (html.includes("function avaladoPor")) {
+          const avD = await D.evaluate(([s, d]) => { ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
+            const t = document.getElementById("shiftIni").innerText; document.getElementById("closeShift").click(); return t; }, [s, dMa]);
+          chequear("en D, al tocar la celda verde dice quién lo avaló (con su nombre)", /Turno inicial: .*ahora: /.test(avD) && /Avalado por /.test(avD) && !/Avalado por la División/.test(avD), avD);
+          const avAdm = await AD.evaluate(([s, d]) => { const v = viewMode; ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
+            const t = document.getElementById("shiftIni").innerText; document.getElementById("closeShift").click(); ponerVista(v); refreshAfterEdit(); return t; }, [s, dMa]);
+          chequear("y el admin ve el nombre de quién de la División fue", /Avalado por /.test(avAdm) && !/Avalado por la División/.test(avAdm), avAdm);
+          const avA3 = await A.evaluate(([s, d]) => { openShiftPicker(s.a, d); const t = document.getElementById("shiftIni").innerText;
+            document.getElementById("closeShift").click(); return t; }, [s, dMa]);
+          chequear("un común no ve el \"Avalado por\"", !/Avalado/.test(avA3), avA3);
+        }
+        if (html.includes("function puedeDescartar")) {
+          // La División descarta desde el cuadro del turno lo que A publicó en su fila
+          const dDs = (dMa + 2) % 28, PROPC = "propios_" + APP;
+          const ofDs = await A.evaluate(([s, d]) => oficialDe(s.a, d), [s, dDs]);
+          const cDs = ["N", "M", "T", "MD"].find(c => c !== ofDs);
+          await A.evaluate(([s, d, c]) => { openShiftPicker(s.a, d); applyShift(c); document.getElementById("closeShift").click(); }, [s, dDs, cDs]);
+          await wait(2500);
+          const dsD = await D.evaluate(([s, d]) => { ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
+            const b = document.getElementById("shiftDescartar"); const r = { boton: getComputedStyle(b).display !== "none", txt: b.textContent };
+            if (r.boton) b.click(); else document.getElementById("closeShift").click(); return r; }, [s, dDs]);
+          await wait(2500);
+          const docA = (be.st[PROPC] || {})[s.mes + "_" + s.ida] || {};
+          chequear("la División también tiene \"Descartar\" en el cuadro del turno y lo saca de lo publicado", dsD.boton && !((docA.edits || {})["d" + dDs]), { dsD, edits: docA.edits });
+          const vB = await B.evaluate(([s, d]) => actualDe(s.a, d), [s, dDs]);
+          chequear("y vuelve a lo oficial para todos", vB === String(ofDs).toUpperCase(), { vB, ofDs });
+          const avDs = await A.evaluate(() => { revisarAvisos(); const t = document.getElementById("avisosList").innerText; cerrarAvisos(); return t; });
+          chequear("a A le llega el aviso del descarte", /descart/.test(avDs), avDs);
+        }
         chequear("a B no le llega ese aviso", !(await B.evaluate(() => calcAvisos().some(a => /cambió tu turno/.test(a.txt)))));
         await pubDivA(true);
         const avA2 = await A.evaluate(([s, d]) => ({ n: calcAvisos().filter(a => /cambió tu turno/.test(a.txt)).length, marca: cellMark(s.a, d),

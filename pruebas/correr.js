@@ -916,6 +916,24 @@ function chequear(nombre, cond, detalle) {
       chequear("pasado su día, el pedido desaparece de la grilla", ven.antes && !ven.despues && !ven.celda && /^0 pedidos/.test(ven.label), ven);
       chequear("el cambio acordado sigue estando", ven.acordado === s.y && /Acordados \(\d+\)/.test(ven.acordados), ven);
     } else console.log("  (sin días para probar)");
+    // Recordatorio 48 h antes de un cambio acordado que todavía no se pasó a lo oficial
+    if (html.includes("function recordatorioSinPasar")) {
+      const rec = await A.evaluate(s => {
+        const k = Object.keys(pedidosDocs).find(k => { const a = pedidosDocs[k]; return a && a.estado === "acordado" && !a.palabra && String(a.id) === String(people[s.a].id) && a.dia === s.d + 1; });
+        if (!k) return null;
+        const a = pedidosDocs[k], h = window.__HOY, pas = a.pasado;
+        const hay = (dd, hh) => { window.__HOY = new Date(MES.y, MES.m - 1, s.d + 1 + dd, hh).getTime(); return calcAvisos().some(x => x.k === "v:" + k); };
+        const r = { pas, lejos: hay(-3, 12), cerca: hay(-1, 12), justo: hay(-2, 0), hoy: hay(0, 9), paso: hay(1, 9) };
+        r.txt = (window.__HOY = new Date(MES.y, MES.m - 1, s.d + 1, 9).getTime(), (calcAvisos().find(x => x.k === "v:" + k) || {}).txt || "");
+        a.pasado = true; r.pasado = hay(-1, 12); a.pasado = pas;
+        window.__HOY = h; return r;
+      }, s);
+      if (rec && !rec.pas) {
+        chequear("48 h antes de un acordado sin pasar a lo oficial, le llega el recordatorio (y no antes ni después del día)",
+          !rec.lejos && rec.cerca && rec.justo && rec.hoy && !rec.paso && /todavía <b>no está pasado<\/b>/.test(rec.txt), rec);
+        chequear("si ya está pasado a lo oficial, no hay recordatorio", !rec.pasado, rec);
+      } else console.log("  (sin acuerdo para probar el recordatorio)", rec);
+    }
     // El mismo día ya no se puede cambiar: el pedido de hoy vence y el día queda gris
     const hoyV = await A.evaluate(s => {
       const d = [...Array(DAYS).keys()].find(x => x > 0 && x !== s.d && !pedidoDe(people[s.a].id, x) && trabaja(actualDe(s.a, x)));

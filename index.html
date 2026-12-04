@@ -7400,6 +7400,25 @@
     }
     // División: pasa un acuerdo a lo oficial (las celdas de los dos) y lo marca como pasado
     // Si lo oficial ya tiene las celdas del acuerdo
+    // Acordado sin pasar a lo oficial: lo que alguno de los dos dio y no es su turno oficial (lo cargó por su cuenta,
+    // ej. un cambio de palabra que nunca se avaló). A pedido de Guillermo (4/12): se avisa en Acordados y en el ticket.
+    function noOficialesDeAcuerdo(a) {
+      if (!a || a.estado !== "acordado" || !a.con || acuerdoEnOficial(a)) return [];
+      const di = Number(a.dia) - 1, d2 = Number(a.dia2) - 1;
+      const dio = a.tipo === "franco"
+        ? [{ id: a.id, name: a.name, di, code: a.ofrece }, { id: a.id, name: a.name, di: d2, code: "F" },
+           { id: a.con.id, name: a.con.name, di, code: "F" }, { id: a.con.id, name: a.con.name, di: d2, code: a.cubre }]
+        : [{ id: a.id, name: a.name, di, code: a.ofrece }, { id: a.con.id, name: a.con.name, di, code: a.con.tiene }];
+      const r = [];
+      dio.forEach(x => {
+        const pi = people.findIndex(pp => String(pp.id) === String(x.id));
+        if (pi < 0 || !(x.di >= 0 && x.di < DAYS)) return;
+        const ofi = oficialDe(pi, x.di), da = String(x.code || "").toUpperCase();
+        if (da && ofi && da !== ofi) r.push({ name: x.name, dia: x.di + 1, ofi, da });
+      });
+      return r;
+    }
+    function textoNoOficial(x) { return "En lo oficial " + x.name + " tiene " + x.ofi + " el " + x.dia + ": la " + x.da + " la cargó por su cuenta (no está avalada)."; }
     function acuerdoEnOficial(a) {
       const cambios = cambiosDeAcuerdo(a);
       if (!cambios) return false;
@@ -7598,6 +7617,7 @@
               '<div>' + a.con.name + ': ' + a.con.tiene + ' → ' + a.con.recibe + '</div>') +
           (a.pasadoPor ? '<div style="font-size:0.72rem;color:#5b21b6">' + (a.palabra ? "De palabra · lo cargó " : "Lo pasó a lo oficial ") + (nomDivVisible(a.pasadoPor) ? escH(a.pasadoPor) + ' (División)' : 'la División') + '</div>'
             : a.palabra ? '<div style="font-size:0.72rem;color:#5b21b6">De palabra · lo cargó el admin</div>' : '') +
+          noOficialesDeAcuerdo(a).map(x => '<div class="ped-note warn acu-nooficial" style="margin-top:4px">⚠ ' + escH(textoNoOficial(x)) + '</div>').join("") +
           (a.estado === "rechazado" ? '<div style="font-size:0.75rem;color:#b91c1c;font-weight:700">❌ Rechazado por ' + escH(a.rechazo && a.rechazo.adm ? "el admin" : (nomDivVisible(a.rechazo && a.rechazo.por) || "la División")) +
             (a.rechazo && a.rechazo.motivo ? ' · ' + escH(a.rechazo.motivo) : '') + '</div>' : '');
         if (a.estado === "rechazado") {
@@ -7699,6 +7719,7 @@
           '<div class="tk-c">' + escH(MES.nombre) + ' ' + MES.y + ' · Nº ' + escH(nro) + '</div>' +
           '<div class="tk-sep"></div>' +
           det +
+          noOficialesDeAcuerdo(a).map(x => '<div class="tk-l tk-b">ATENCIÓN: ' + escH(textoNoOficial(x)) + '</div>').join("") +
           '<div class="tk-sep"></div>' +
           '<div class="tk-l">' + escH(estado) + (a.palabra ? ' · de palabra' : '') + '</div>' +
           (a.t ? '<div class="tk-l">Cerrado: ' + fh(a.t) + '</div>' : '') +

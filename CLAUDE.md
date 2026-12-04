@@ -246,6 +246,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   ticket o rechazarlo. **Un acuerdo sin avalar no se cambia a mano** (a pedido de Guillermo, 4/12): ni el admin ni la División
   (en cualquier vista) pueden cambiar a mano ese casillero; tocarlo abre el acuerdo y hay que rechazarlo primero
   (`acuerdosPendientesEn`, al principio de `openShiftPicker`; sin botón "✎ Cambiar a mano" en Acordados).
+  **Turno no oficial en un acuerdo** (a pedido de Guillermo, 4/12; caso Sanchez Toti): si alguno de los dos dio un turno que no es
+  su oficial (lo cargó por su cuenta, ej. un cambio de palabra sin avalar), Acordados y el ticket lo avisan en naranja
+  ("En lo oficial X tiene MS el 7: la T la cargó por su cuenta"; `noOficialesDeAcuerdo`, `textoNoOficial`).
   **Varios usuarios en la PC de la División** (a pedido de Guillermo): el admin carga en Celulares (👥 al lado de la coronita)
   los empleados del área con nombre, legajo opcional y una clave **provisoria** de 4 a 6 números (`ops` dentro del doc de
   `division_*`, con una huella SHA-256 de la clave, nunca la clave; `abrirOps`). La primera vez que entra con la provisoria

@@ -1210,6 +1210,19 @@ function chequear(nombre, cond, detalle) {
         const r = { boton: !!b, nota, picker: ov.classList.contains("open"), lista: document.getElementById("acuerdosOverlay").classList.contains("open") };
         ov.classList.remove("open"); document.body.classList.remove("shift-open"); document.getElementById("closeAcuerdos").click(); return r; }, [s]);
       chequear("y no se puede cambiar a mano sin rechazarlo antes (abre el acuerdo)", !mano.boton && mano.nota && !mano.picker && mano.lista, mano);
+      // Si alguno dio un turno que no es su oficial (lo cargó por su cuenta), Acordados y el ticket lo avisan
+      const noOfiAc = await D.evaluate(([s]) => {
+        const k = Object.keys(pedidosDocs).find(x => { const a = pedidosDocs[x]; return a && a.estado === "acordado" && !a.pasado && a.mes === currentMes; });
+        if (!k) return { sinAcuerdo: true };
+        const a = pedidosDocs[k], pi = people.findIndex(p => String(p.id) === String(a.id)), di = Number(a.dia) - 1;
+        const antes = noOficialesDeAcuerdo(a).length;
+        const otro = ["M", "T", "N", "MS", "TS"].find(c => c !== oficialDe(pi, di) && c !== a.quiere);
+        const falso = Object.assign({}, a, { ofrece: otro });
+        const lista = noOficialesDeAcuerdo(falso), tk = ticketHtml(k, falso);
+        return { antes, n: lista.length, ofi: oficialDe(pi, di), otro, enTicket: tk.indexOf("ATENCIÓN") >= 0 && tk.indexOf(oficialDe(pi, di)) >= 0 };
+      }, [s]);
+      chequear("Acordados y el ticket avisan si alguno dio un turno que no es su oficial",
+        noOfiAc.sinAcuerdo || (noOfiAc.antes === 0 && noOfiAc.n === 1 && noOfiAc.enTicket), noOfiAc);
       // A pide un cambio; la División lo autoriza sin contraparte
       const d6 = (s.d + 7) % 28;
       const quiere = await A.evaluate(([s, d6]) => { const t = actualDe(s.a, d6); const q = ["MD", "M", "N"].find(c => c !== t);

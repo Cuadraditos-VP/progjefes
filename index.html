@@ -2562,7 +2562,14 @@
     // Marca de una celda: "own" = cambio personal sin publicar (ámbar),
     // "pub" = cambio oficial publicado respecto de la programación inicial (azul), "" = sin cambios.
     var ACU_CELDAS = {};   // "legajo:día" -> turno que quedó por un acuerdo (se ve en azul: lo ven todos)
+    // En los días grises (sin programación) no va ninguna marquita: una LIC/LAO cargada ahí para que el bloque
+    // pase por encima no es un cambio de turno (a pedido de Guillermo, caso Espinoza). Lo de este celular (ámbar) sí.
     function cellMark(pi, di) {
+      const m = cellMarkBase(pi, di);
+      if (m && m !== "own" && m !== "cj" && m !== "cjp" && esDiaCerrado(di)) return "";
+      return m;
+    }
+    function cellMarkBase(pi, di) {
       if (viewMode === "inicial") return "";
       if (viewMode === "division") return D_MARKS[pi + ":" + di] || "";
       if (viewMode === "cj" && CJ_MARKS[pi + ":" + di]) return CJ_MARKS[pi + ":" + di] === "propio" ? "cjp" : "cj";

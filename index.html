@@ -5357,15 +5357,32 @@
     // y el celular del dueño o el admin lo borra de Firebase (limpiarColgados).
     function pedidoColgado(d) {
       if (!d || !d.quiere || cerrado(d) || d.estado === "rechazado" || !d.dia) return false;
+      if (acuerdoTapaPedido(d)) return true;
       const pr = propDe(d.mes, d.id), k = "d" + (Number(d.dia) - 1);
       if (!pr || !pr.edits || !Object.prototype.hasOwnProperty.call(pr.edits, k)) return false;
       const tm = Number((pr.t && pr.t[k]) || 0);
       if (!tm || tm <= Number(d.t || 0)) return false;
       return normCode(pr.edits[k]) !== String(d.ofrece || "").toUpperCase();
     }
+    // Caso Sanchez Toti: el dueño del pedido cerró DESPUÉS otro cambio de ese mismo día (respondió "Me sirve"
+    // al pedido de otro y se confirmó, o la División le hizo uno de palabra o se lo autorizó). Su pedido ya no
+    // vale (ya no tiene lo que ofrecía): cuenta como colgado y se borra igual.
+    function acuerdoTapaPedido(d) {
+      const id = String(d.id), dia = Number(d.dia), tp = Number(d.t || 0);
+      return Object.values(pedidosDocs).some(a => {
+        if (!a || a === d || !cerrado(a) || a.mes !== d.mes || Number(a.t || 0) <= tp) return false;
+        const ids = [String(a.id), a.con ? String(a.con.id) : ""];
+        if (ids.indexOf(id) < 0) return false;
+        const dias = [Number(a.dia)];
+        if (a.tipo === "franco" && a.dia2) dias.push(Number(a.dia2));
+        return dias.indexOf(dia) >= 0;
+      });
+    }
     const colgadosBorrados = {};
     function limpiarColgados() {
       if (!fbDb || !fbReady) return;
+      // Si ya no está, se olvida: un pedido nuevo del mismo día (mismo id) se puede volver a borrar
+      Object.keys(colgadosBorrados).forEach(id => { if (!pedidosDocs[id]) delete colgadosBorrados[id]; });
       Object.keys(pedidosDocs).forEach(id => {
         const d = pedidosDocs[id];
         if (colgadosBorrados[id] || !pedidoColgado(d)) return;

@@ -1902,7 +1902,6 @@
       <div id="shiftBorr" class="ped-note info" style="display:none;margin:0 0 8px"></div>
       <div id="shiftIni" style="display:none;margin:0 0 8px;padding:7px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:0.88rem;color:#334155"></div>
       <button type="button" class="bd-pedir" id="shiftPedir" style="display:none;margin:0 0 10px">⇄ Pedir cambio</button>
-      <button type="button" class="bd-pedir" id="shiftDescartar" style="display:none;margin:0 0 10px;background:#fee2e2;color:#991b1b;border-color:#fca5a5">✖ Descartar</button>
       <div class="shift-grid" id="shiftGrid"></div>
       <div id="shiftCommentWrap">
         <label for="shiftComment">Comentario</label>
@@ -3708,7 +3707,9 @@
         const [pi, di] = k.split(":").map(Number);
         if (!codes[pi] || di >= codes[pi].length) return;
         const c = editsMap[k] || "";
-        if (c === (codes[pi][di] || "")) return;
+        // Igual a lo oficial: no hay nada que publicar, salvo que el dueño haya publicado otra cosa en su fila
+        // (volverlo a lo oficial a mano reemplaza lo del dueño; a pedido de Guillermo, 4/12)
+        if (c === (codes[pi][di] || "")) { const pub = propCode(currentMes, people[pi].id, di); if (pub == null || pub === normCode(c)) return; }
         codes[pi][di] = c;
         cambiados.push(people[pi].id + ":" + di);
       });
@@ -4653,13 +4654,6 @@
         iniEl.innerHTML = (cambiado ? "Turno inicial: <b>" + (ini ? escHtmlIni(ini) : "sin turno") + "</b>" + (ahora ? " · ahora: <b>" + escHtmlIni(ahora) + "</b>" : "") : "") +
           (av ? (cambiado ? "<br>" : "") + "Avalado por <b>" + escHtmlIni(av) + "</b>" : "");
       }
-      // Admin y División: si el dueño publicó algo en esa celda, botón para descartarlo (vuelve a lo oficial y le llega un aviso)
-      const dsB = document.getElementById("shiftDescartar");
-      if (dsB) {
-        const pc = puedeDescartar() && String(people[pi].id) !== String(miLegajo) ? propCode(currentMes, people[pi].id, di) : null;
-        dsB.style.display = pc != null ? "" : "none";
-        if (pc != null) dsB.textContent = "✖ Descartar lo que publicó " + people[pi].name + " (" + (pc || "vacío") + "): vuelve a " + (((ORIGINAL_CODES[pi] || [])[di]) || "vacío");
-      }
       const bq = document.getElementById("shiftBorr"), qv = borrQuien(pi, di);
       if (bq) {
         bq.style.display = qv ? "" : "none";
@@ -4800,7 +4794,9 @@
       quitarPedidoAlCambiar(shiftPersonIdx, shiftDayIdx, antes);
       // Si un acuerdo cambió esa celda, volver a lo original es un cambio que tienen que ver todos
       const acuR = ACU_CELDAS[(people[shiftPersonIdx] || {}).id + ":" + shiftDayIdx];
-      if (acuR !== undefined && acuR !== original) saveEdit(shiftPersonIdx, shiftDayIdx, original);
+      // Admin y División: si el dueño publicó otra cosa, Restaurar también es un cambio (con ⬆ Publicar vuelve a lo oficial para todos)
+      const pubR = currentUser === "ADMIN" || soyDivision() ? propCode(currentMes, (people[shiftPersonIdx] || {}).id, shiftDayIdx) : null;
+      if ((acuR !== undefined && acuR !== original) || (pubR != null && pubR !== normCode(original || ""))) saveEdit(shiftPersonIdx, shiftDayIdx, original);
       else removeEdit(shiftPersonIdx, shiftDayIdx);
       refreshAfterEdit();
       closeShiftPicker();
@@ -4821,14 +4817,6 @@
       else delete commentsMap[k];
       saveComments();
     }
-    document.getElementById("shiftDescartar").addEventListener("click", () => {
-      const pi = shiftPersonIdx, di = shiftDayIdx;
-      if (pi == null || di == null || !people[pi] || !puedeDescartar()) return;
-      closeShiftPicker();
-      if ((pi + ":" + di) in editsMap) removeEdit(pi, di);   // lo que había cambiado acá en esa celda también vuelve a lo oficial
-      descartarPropio(currentMes, people[pi].id, di);
-    });
-    function puedeDescartar() { return currentUser === "ADMIN" || (soyDivision() && !divSinCambios()); }
     document.getElementById("shiftPedir").addEventListener("click", () => {
       const pi = shiftPersonIdx, di = shiftDayIdx;
       if (pi == null || di == null) return;
@@ -7233,8 +7221,8 @@
         showShareToast("Es un día de licencia: no se puede cambiar.");
         return false;
       }
-      // Admin: lo que publicó otro en su fila ya no se pregunta al tocar; se descarta con el botón del cuadro del turno
-      // (shiftDescartar; a pedido de Guillermo, 4/12)
+      // Admin: lo que publicó otro en su fila ya no se pregunta al tocar (a pedido de Guillermo, 4/12): se cambia a mano y
+      // con ⬆ Publicar lo suyo reemplaza lo del dueño (también si lo vuelve al turno oficial: ver turnosAPublicar)
       return true;
     }
     // Dónde va a quedar el cambio de esa fila

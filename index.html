@@ -1740,6 +1740,10 @@
     /* Logo de la app al lado del mes */
     .app-logo { width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
     @media (max-width: 520px) { .app-logo { width: 26px; height: 26px; border-radius: 8px; } }
+    /* Logo (saco y corbata) = mensajes: tocarlo abre la lista de charlas; puntito rojo = sin leer */
+    .logo-chats { position: relative; display: inline-flex; flex-shrink: 0; }
+    .logo-chats.puede { cursor: pointer; }
+    .logo-chats[data-n]::after { content: attr(data-n); position: absolute; top: -6px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #dc2626; color: #fff; font-size: 0.65rem; font-weight: 800; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
     /* Tu fila: nombre con fondo suave y una barra al costado */
     tr.mi-fila td.person-id, tr.mi-fila td.person-name { background: #ccfbf1 !important; color: #115e59 !important; font-weight: 800; }
     tr.mi-fila td.person-id { box-shadow: inset 4px 0 0 #0f766e; }
@@ -1801,7 +1805,7 @@
         <button id="btnOriginalView" class="view-original-btn admin-only" title="Actual">A</button>
         <button type="button" id="btnToggleNames" class="names-toggle-btn admin-only" title="Ocultar nombres">N</button>
         <select id="monthSelect" class="month-select" title="Mes" aria-label="Mes" style="display:none"></select>
-        <img class="app-logo" src="icons/icon-192.png" alt="" aria-hidden="true">
+        <span id="logoChats" class="logo-chats"><img class="app-logo" src="icons/icon-192.png" alt="" aria-hidden="true"></span>
         <h1><span class="title-full" id="titleFull">PROGRAMACIÓN JEFES</span><span class="title-short" id="titleShort"></span></h1>
         <button type="button" id="btnDownload" class="json-btn dl-btn admin-only" title="Descargar imagen o PDF del mes">⬇ Bajar</button>
         <button type="button" id="btnExportJson" class="json-btn admin-only" title="Exportar JSON">↓ JSON</button>
@@ -3967,6 +3971,7 @@
       if (divisionDoc) { divisionDoc = null; setDivisionUI(); }
     }
     function setDivisionUI() {
+      try { actualizarBtnChats(); } catch (e) {}
       document.body.classList.toggle("is-division", soyDivision());
       try { startBorrador(); } catch (e) { console.warn(e); }
       // Si cambia la etapa, la vista D se vuelve a armar (en la 1 no muestra los acuerdos sin avalar)
@@ -7209,7 +7214,8 @@
         : "División: ya lo ven los de la División; para todos, tocá ⬆ Publicar." };
       if (!me && miLegajo) return { cls: "priv", txt: "Solo en tu celular: este cambio lo ves solo vos." };
       if (!me) return { cls: "priv", txt: "Solo en tu celular. Elegí quién sos (en Cambios) para que los cambios de tu fila los vean todos." };
-      return { cls: "priv", txt: "Fila de otro: este cambio lo ves solo vos." };
+      // En la fila de otro tampoco (a pedido de Guillermo, 4/12)
+      return { cls: "priv", txt: "Fila de otro: este cambio lo ves solo vos.", oculto: true };
     }
     function ofrecerDescartar(pi, di) {
       const p = people[pi];
@@ -9547,9 +9553,11 @@
     function actualizarBadgeChats() {
       const b = document.getElementById("btnChats");
       if (!b || !chatDocs || !msgDocs) return; // (al arrancar la página todavía no están)
-      if (!puedoChatear()) { delete b.dataset.n; return; }
+      if (!puedoChatear()) { delete b.dataset.n; const lg = document.getElementById("logoChats"); if (lg) delete lg.dataset.n; return; }
       const n = noLeidosCon("admin") + misCharlas().reduce((s, c) => s + noLeidosCon(c.id), 0);
       if (n) b.dataset.n = n; else delete b.dataset.n;
+      const lg = document.getElementById("logoChats");
+      if (lg && LOGO_CHATS) { if (n && lg.classList.contains("puede")) lg.dataset.n = n; else delete lg.dataset.n; }
     }
     function renderChats() {
       const lista = document.getElementById("chatsLista");
@@ -9635,15 +9643,26 @@
       } finally { bt.disabled = false; bt.textContent = "Enviar"; }
     }
     var MOSTRAR_CHATS_ARRIBA = false;
+    // El logo (saco y corbata) abre los mensajes y lleva el puntito rojo (a pedido de Guillermo, 4/12; como el chalequito de cajeros, sin globito de novedad)
+    var LOGO_CHATS = true;
     function actualizarBtnChats() {
       const b = document.getElementById("btnChats");
       // Escondido por ahora (a pedido de Guillermo, 3/12: "después vemos"). Para volver a mostrarlo: MOSTRAR_CHATS_ARRIBA = true
       if (b) b.style.display = (MOSTRAR_CHATS_ARRIBA && currentUser !== "ADMIN" && miLegajo && !soyExterno()) ? "" : "none";
+      // La División no lo usa (como en cajeros)
+      const lg = document.getElementById("logoChats");
+      if (lg) lg.classList.toggle("puede", LOGO_CHATS && currentUser !== "ADMIN" && !!miLegajo && !soyExterno() && !soyDivision());
       actualizarBadgeChats();
     }
     (function charlas() {
       const ov = document.getElementById("chatsOverlay");
       document.getElementById("btnChats").addEventListener("click", abrirChats);
+      const lg = document.getElementById("logoChats");
+      if (lg) lg.addEventListener("click", () => {
+        // (mantenerlo apretado 3 s es la firma del autor: ahí no abre)
+        if (lg.dataset.largo) { delete lg.dataset.largo; return; }
+        if (LOGO_CHATS && lg.classList.contains("puede")) abrirChats();
+      });
       document.getElementById("closeChats").addEventListener("click", () => ov.classList.remove("open"));
       ov.addEventListener("click", e => { if (e.target === ov) ov.classList.remove("open"); });
     })();
@@ -9855,7 +9874,7 @@
     if (!logo) return;
     logo.style.webkitTouchCallout = "none"; logo.draggable = false;
     function soltar() { clearTimeout(t); t = null; }
-    logo.addEventListener("pointerdown", function () { soltar(); t = setTimeout(function () { t = null; cod.classList.add("open"); setTimeout(function () { inp.focus(); }, 50); }, 3000); });
+    logo.addEventListener("pointerdown", function () { soltar(); if (logo.parentNode && logo.parentNode.dataset) delete logo.parentNode.dataset.largo; t = setTimeout(function () { t = null; if (logo.parentNode && logo.parentNode.dataset) logo.parentNode.dataset.largo = "1"; cod.classList.add("open"); setTimeout(function () { inp.focus(); }, 50); }, 3000); });
     ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { logo.addEventListener(ev, soltar); });
     logo.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   })();

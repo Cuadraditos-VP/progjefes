@@ -1205,12 +1205,16 @@ function chequear(nombre, cond, detalle) {
         document.getElementById("closeAcuerdos").click(); return r; }, [s]);
       chequear("en D, tocar la celda acordada abre solo ese cambio para avalarlo",
         !toqueD.picker && toqueD.lista && toqueD.filas === 1 && toqueD.botones.includes("Pasar a lo oficial") && toqueD.botones.includes("Ver todos"), toqueD);
+      // Sin "Cambiar a mano" en un acuerdo sin avalar: primero hay que rechazarlo (a pedido de Guillermo, 4/12)
       const mano = await D.evaluate(([s]) => { const ov = document.getElementById("shiftOverlay");
         document.querySelector('td[data-pi="' + s.a + '"][data-di="' + s.d + '"]').click();
-        const b = [...document.querySelectorAll("#acuerdosList button")].find(x => /Cambiar a mano/.test(x.textContent)); if (b) b.click();
-        const r = { boton: !!b, picker: ov.classList.contains("open"), lista: document.getElementById("acuerdosOverlay").classList.contains("open") };
-        ov.classList.remove("open"); document.body.classList.remove("shift-open"); return r; }, [s]);
-      chequear("y desde ahí se puede cambiar a mano", mano.boton && mano.picker && !mano.lista, mano);
+        const b = [...document.querySelectorAll("#acuerdosList button")].find(x => /Cambiar a mano/.test(x.textContent));
+        const nota = /primero rechazá/.test((document.querySelector("#acuerdosList .acu-filtro") || {}).textContent || "");
+        document.getElementById("closeAcuerdos").click();
+        openShiftPicker(s.a, s.d);
+        const r = { boton: !!b, nota, picker: ov.classList.contains("open"), lista: document.getElementById("acuerdosOverlay").classList.contains("open") };
+        ov.classList.remove("open"); document.body.classList.remove("shift-open"); document.getElementById("closeAcuerdos").click(); return r; }, [s]);
+      chequear("y no se puede cambiar a mano sin rechazarlo antes (abre el acuerdo)", !mano.boton && mano.nota && !mano.picker && mano.lista, mano);
       // A pide un cambio; la División lo autoriza sin contraparte
       const d6 = (s.d + 7) % 28;
       const quiere = await A.evaluate(([s, d6]) => { const t = actualDe(s.a, d6); const q = ["MD", "M", "N"].find(c => c !== t);

@@ -1178,7 +1178,7 @@ function chequear(nombre, cond, detalle) {
         if (html.includes("function avaladoPor")) {
           const avD = await D.evaluate(([s, d]) => { ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
             const t = document.getElementById("shiftIni").innerText; document.getElementById("closeShift").click(); return t; }, [s, dMa]);
-          chequear("en D, al tocar la celda verde dice quién lo avaló", /Turno inicial: .*ahora: /.test(avD) && /Avalado por la División/.test(avD), avD);
+          chequear("en D, al tocar la celda verde dice quién lo avaló (con su nombre)", /Turno inicial: .*ahora: /.test(avD) && /Avalado por /.test(avD) && !/Avalado por la División/.test(avD), avD);
           const avAdm = await AD.evaluate(([s, d]) => { const v = viewMode; ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
             const t = document.getElementById("shiftIni").innerText; document.getElementById("closeShift").click(); ponerVista(v); refreshAfterEdit(); return t; }, [s, dMa]);
           chequear("y el admin ve el nombre de quién de la División fue", /Avalado por /.test(avAdm) && !/Avalado por la División/.test(avAdm), avAdm);

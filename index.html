@@ -6585,7 +6585,7 @@
       if (viewMode !== "division" || !people[pi]) return "";
       const pp = ppMesActual()[people[pi].id + ":" + di];
       if (!pp || !["oficial", "davalado"].includes(markClass(pi, di))) return "";
-      return pp.adm ? "el administrador" : (nomDivVisible(pp.n) || "la División");
+      return pp.adm ? "el administrador" : (String(pp.n || "") || "la División");   // la D la usan solo la División y el admin: ven el nombre
     }
     function ppMesActual() {
       const now = Date.now();

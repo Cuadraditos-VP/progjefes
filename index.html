@@ -4646,8 +4646,11 @@
       if (iniEl) {
         const ini = ((INITIAL_CODES[pi] || [])[di] || "").trim(), ahora = ((codesFor(pi) || [])[di] || "").trim();
         const cambiado = !!INITIAL_CODES[pi] && ini.toUpperCase() !== ahora.toUpperCase();
-        iniEl.style.display = cambiado ? "" : "none";
-        iniEl.innerHTML = cambiado ? "Turno inicial: <b>" + (ini ? escHtmlIni(ini) : "sin turno") + "</b>" + (ahora ? " · ahora: <b>" + escHtmlIni(ahora) + "</b>" : "") : "";
+        // En D, si es un cambio publicado (verde): quién lo avaló (a pedido de Guillermo, 4/12)
+        const av = avaladoPor(pi, di);
+        iniEl.style.display = cambiado || av ? "" : "none";
+        iniEl.innerHTML = (cambiado ? "Turno inicial: <b>" + (ini ? escHtmlIni(ini) : "sin turno") + "</b>" + (ahora ? " · ahora: <b>" + escHtmlIni(ahora) + "</b>" : "") : "") +
+          (av ? (cambiado ? "<br>" : "") + "Avalado por <b>" + escHtmlIni(av) + "</b>" : "");
       }
       const bq = document.getElementById("shiftBorr"), qv = borrQuien(pi, di);
       if (bq) {
@@ -6577,6 +6580,13 @@
     const AVISO_DIV_MANO_DESDE = new Date(2026, 11, 3).getTime();   // avisos de "la División cambió tu turno": desde el 3/12/2026
     // publicadoPor del mes que se está mirando (se guarda un momento: cellMark lo pide por cada celda)
     let ppMemo = { mes: null, t: 0, pp: {} };
+    // Vista D: quién avaló (publicó en lo oficial) lo que se ve en esa celda; "" si no es un cambio publicado
+    function avaladoPor(pi, di) {
+      if (viewMode !== "division" || !people[pi]) return "";
+      const pp = ppMesActual()[people[pi].id + ":" + di];
+      if (!pp || !["oficial", "davalado"].includes(markClass(pi, di))) return "";
+      return pp.adm ? "el administrador" : (nomDivVisible(pp.n) || "la División");
+    }
     function ppMesActual() {
       const now = Date.now();
       if (ppMemo.mes !== currentMes || now - ppMemo.t > 300)

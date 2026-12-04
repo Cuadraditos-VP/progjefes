@@ -1175,6 +1175,17 @@ function chequear(nombre, cond, detalle) {
         chequear("si la División le cambia el turno a mano, a A le llega el aviso", avA.txt.includes("La División cambió tu turno") && avA.txt.includes(cMa) && avA.code === cMa, avA);
         chequear("y A lo ve en verde", avA.marca === "ofi", avA);
         chequear("el aviso no dice qué persona de la División fue", !/División \(/.test(avA.txt), avA.txt);
+        if (html.includes("function avaladoPor")) {
+          const avD = await D.evaluate(([s, d]) => { ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
+            const t = document.getElementById("shiftIni").innerText; document.getElementById("closeShift").click(); return t; }, [s, dMa]);
+          chequear("en D, al tocar la celda verde dice quién lo avaló", /Turno inicial: .*ahora: /.test(avD) && /Avalado por la División/.test(avD), avD);
+          const avAdm = await AD.evaluate(([s, d]) => { const v = viewMode; ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
+            const t = document.getElementById("shiftIni").innerText; document.getElementById("closeShift").click(); ponerVista(v); refreshAfterEdit(); return t; }, [s, dMa]);
+          chequear("y el admin ve el nombre de quién de la División fue", /Avalado por /.test(avAdm) && !/Avalado por la División/.test(avAdm), avAdm);
+          const avA3 = await A.evaluate(([s, d]) => { openShiftPicker(s.a, d); const t = document.getElementById("shiftIni").innerText;
+            document.getElementById("closeShift").click(); return t; }, [s, dMa]);
+          chequear("un común no ve el \"Avalado por\"", !/Avalado/.test(avA3), avA3);
+        }
         chequear("a B no le llega ese aviso", !(await B.evaluate(() => calcAvisos().some(a => /cambió tu turno/.test(a.txt)))));
         await pubDivA(true);
         const avA2 = await A.evaluate(([s, d]) => ({ n: calcAvisos().filter(a => /cambió tu turno/.test(a.txt)).length, marca: cellMark(s.a, d),

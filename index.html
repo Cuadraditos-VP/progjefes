@@ -7214,7 +7214,8 @@
         : "División: ya lo ven los de la División; para todos, tocá ⬆ Publicar." };
       if (!me && miLegajo) return { cls: "priv", txt: "Solo en tu celular: este cambio lo ves solo vos." };
       if (!me) return { cls: "priv", txt: "Solo en tu celular. Elegí quién sos (en Cambios) para que los cambios de tu fila los vean todos." };
-      return { cls: "priv", txt: "Fila de otro: este cambio lo ves solo vos." };
+      // En la fila de otro tampoco (a pedido de Guillermo, 4/12)
+      return { cls: "priv", txt: "Fila de otro: este cambio lo ves solo vos.", oculto: true };
     }
     function ofrecerDescartar(pi, di) {
       const p = people[pi];

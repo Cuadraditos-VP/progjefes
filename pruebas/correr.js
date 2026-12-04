@@ -394,7 +394,14 @@ function chequear(nombre, cond, detalle) {
     await AD.evaluate(() => { document.getElementById("btnCelulares").click(); document.getElementById("closeCelulares").click(); });
     chequear("al abrir Celulares dejan de contarse", !/nuevo/.test(await celTxt()), await celTxt());
     chequear("el admin ve el cambio de A", (await AD.evaluate(([s, d2]) => people[s.a].codes[d2], [s, d2])) === "X");
-    await AD.evaluate(([s, d2]) => openShiftPicker(s.a, d2), [s, d2]);
+    if (html.includes('id="shiftDescartar"')) {
+      const dsc = await AD.evaluate(([s, d2]) => { window.__preg = 0; window.confirm = () => { window.__preg++; return true; }; openShiftPicker(s.a, d2);
+        const b = document.getElementById("shiftDescartar");
+        const r = { abierto: document.getElementById("shiftOverlay").classList.contains("open"), boton: getComputedStyle(b).display !== "none", txt: b.textContent, preg: window.__preg };
+        if (r.boton) b.click(); r.cerrado = !document.getElementById("shiftOverlay").classList.contains("open"); return r; }, [s, d2]);
+      chequear("al tocar lo que publicó A, el admin va directo al cuadro del turno (sin cartel) y ahí tiene \"Descartar\"",
+        dsc.abierto && dsc.boton && dsc.preg === 0 && /Descartar lo que publicó/.test(dsc.txt) && dsc.cerrado, dsc);
+    } else await AD.evaluate(([s, d2]) => openShiftPicker(s.a, d2), [s, d2]);
     await wait(2500);
     const ofi = await AD.evaluate(([s, d2]) => ORIGINAL_CODES[s.a][d2], [s, d2]);
     chequear("vuelve a lo oficial para todos", (await B.evaluate(([s, d2]) => people[s.a].codes[d2], [s, d2])) === ofi);

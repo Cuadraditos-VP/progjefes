@@ -3691,6 +3691,7 @@
         });
         guardarPadron(people.map((x, i) => ({ id: x.id, name: x.name, codes: tp.codes[i] }))).catch(() => {});
         choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
+        regDiv("pasa", "Pasó a lo oficial desde CJ: " + p.name + " el " + (di + 1) + ": " + (orig || "vacío") + " → " + (code || "vacío"));
         showShareToast("Listo: " + p.name + " día " + (di + 1) + " pasó a lo oficial.");
       } catch (err) {
         showShareToast(err && err.code === "permission-denied"
@@ -3699,6 +3700,15 @@
       }
     }
 
+    // Texto de los turnos que se publican, para el historial ("Nombre el N: antes → ahora")
+    function textoTurnosHist(tp) {
+      return tp.cambiados.map(k => {
+        const cut = k.lastIndexOf(":"), id = k.slice(0, cut), di = Number(k.slice(cut + 1));
+        const pi = people.findIndex(p => String(p.id) === id);
+        if (pi < 0) return "";
+        return people[pi].name + " el " + (di + 1) + ": " + (((ORIGINAL_CODES[pi] || [])[di]) || "vacío") + " → " + (((tp.codes[pi] || [])[di]) || "vacío");
+      }).filter(Boolean).join("; ");
+    }
     // Turnos que cambió el admin y todavía no publicó (programación oficial + sus cambios)
     function turnosAPublicar() {
       const codes = people.map((p, i) => (ORIGINAL_CODES[i] || []).slice());
@@ -3762,6 +3772,7 @@
       const btn = document.getElementById("btnPublish");
       btn.disabled = true;
       btn.textContent = "Publicando…";
+      const histTurnos = textoTurnosHist(tp), histCols = Object.keys(colorOverrides).map(c => c === "LINEAS" ? "líneas de la grilla" : c).join(", ");
       const data = {
         mes: currentMes,
         version: Date.now(),
@@ -3777,6 +3788,8 @@
         await fbDb.collection("jefes").doc(currentMes).set(data);
         guardarPadron(data.people).catch(() => {});
         choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
+        if (histTurnos) regDiv("publica", "Publicó: " + histTurnos);
+        if (histCols) regDiv("colores", "Cambió colores: " + histCols);
         colorOverrides = {};
         saveColorOverrides();
         btn.disabled = false;
@@ -4131,11 +4144,15 @@
     document.getElementById("opNueva2").addEventListener("keydown", e => { if (e.key === "Enter") guardarNuevaClave(); });
     document.getElementById("opNuevaCancelar").addEventListener("click", () => { cerrarNuevaClave(); revisarOperador(); });
     // Anota en el historial lo que hizo la División (no frena nada si falla)
+    // También anota lo que hace el admin (op "Administrador", adm: 1; a pedido de Guillermo, 4/12).
     function regDiv(tipo, txt, op) {
-      if (!fbReady || !soyDivision() || !fbAuth || !fbAuth.currentUser) return;
-      const o = op || opActual, t = Date.now();
-      const d = { t, tipo, txt: String(txt || "").slice(0, 800), op: o ? String(o.name) : nombreAutorizante(),
-        pc: String((divisionDoc && divisionDoc.name) || divLeg), uid: fbAuth.currentUser.uid, mes: String(currentMes || "") };
+      const adm = currentUser === "ADMIN";
+      if (!fbReady || !(soyDivision() || adm) || !fbAuth || !fbAuth.currentUser) return;
+      const o = adm ? null : (op || opActual), t = Date.now();
+      const d = { t, tipo, txt: String(txt || "").slice(0, 800), op: adm ? "Administrador" : o ? String(o.name) : nombreAutorizante(),
+        uid: fbAuth.currentUser.uid, mes: String(currentMes || "") };
+      if (adm) d.adm = 1;
+      else d.pc = String((divisionDoc && divisionDoc.name) || divLeg);
       if (o && o.leg) d.leg = String(o.leg);
       fbDb.collection(HIST_COLLECTION).doc(t + "_" + Math.random().toString(36).slice(2, 8)).set(d)
         .catch(err => console.warn("Historial:", err));

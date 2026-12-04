@@ -592,6 +592,10 @@ function chequear(nombre, cond, detalle) {
       const pub = be.st[TURNOS] && be.st[TURNOS][s.mes];
       chequear("queda publicado en Firebase", pub && pub.people[s.b].codes[d3] === nuevo, pub && pub.people[s.b].codes[d3]);
       chequear("C lo ve", (await C.evaluate(([s, d3]) => people[s.b].codes[d3], [s, d3])) === nuevo);
+      if (html.includes("function textoTurnosHist")) {
+        const hAdm = Object.values(be.st["historial_" + APP] || {}).filter(h => h.op === "Administrador" && h.adm === 1);
+        chequear("lo que publica el admin queda en el historial de la División", hAdm.some(h => h.tipo === "publica" && /Publicó: .* el \d+: /.test(h.txt)), hAdm);
+      }
       chequear("C lo ve en verde en la fila de B (lo publicó el admin)", (await C.evaluate(([s, d3]) => cellMark(s.b, d3), [s, d3])) === "ofi");
       chequear("a B no le llega aviso por lo que publicó el admin", !(await B.evaluate(() => calcAvisos().some(a => /cambió tu turno/.test(a.txt)))));
       // El admin lo vuelve a lo de la inicial: sigue en verde para todos

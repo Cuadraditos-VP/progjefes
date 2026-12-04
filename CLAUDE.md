@@ -258,6 +258,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   (`OP_INACTIVO_MS`; se guarda en `localStorage` para sobrevivir la recarga automática). Sin usuarios cargados funciona como antes.
   **Historial** (`historial_*`, `regDiv`): entra, sale, se cerró sola, autorizó, pasó a lo oficial, de palabra, rechazó,
   publicó a mano, imprimió ticket. Solo lo lee el admin (Celulares → "📜 Historial de la División", filtro por persona).
+  **También anota lo del admin** (a pedido de Guillermo, 4/12): su ⬆ Publicar (turnos, colores, feriados), Pasar a lo oficial desde CJ
+  y lo que hace desde Cambios/Acordados sale como "Administrador" (`adm: 1`, sin `pc`; `regDiv`, `textoTurnosHist`). Necesita que la regla deje crear al admin.
   Reglas: `REGLAS-FIREBASE-HISTORIAL.md`.
   **Quién de la División fue lo ve solo el admin** (a pedido de Guillermo): a los empleados y a la misma División, en avisos,
   banco, Acordados y ticket, les dice solo "la División" (`nomDivVisible`, `laDivision`, `textoAutorizado`, `textoRechazo`).

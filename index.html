@@ -1677,6 +1677,7 @@
     .aviso-row.aviso-r { border-color: #fdba74; background: #fff7ed; }
     .aviso-row.aviso-x { border-color: #fca5a5; background: #fef2f2; }
     .aviso-row.aviso-c, .aviso-row.aviso-p, .aviso-row.aviso-z { border-color: #86efac; background: #f0fdf4; }
+    .aviso-row.aviso-v { border-color: #f9a8d4; background: #fdf2f8; }
     .aviso-row.aviso-d { border-color: #c4b5fd; background: #f5f3ff; }
     /* Interesados en tu pedido: más grande y con botón bien visible */
     .aviso-row.aviso-r { border: 2px solid #f97316; background: #fff7ed; font-size: 0.95rem; padding: 12px; }
@@ -6560,6 +6561,20 @@
         ppMemo = { mes: currentMes, t: now, pp: ((docMesOficial(currentMes) || {}).publicadoPor) || {} };
       return ppMemo.pp;
     }
+    // Acordado y todavía sin pasar a lo oficial, y faltan 48 h o menos para el día (o es hoy): devuelve desde cuándo avisar, si no 0
+    const RECORDATORIO_MS = 48 * 3600 * 1000;
+    function recordatorioSinPasar(d) {
+      if (!d || d.estado !== "acordado" || d.palabra || d.pasado || !d.con) return 0;
+      const m = /^(\d{4})-(\d{2})$/.exec(String(d.mes || ""));
+      if (!m || !d.dia) return 0;
+      const dias = [Number(d.dia)]; if (d.tipo === "franco" && d.dia2) dias.push(Number(d.dia2));
+      const dia = new Date(+m[1], +m[2] - 1, Math.min.apply(null, dias)), h = hoyFecha();
+      if (dia < new Date(h.getFullYear(), h.getMonth(), h.getDate())) return 0;   // ya pasó
+      const desde = dia.getTime() - RECORDATORIO_MS;
+      if (h.getTime() < desde) return 0;
+      if (d.mes === currentMes && acuerdoEnOficial(d)) return 0;   // lo publicaron por otro lado
+      return desde;
+    }
     function calcAvisos() {
       const yo = String(miLegajo), out = [];
       Object.keys(pedidosDocs).forEach(k => {
@@ -6607,6 +6622,10 @@
           txt: "<b>" + d.name + "</b> confirmó el cambio" + (d.tipo === "franco"
             ? " de franco: el " + f + " trabajás " + d.ofrece + " y el " + d.dia2 + " tenés franco."
             : " del " + f + ": pasás a " + d.con.recibe + ".") });
+        // Recordatorio (a pedido de Guillermo, 4/12): 48 h antes del día, si el acuerdo todavía no se pasó a lo oficial
+        const vence = recordatorioSinPasar(d);
+        if ((soyPide || soyCon) && vence) out.push({ k: "v:" + k, tipo: "v", t: vence,
+          txt: "⏳ Tu cambio del " + f + " con <b>" + escH(soyPide ? d.con.name : d.name) + "</b> todavía <b>no está pasado</b> a la programación oficial. Avisale a la División." });
         if ((soyPide || soyCon) && d.pasado) out.push({ k: "p:" + k, tipo: "p", t: (d.t || 0) + 1,
           txt: (d.pasadoPor ? escH(laDivision(d.pasadoPor)) : "El admin") + " pasó a la programación oficial tu cambio del " + f + " con <b>" + (soyPide ? d.con.name : d.name) + "</b>." });
         if (!soyPide && !soyCon && Array.isArray(d.descartados) && d.descartados.map(String).indexOf(yo) >= 0)
@@ -6788,7 +6807,7 @@
       if (!avisosVistos) {
         // Primera vez en este celular: lo viejo no se avisa (los interesados pendientes sí)
         avisosVistos = {};
-        todos.forEach(a => { if (a.tipo !== "r") avisosVistos[a.k] = 1; });
+        todos.forEach(a => { if (a.tipo !== "r" && a.tipo !== "v") avisosVistos[a.k] = 1; });
         guardarVistos();
       }
       const abierto = pedidoOverlay.classList.contains("open") && pedPi !== null && people[pedPi] &&

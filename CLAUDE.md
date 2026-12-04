@@ -129,6 +129,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **La División cambió tu turno** (a pedido de Guillermo, 3/12): cuando la División publica a mano un turno de alguien
   (`publicadoPor` sin `a` ni `adm`), al dueño le llega "La División cambió tu turno del N: ahora tenés X" (en `calcAvisos`,
   solo lo publicado desde el 3/12/2026: `AVISO_DIV_MANO_DESDE`). Un aviso por celda (el último).
+  **Recordatorio de acordado sin pasar** (a pedido de Guillermo, 4/12): 48 h antes del día (o del primero de los dos, si es de franco),
+  si el acuerdo sigue sin `pasado` ni está en lo oficial, a los dos les llega "⏳ Tu cambio del N con X todavía no está pasado a la
+  programación oficial. Avisale a la División." (`recordatorioSinPasar`, aviso tipo `v`, rosa). Hasta que termina ese día; no lo da por visto la primera vez en el celular.
   Si alguien respondió "Me sirve" a tu pedido y falta confirmar, queda un cartel naranja fijo abajo (`avisoFijo`,
   `actualizarAvisoFijo`) que abre el pedido (`abrirMiPedido`); en Android vibra. Notificaciones push: Guillermo no las quiere.
 - **CJ** (vista del admin): los cambios que manda cada celular (colección `cj`), incluidos

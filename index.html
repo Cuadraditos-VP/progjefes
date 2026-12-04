@@ -4653,10 +4653,10 @@
         iniEl.innerHTML = (cambiado ? "Turno inicial: <b>" + (ini ? escHtmlIni(ini) : "sin turno") + "</b>" + (ahora ? " · ahora: <b>" + escHtmlIni(ahora) + "</b>" : "") : "") +
           (av ? (cambiado ? "<br>" : "") + "Avalado por <b>" + escHtmlIni(av) + "</b>" : "");
       }
-      // Admin: si el dueño publicó algo en esa celda, botón para descartarlo (vuelve a lo oficial y le llega un aviso)
+      // Admin y División: si el dueño publicó algo en esa celda, botón para descartarlo (vuelve a lo oficial y le llega un aviso)
       const dsB = document.getElementById("shiftDescartar");
       if (dsB) {
-        const pc = currentUser === "ADMIN" && String(people[pi].id) !== String(miLegajo) ? propCode(currentMes, people[pi].id, di) : null;
+        const pc = puedeDescartar() && String(people[pi].id) !== String(miLegajo) ? propCode(currentMes, people[pi].id, di) : null;
         dsB.style.display = pc != null ? "" : "none";
         if (pc != null) dsB.textContent = "✖ Descartar lo que publicó " + people[pi].name + " (" + (pc || "vacío") + "): vuelve a " + (((ORIGINAL_CODES[pi] || [])[di]) || "vacío");
       }
@@ -4823,11 +4823,12 @@
     }
     document.getElementById("shiftDescartar").addEventListener("click", () => {
       const pi = shiftPersonIdx, di = shiftDayIdx;
-      if (pi == null || di == null || !people[pi] || currentUser !== "ADMIN") return;
+      if (pi == null || di == null || !people[pi] || !puedeDescartar()) return;
       closeShiftPicker();
+      if ((pi + ":" + di) in editsMap) removeEdit(pi, di);   // lo que había cambiado acá en esa celda también vuelve a lo oficial
       descartarPropio(currentMes, people[pi].id, di);
-      showShareToast("Listo: volvió a lo oficial. A " + people[pi].name + " le llega un aviso.");
     });
+    function puedeDescartar() { return currentUser === "ADMIN" || (soyDivision() && !divSinCambios()); }
     document.getElementById("shiftPedir").addEventListener("click", () => {
       const pi = shiftPersonIdx, di = shiftDayIdx;
       if (pi == null || di == null) return;

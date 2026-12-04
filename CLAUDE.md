@@ -86,8 +86,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   `<mes>_<legajo>`, días como `d0`, `d1`…). Lo de filas ajenas queda solo en ese celular.
   Lo publicado por el usuario manda sobre lo oficial (incluso sobre lo que publique el admin);
   el admin puede descartarlo y al usuario le llega un aviso.
-  El admin lo descarta desde el cuadro del turno con "✖ Descartar lo que publicó X" (`shiftDescartar`; a pedido de Guillermo, 4/12:
-  antes salía un cartel al tocar la celda, con "Cancelar = cambiarlo solo para vos").
+  El admin y la División (etapa 2+) lo descartan desde el cuadro del turno con "✖ Descartar lo que publicó X" (`shiftDescartar`,
+  `puedeDescartar`; a pedido de Guillermo, 4/12: antes al admin le salía un cartel al tocar la celda). Es la única forma de volver
+  a lo oficial: Restaurar o poner el turno oficial no publica nada y lo del dueño sigue mandando; cambiarlo a otro turno y ⬆ Publicar sí lo reemplaza.
 - **Cambios** (pedidos de cambio de turno, `pedidos_jefes`): quien pide da su turno de ese
   día y marca lo que **acepta** (`acepta`: uno o varios turnos, `"*"` = cualquiera, o `F`
   ofreciendo sus francos en `francos`). Otros responden "Me sirve"; quien pidió confirma y

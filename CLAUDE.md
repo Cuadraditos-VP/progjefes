@@ -242,8 +242,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   en una fila ajena (CJ) nunca se ve en D. Esquinita fucsia = acordado entre los dos (falta
   avalarlo), verde = avalado (pasado a lo oficial, autorizado, de palabra o publicado a mano por la División). En D se
   cambian turnos a mano igual que en A (ámbar hasta que la División toca ⬆ Publicar; ahí pasan a verde); tocar una celda de un cambio acordado abre Acordados filtrado a ese
-  cambio (`abrirCeldaD`, `acuFiltro`, con "Ver todos" y "✎ Cambiar a mano") para pasarlo a lo oficial, imprimir el
-  ticket o rechazarlo.
+  cambio (`abrirCeldaD`, `acuFiltro`, con "Ver todos") para pasarlo a lo oficial, imprimir el
+  ticket o rechazarlo. **Un acuerdo sin avalar no se cambia a mano** (a pedido de Guillermo, 4/12): ni el admin ni la División
+  (en cualquier vista) pueden cambiar a mano ese casillero; tocarlo abre el acuerdo y hay que rechazarlo primero
+  (`acuerdosPendientesEn`, al principio de `openShiftPicker`; sin botón "✎ Cambiar a mano" en Acordados).
   **Varios usuarios en la PC de la División** (a pedido de Guillermo): el admin carga en Celulares (👥 al lado de la coronita)
   los empleados del área con nombre, legajo opcional y una clave **provisoria** de 4 a 6 números (`ops` dentro del doc de
   `division_*`, con una huella SHA-256 de la clave, nunca la clave; `abrirOps`). La primera vez que entra con la provisoria

@@ -4608,6 +4608,17 @@
       if (pedidosMode) { openPedido(pi, di); return; }
       if (viewMode !== "actual" && viewMode !== "division") return;
       if (!puedeEditar(pi, di)) return;
+      // Admin y División: un casillero con un cambio acordado sin avalar no se cambia a mano; primero hay que rechazarlo
+      // (a pedido de Guillermo, 4/12). Se abre el acuerdo para avalarlo o rechazarlo.
+      if (puedeAutorizar() && !divSinCambios()) {
+        const ks = acuerdosPendientesEn(pi, di);
+        if (ks.length) {
+          acuFiltro = { keys: ks, txt: (people[pi] ? people[pi].name : "") + " · " + fechaTxt(di), pi, di };
+          acuerdosOverlay.classList.add("open");
+          renderAcuerdos();
+          return;
+        }
+      }
       const alc = alcanceDe(pi);
       const alcEl = document.getElementById("shiftAlcance");
       alcEl.className = "alc-" + alc.cls;
@@ -7287,6 +7298,16 @@
       if (a.tipo === "franco" && d2 >= 0 && d2 < DAYS) r.push({ id: a.id, di: d2, code: a.cubre });
       return r;
     }
+    // Acuerdos entre dos (sin avalar: todavía se pueden rechazar) que tocan ese casillero
+    function acuerdosPendientesEn(pi, di) {
+      const p = people[pi];
+      if (!p || p.id == null) return [];
+      return Object.keys(pedidosDocs).filter(k => {
+        const a = pedidosDocs[k];
+        if (!a || a.estado !== "acordado" || a.pasado || a.mes !== currentMes) return false;
+        return celdasDeCerrado(a).some(c => String(c.id) === String(p.id) && c.di === di);
+      });
+    }
     function esAvalado(a) { return a.estado === "autorizado" || !!a.pasado; }
     function rebuildDMarks() { const r = marcasCerrados(); D_MARKS = r.marcas; D_CODES = r.codes; D_KEYS = r.keys; }
     // Excepción pedida por Guillermo: en ese mes, lo publicado ANTES de "antesDe" (admin o División) para los días
@@ -7521,13 +7542,13 @@
         todos.type = "button"; todos.className = "ped-act sec"; todos.textContent = "Ver todos";
         todos.addEventListener("click", () => { acuFiltro = null; renderAcuerdos(); });
         f.appendChild(todos);
-        if (acuFiltro.pi != null) {
-          const mano = document.createElement("button");
-          mano.type = "button"; mano.className = "ped-act sec"; mano.textContent = "✎ Cambiar a mano";
-          mano.style.marginLeft = "6px";
-          const { pi, di } = acuFiltro;
-          mano.addEventListener("click", () => { acuerdosOverlay.classList.remove("open"); acuFiltro = null; openShiftPicker(pi, di); });
-          f.appendChild(mano);
+        // Sin "✎ Cambiar a mano" (a pedido de Guillermo, 4/12): para cambiarlo a mano, primero hay que rechazar el acuerdo
+        if (acuFiltro.pi != null && acuerdosPendientesEn(acuFiltro.pi, acuFiltro.di).length) {
+          const nota = document.createElement("div");
+          nota.className = "acu-filtro-nota";
+          nota.style.cssText = "margin-top:6px;font-size:12px";
+          nota.textContent = "Para cambiar este turno a mano, primero rechazá el cambio acordado.";
+          f.appendChild(nota);
         }
         list.prepend(f);
       }

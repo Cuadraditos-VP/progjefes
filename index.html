@@ -1463,7 +1463,7 @@
     /* Separador de semana (entre DO y LU) */
     /* Línea DO/LU de 1px. No es un borde: es una rayita propia (.ws-line, la agrega
        pintarLineasSemana) que va por encima de la grilla, así las líneas grises horizontales
-       no la cortan. En el medio de un bloque LIC no se pone: el bloque pasa por encima. */
+       no la cortan. También cruza los bloques LIC y LAO (a pedido de Guillermo, 4/12). */
     .grp-card .week-sep { border-left: 1px solid var(--grid) !important; }
     /* Botones de Colores → Líneas de la grilla */
     .lineas-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
@@ -2882,7 +2882,6 @@
     function pintarLineasSemana(root) {
       (root || document).querySelectorAll(".week-sep").forEach(el => {
         if (!el.closest(".grp-card") || el.querySelector(":scope > .ws-line")) return;
-        if (el.matches('td.blk[data-code="LIC"]:not(.blk-first)')) return;
         const ln = document.createElement("i");
         ln.className = "ws-line";
         el.appendChild(ln);

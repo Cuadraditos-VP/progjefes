@@ -4612,6 +4612,7 @@
       const alcEl = document.getElementById("shiftAlcance");
       alcEl.className = "alc-" + alc.cls;
       alcEl.textContent = alc.txt;
+      alcEl.style.display = alc.oculto ? "none" : "";
       shiftPersonIdx = pi;
       shiftDayIdx = di;
       const person = people[pi];
@@ -7199,7 +7200,8 @@
     // Dónde va a quedar el cambio de esa fila
     function alcanceDe(pi) {
       const me = miPersona();
-      if (me && me.pi === pi) return { cls: "pub", txt: "Tu fila: este cambio lo ven todos." };
+      // En su propia fila no se muestra el cartel (a pedido de Guillermo, 4/12)
+      if (me && me.pi === pi) return { cls: "pub", txt: "Tu fila: este cambio lo ven todos.", oculto: true };
       if (currentUser === "ADMIN") return { cls: "pub", txt: "Lo ven todos cuando toques ⬆ Publicar." };
       if (soyExterno()) return { cls: "priv", txt: "Solo en tu celular: este cambio lo ves solo vos." };
       if (soyDivision()) return { cls: "priv", txt: divSinCambios()

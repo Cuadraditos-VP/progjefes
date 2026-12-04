@@ -839,6 +839,34 @@ function chequear(nombre, cond, detalle) {
         await A.evaluate(([s, d]) => { openShiftPicker(s.a, d); document.getElementById("restoreShift").click(); }, [s, pc.d]);
         await wait(800);
       }
+      // Caso Sanchez Toti: tenía un pedido ese día y después cerró un cambio con otro (respondió "Me sirve" a su pedido)
+      if (html.includes("function acuerdoTapaPedido")) {
+        const pt = await A.evaluate(([s, evitar]) => new Promise(res => {
+          const d = [...Array(DAYS).keys()].reverse().find(x => x !== evitar && !diaPasado(x) && !pedidoDe(people[s.a].id, x) && trabaja(actualDe(s.a, x)) && puedeEditar(s.a, x));
+          if (d == null) return res(null);
+          const otro = people.findIndex((p, i) => i !== s.a && i !== s.b && i !== s.c && trabaja(actualDe(i, d)) && actualDe(i, d) !== actualDe(s.a, d));
+          if (otro < 0) return res(null);
+          const id = pedDocId(currentMes, people[s.a].id, d);
+          const data = { mes: currentMes, id: String(people[s.a].id), name: people[s.a].name, dia: d + 1, quiere: "*", acepta: ["*"], ofrece: actualDe(s.a, d), t: Date.now() };
+          pedidosDocs[id] = data;
+          fbDb.collection(PED_COLLECTION).doc(id).set(data).then(() => res({ d, id, otro, mia: actualDe(s.a, d), suya: actualDe(otro, d) }), () => res(null));
+        }), [s, pc ? pc.d : -1]);
+        if (pt) {
+          await wait(1200);
+          chequear("(pedido tapado) el otro celular ve el pedido", await B.evaluate(([s, pt]) => !!pedidoDe(people[s.a].id, pt.d), [s, pt]));
+          const t = Date.now(), po = await B.evaluate(i => ({ id: String(people[i].id), name: people[i].name }), pt.otro);
+          const acuId = "acuerdo_" + s.mes + "_" + po.id + "_" + (pt.d + 1) + "_" + t;
+          await B.evaluate(([acuId, acu]) => fbDb.collection(PED_COLLECTION).doc(acuId).set(acu), [acuId, { mes: s.mes, dia: pt.d + 1, estado: "acordado", t,
+            id: po.id, name: po.name, quiere: pt.mia, ofrece: pt.suya, con: { id: s.ida, name: "", tiene: pt.mia, recibe: pt.suya } }]);
+          await wait(2500);
+          chequear("si después cerró otro cambio ese día, su pedido ya no se ve en el banco", !(await B.evaluate(([s, pt]) => !!pedidoDe(people[s.a].id, pt.d), [s, pt])));
+          chequear("y se borra de Firebase solo", !((be.st["pedidos_" + APP] || {})[pt.id]), (be.st["pedidos_" + APP] || {})[pt.id]);
+          await B.evaluate(acuId => fbDb.collection(PED_COLLECTION).doc(acuId).delete(), acuId);
+          await wait(800);
+          await A.evaluate(([s, d]) => { openShiftPicker(s.a, d); document.getElementById("restoreShift").click(); }, [s, pt.d]);
+          await wait(800);
+        }
+      }
     }
 
     console.log("\nCelda del franco ofrecido");

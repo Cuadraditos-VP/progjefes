@@ -2625,7 +2625,17 @@
     // (salvo LAO y LIC, que se ven encima).
     // Días del mes (1, 2, …). Diciembre 2026: 24, 25 y 31.
     const DIAS_CERRADOS_BY_MES = { "2026-12": [24, 25, 31] };
-    function esDiaCerrado(di) { return (DIAS_CERRADOS_BY_MES[currentMes] || []).includes(di + 1); }
+    // Ajustes del mes que vienen en el archivo del mes (así un mes especial no necesita cambiar la app):
+    //   "diasCerrados": [24, 25, 31]   días en gris para todos (sin turnos)
+    //   "grupos": [{"name": "Grupo 1", "count": 11}, {"name": "Grupo 2", "count": 11}]   cuántos van en cada grupo
+    // Si el archivo no los trae, se usa lo de acá (DIAS_CERRADOS_BY_MES, GROUP_SPLIT_BY_MES).
+    let AJUSTES_MES = {};
+    function leerAjustesMes(data) { AJUSTES_MES = data && typeof data === "object" && !Array.isArray(data) ? data : {}; }
+    function diasCerradosDe(data, key) {
+      const v = data && Array.isArray(data.diasCerrados) ? data.diasCerrados : null;
+      return v ? v.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 31) : (DIAS_CERRADOS_BY_MES[key] || []);
+    }
+    function esDiaCerrado(di) { return diasCerradosDe(AJUSTES_MES, currentMes).includes(di + 1); }
     // LAO y LIC se ven por encima del gris (a pedido de Guillermo)
     const PASAN_SOBRE_CERRADO = ["LAO", "LIC"];
     // Solo si es una LAO/LIC de verdad: sigue (pasando por días grises) hasta algún día normal con el mismo código.
@@ -2733,7 +2743,11 @@
 
     // Cuántos jefes van en el Grupo 1 (el resto va al Grupo 2). Noviembre y diciembre: 11 porque se fue FRANCO.
     const GROUP_SPLIT_BY_MES = { "2026-11": 11, "2026-12": 11 };
-    function groupSplit() { return GROUP_SPLIT_BY_MES[currentMes] != null ? GROUP_SPLIT_BY_MES[currentMes] : 12; }
+    function groupSplit() {
+      const g = Array.isArray(AJUSTES_MES.grupos) && AJUSTES_MES.grupos[0] ? Number(AJUSTES_MES.grupos[0].count) : NaN;
+      if (Number.isInteger(g) && g >= 0) return g;
+      return GROUP_SPLIT_BY_MES[currentMes] != null ? GROUP_SPLIT_BY_MES[currentMes] : 12;
+    }
     const g1 = document.getElementById("group1");
     const g2 = document.getElementById("group2");
     const daySplit = document.getElementById("daySplit");
@@ -2969,6 +2983,7 @@
     function switchMonth(key) {
       setMonthGlobals(key);
       const data = loadFbCache(key) || MES_DATA[key];
+      leerAjustesMes(data);
       ALL_SHIFT_CODES = ordenarTurnos(DEFAULT_SHIFT_CODES);
       if (data) {
         applyCatalog(data);
@@ -3287,6 +3302,7 @@
       }
       if (key === currentMes) {
         editsMap = em;
+        leerAjustesMes(data);
         ALL_SHIFT_CODES = ordenarTurnos(DEFAULT_SHIFT_CODES);
         applyCatalog(data);
         people = next;
@@ -4487,6 +4503,9 @@
         codigos: ALL_SHIFT_CODES.slice(),
         colores: Object.assign({}, colorMap),
         comments: Object.assign({}, commentsMap),
+        // Ajustes del mes (sirve de modelo para armar el mes siguiente)
+        diasCerrados: diasCerradosDe(AJUSTES_MES, currentMes).slice(),
+        grupos: [{ name: "Grupo 1", count: Math.min(groupSplit(), people.length) }, { name: "Grupo 2", count: Math.max(0, people.length - groupSplit()) }],
         people: people.map(p => ({ id: p.id, name: p.name, codes: p.codes.slice() }))
       };
     }
@@ -4534,6 +4553,17 @@
           : "No se pudo publicar. Revisá la conexión y probá de nuevo.");
       }
     }
+    // Admin: si el archivo de un mes que ya estaba trae ajustes distintos (días en gris, grupos), los publica
+    function publicarAjustesMes(mes, data) {
+      const prev = loadFbCache(mes) || {}, cambios = {};
+      ["diasCerrados", "grupos"].forEach(k => {
+        if (Array.isArray(data[k]) && JSON.stringify(data[k]) !== JSON.stringify(prev[k])) cambios[k] = data[k];
+      });
+      if (!Object.keys(cambios).length) return;
+      cambios.version = Date.now();
+      fbDb.collection(TURNOS_COLLECTION).doc(mes).update(limpioParaFb(cambios))
+        .catch(err => console.warn("Ajustes del mes:", err));
+    }
     // Colores de un JSON ({"colores": {"F": "#E5E7EB", ...}}): quedan en este dispositivo,
     // como si se eligieran en Colores; para que los vean todos, ⬆ Publicar.
     function cargarColoresJson(cols) {
@@ -4575,6 +4605,8 @@
           }
           if (data.mes && data.mes !== currentMes &&
               !confirm("Este JSON es de " + data.mes + " pero estás viendo " + currentMes + ". ¿Importarlo igual?")) return;
+          // Mes que ya estaba: los ajustes del mes (días en gris, grupos) los publica el admin directo
+          if (currentUser === "ADMIN" && fbReady && !Array.isArray(data) && FB_MESES[currentMes]) publicarAjustesMes(currentMes, data);
           applyCatalog(data);
           try { saveMap(); } catch (err) {}
           // Lo importado se guarda como ediciones locales sobre la programación publicada,

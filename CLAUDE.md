@@ -181,6 +181,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   publicó en su fila (azul) y no está en lo oficial, al lado de "Turno inicial…" aparece un botón verde ⬆ Publicar que lo pasa a lo oficial
   con un toque (`propioParaPublicar`, `publicarPropioDesdeCuadro`, con `publicarCeldas`); el cartel amarillo de arriba no sale. Antes había
   que adivinar que había que elegir ese turno y después tocar ⬆ Publicar.
+- **Ticket y ⬆ Publicar en el cuadro del turno** (a pedido de Guillermo, 6/12): cuando el admin o la División (etapa 2+) cambian un turno a mano,
+  el cuadro no se cierra solo: arriba, en lugar del cartel, quedan **🖨 Ticket** (ticket individual, una sola persona: "Tenía: X · Ahora: Y",
+  `imprimirTicketCelda`, `a.manual` en `ticketHtml`; la División desde la etapa 3) y **⬆ Publicar** (solo esa celda a lo oficial, con `publicarCeldas`;
+  después el cuadro se cierra). `celdaParaPublicar`, `cerrarOSeguirShift`, `publicarCeldaDesdeCuadro`. Los empleados siguen como siempre.
 - En el cuadro del turno de **su propia fila** ya no sale el cartel "Tu fila: este cambio lo ven todos" (a pedido de Guillermo, 4/12;
   `oculto` en `alcanceDe`). Tampoco el de "Fila de otro: este cambio lo ves solo vos" (4/12).
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"

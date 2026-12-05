@@ -1517,7 +1517,11 @@ function chequear(nombre, cond, detalle) {
         await wait(1500);
         const btAd = await AD.evaluate(() => { renderAcuerdos(); return [...document.querySelectorAll("#acuerdosList button")].map(b => b.textContent); });
         chequear("si quedó marcado como pasado sin estar en lo oficial, el admin tiene \"Pasar a lo oficial\"", btAd.includes("Pasar a lo oficial") && !btAd.includes("Ya lo pasé"), btAd);
-        if (html.includes("if (yaOfi) btns.appendChild(del)")) chequear("si no está en lo oficial, el admin no tiene \"Eliminar\"", !btAd.includes("Eliminar"), btAd);
+        if (html.includes("if (yaOfi) btns.appendChild(del)")) {
+          const fila = await AD.evaluate(() => { const r = [...document.querySelectorAll("#acuerdosList .acu-row")].find(x => [...x.querySelectorAll("button")].some(b => b.textContent === "Pasar a lo oficial"));
+            return r ? [...r.querySelectorAll("button")].map(b => b.textContent) : null; });
+          chequear("si no está en lo oficial, el admin no tiene \"Eliminar\"", !!fila && !fila.includes("Eliminar"), fila);
+        }
         await AD.evaluate(k => { const orig = window.confirm; window.confirm = () => true; oficializarAcuerdo(k, pedidosDocs[k]); window.confirm = orig; }, kAd);
         await wait(3500);
         chequear("el admin lo pasa a lo oficial (las dos filas)", codDe(s.ida, dR) === yR && codDe(s.idb, dR) === xR, [codDe(s.ida, dR), codDe(s.idb, dR)]);

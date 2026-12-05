@@ -31,12 +31,33 @@ Un anónimo sin registrar no puede leer ni escribir en `mensajes_jefes` (PERMISS
 En el almanaque de un compañero, el ✉ abre la charla con él; arriba, 💬 Mensajes lista las charlas.
 Doc `<de>_<para>_<hora>`: `de`, `deName`, `para`, `paraName`, `uid`, `txt`, `t`, `mes`. Las leen **solo los dos** (ni el admin).
 
+**Mensajes a la División** (5/12): en la lista del logo está "✉ División"; va con `para: "division"`. Los leen todos los de
+la División desde la etapa 2 (el admin no) y contestan con `de: "division"` y `por`/`porName` = quién fue.
+
 ```
+    // De la División desde la etapa 2 (sin etapa = 3): lee y contesta los mensajes a la División
+    function esDivisionMensajes() {
+      return esDivision()
+        && get(/databases/$(database)/documents/division_jefes/$(string(get(yoPath()).data.get('id', '-')))).data.get('etapa', 3) >= 2;
+    }
     // Charlas entre compañeros: las leen solo los dos (ni el admin). Cada uno manda a su nombre.
     match /chats_jefes/{id} {
       allow read: if registrado()
         && (resource.data.de == string(get(yoPath()).data.get('id', '-'))
             || resource.data.para == string(get(yoPath()).data.get('id', '-')));
+      // Mensajes a la División (para/de "division"): los leen los de la División desde la etapa 2 (el admin no)
+      allow read: if esDivisionMensajes()
+        && (resource.data.para == 'division' || resource.data.de == 'division');
+      // La División contesta como "División" (en por, el legajo de quién fue)
+      allow create: if esDivisionMensajes()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.de == 'division'
+        && request.resource.data.por == string(get(yoPath()).data.get('id', '-'))
+        && request.resource.data.para is string
+        && request.resource.data.para != 'division'
+        && request.resource.data.keys().hasOnly(['de', 'deName', 'por', 'porName', 'para', 'paraName', 'uid', 'txt', 't', 'mes'])
+        && request.resource.data.txt is string
+        && request.resource.data.txt.size() <= 1000;
       allow create: if registrado()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.de == string(get(yoPath()).data.get('id', '-'))

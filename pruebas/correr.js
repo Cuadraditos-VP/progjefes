@@ -494,8 +494,8 @@ function chequear(nombre, cond, detalle) {
         chequear("tocar el logo abre los mensajes", await B.evaluate(() => document.getElementById("chatsOverlay").classList.contains("open")));
       } else await B.evaluate(() => document.getElementById("btnChats").click());
       const filas = await B.evaluate(() => [...document.querySelectorAll("#chatsLista .chat-row")].map(b => b.innerText));
-      chequear("en 💬 ve primero al Administrador y después la charla con A", filas.length === 2 && /Administrador/.test(filas[0]) && filas[1].includes(nomA), filas);
-      await B.evaluate(() => document.querySelectorAll("#chatsLista .chat-row")[1].click()); await wait(200);
+      chequear("en 💬 ve primero al Administrador, la División y después la charla con A", filas.length === 3 && /Administrador/.test(filas[0]) && /División/.test(filas[1]) && filas[2].includes(nomA), filas);
+      await B.evaluate(() => document.querySelectorAll("#chatsLista .chat-row")[2].click()); await wait(200);
       chequear("B lee el mensaje de A", /Hola B, soy A/.test(await B.evaluate(() => document.getElementById("msgLista").innerText)));
       chequear("al leerlo se va el globito", !(await B.evaluate(() => document.getElementById("btnChats").dataset.n || (document.getElementById("logoChats") || {dataset: {}}).dataset.n)));
       await B.fill("#msgTxt", "Hola A"); await B.click("#msgEnviar"); await wait(1200);
@@ -1110,7 +1110,40 @@ function chequear(nombre, cond, detalle) {
       chequear("un usuario común no tiene ese globito y sí ve su nombre", !gloA.acu && gloA.nombre !== "none", gloA);
       const nomD = await D.evaluate(() => miPersona().p.name);
       if (await D.evaluate(() => typeof LOGO_CHATS !== "undefined" && LOGO_CHATS))
-        chequear("a la División el logo no le abre los mensajes", await D.evaluate(() => !document.getElementById("logoChats").classList.contains("puede") && !document.getElementById("logoNovedad")));
+        chequear("a la División el logo también le abre los mensajes", await D.evaluate(() => document.getElementById("logoChats").classList.contains("puede")));
+      // Mensajes a la División (a pedido de Guillermo, 5/12): B le escribe desde "✉ División" y le contesta cualquiera de la División
+      if (await D.evaluate(() => typeof DIV_CHAT !== "undefined")) {
+        const nomBD = await D.evaluate(id => (people.find(p => String(p.id) === id) || {}).name, s.idb);
+        await B.evaluate(() => { abrirChats(); [...document.querySelectorAll("#chatsLista .chat-row")].find(b => /División/.test(b.innerText)).click(); });
+        await wait(200);
+        chequear("✉ División abre la charla con la División", await B.evaluate(() => /División/.test(document.getElementById("msgTitulo").textContent)));
+        await B.fill("#msgTxt", "Hola División, soy B"); await B.click("#msgEnviar"); await wait(1200);
+        await B.evaluate(() => { document.getElementById("closeMensaje").click(); document.getElementById("closeChats").click(); });
+        const aDiv = Object.values(be.st["chats_" + APP] || {}).find(m => m.para === "division") || {};
+        chequear("queda guardado para la División", aDiv.de === s.idb && aDiv.txt === "Hola División, soy B", aDiv);
+        chequear("a la División le aparece el puntito en el logo", (await D.evaluate(() => document.getElementById("logoChats").dataset.n)) === "1",
+          await D.evaluate(() => document.getElementById("logoChats").dataset.n));
+        await D.evaluate(() => document.getElementById("logoChats").click());
+        const filasD = await D.evaluate(() => [...document.querySelectorAll("#chatsLista .chat-row")].map(b => b.innerText));
+        chequear("la División lo ve en su lista (y no tiene la fila \"✉ División\")", filasD.some(t => t.includes(nomBD) && /Hola División/.test(t)) &&
+          !filasD.some(t => /✉ División/.test(t)), filasD);
+        await D.evaluate(n => [...document.querySelectorAll("#chatsLista .chat-row")].find(b => b.innerText.includes(n)).click(), nomBD); await wait(200);
+        chequear("la División lee el mensaje y se va el puntito", /soy B/.test(await D.evaluate(() => document.getElementById("msgLista").innerText)) &&
+          !(await D.evaluate(() => document.getElementById("logoChats").dataset.n)));
+        await D.fill("#msgTxt", "Hola B, te contesta la División"); await D.click("#msgEnviar"); await wait(1200);
+        await D.evaluate(() => { document.getElementById("closeMensaje").click(); document.getElementById("closeChats").click(); });
+        const deDiv = Object.values(be.st["chats_" + APP] || {}).find(m => m.de === "division") || {};
+        chequear("la respuesta sale como \"División\" (y se guarda quién fue)", deDiv.para === s.idb && deDiv.deName === "División" && deDiv.por === idD, deDiv);
+        chequear("a B le llega la respuesta (puntito)", (await B.evaluate(() => noLeidosCon(DIV_CHAT))) === 1);
+        const txtB = await B.evaluate(() => { abrirChat({ id: DIV_CHAT, name: "División" }); const t = document.getElementById("msgLista").innerText; document.getElementById("closeMensaje").click(); return t; });
+        chequear("B la ve como de la División, sin el nombre de quién", /te contesta la División/.test(txtB) && !txtB.includes(nomD), txtB);
+        const adLeeD = await AD.evaluate(() => fbDb.collection(CHAT_COLLECTION).where("para", "==", "division").get().then(() => "leyó", e => e.code));
+        chequear("el admin no lee los mensajes a la División", adLeeD === "permission-denied", adLeeD);
+        const cLeeD = await C.evaluate(() => fbDb.collection(CHAT_COLLECTION).where("para", "==", "division").get().then(() => "leyó", e => e.code));
+        chequear("un compañero que no es División tampoco", cLeeD === "permission-denied", cLeeD);
+        const cFalso = await C.evaluate(([b, c]) => fbDb.collection(CHAT_COLLECTION).doc("y").set({ de: "division", deName: "División", por: c, para: b, uid: fbAuth.currentUser.uid, txt: "falso", t: 1 }).then(() => "ok", e => e.code), [s.idb, s.idc]);
+        chequear("ni puede contestar como la División", cFalso === "permission-denied", cFalso);
+      }
       // Vista D: la División arranca en D y su botón pasa a I y vuelve (no ve la A)
       const vD = pg => pg.evaluate(() => { const b = document.getElementById("btnOriginalView");
         return { txt: b.textContent, vis: getComputedStyle(b).display !== "none", d: vistaD, modo: viewMode }; });

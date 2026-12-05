@@ -171,8 +171,13 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Avisan solo con el globito y vibrando en Android, no en Novedades. Leído = `localStorage` `<PROP_PREF>ChatVisto:<legajo|admin>`.
   **El 💬 de arriba está escondido por ahora** (a pedido de Guillermo, 3/12: "después vemos"; `MOSTRAR_CHATS_ARRIBA = false`). Las charlas siguen desde el ✉ del almanaque de cada compañero.
   **El logo (saco y corbata) hace de 💬** (a pedido de Guillermo, 4/12, igual que el chalequito de cajeros; `LOGO_CHATS`, `#logoChats`): tocarlo abre la lista
-  (Administrador + charlas) y lleva el puntito rojo de no leídos. A la División no le aparece. Mantenerlo apretado 3 s sigue siendo la firma
+  (Administrador + charlas) y lleva el puntito rojo de no leídos. Desde el 5/12 también a la División. Mantenerlo apretado 3 s sigue siendo la firma
   del autor (`dataset.largo`). **Sin el globito de la novedad** (a pedido de Guillermo; en cajeros sí, `novedadLogo`).
+  **Mensajes a la División** (a pedido de Guillermo, 5/12): en la lista del logo, debajo de "✉ Administrador", está fija "✉ División"
+  (no para los de la División). Va a `chats_*` con `para: "division"` y lo ven **todos los de la División desde la etapa 2, el admin no**
+  (`DIV_CHAT`, `veoChatsDivision`, `syncChatsDiv`, `divChatDocs`). La División tiene el logo con su puntito y en la lista ve "📨 Nombre"
+  por cada uno que le escribió (`divCharlas`, `noLeidosDiv`, leído = `ChatVisto:div:<legajo>`); contesta como "División"
+  (`de: "division"`, `por`/`porName` = quién fue, no se muestra). Reglas: `esDivisionMensajes` en las reglas de `chats_*`.
 - **Turno inicial en el cuadro del turno** (a pedido de Guillermo, 3/12): si el día tocado está cambiado respecto de la programación
   inicial, arriba dice "Turno inicial: X · ahora: Y" (`shiftIni`, compara `INITIAL_CODES` con `codesFor`).
   En la vista D, si la celda está en verde (publicada), abajo agrega "Avalado por …" (`avaladoPor`, de `publicadoPor`; a pedido de

@@ -40,13 +40,23 @@ module.exports = function crearBackend(app, turnosColl) {
     const yo = (st["yo_" + app] || {})[uid];
     return registrado(uid) && !!(st["division_" + app] || {})[yo.id];
   }
+  // De la División desde la etapa 2 (sin etapa = 3)
+  function esDivision2(uid) {
+    if (!esDivision(uid)) return false;
+    const d = st["division_" + app][st["yo_" + app][uid].id];
+    return !(d && typeof d.etapa === "number" && d.etapa < 2);
+  }
   function puedeLeer(coll, id, uid, email, filtro) {
     // chats_<app>: charlas entre compañeros, las leen solo los dos (ni el admin): de a uno, o consultando where("de"|"para", "==", su legajo)
     if (coll === "chats_" + app) {
       const yo = (st["yo_" + app] || {})[uid];
       if (!registrado(uid)) return false;
-      if (id != null) { const m = (st[coll] || {})[id]; return !m || String(m.de) === String(yo.id) || String(m.para) === String(yo.id); }
-      return !!filtro && (filtro.campo === "de" || filtro.campo === "para") && filtro.op === "==" && String(filtro.val) === String(yo.id);
+      // Lo que se le escribe a la División (para/de "division"): lo leen los de la División desde la etapa 2
+      const divLee = esDivision2(uid);
+      if (id != null) { const m = (st[coll] || {})[id]; return !m || String(m.de) === String(yo.id) || String(m.para) === String(yo.id) ||
+        (divLee && (m.de === "division" || m.para === "division")); }
+      if (!filtro || (filtro.campo !== "de" && filtro.campo !== "para") || filtro.op !== "==") return false;
+      return String(filtro.val) === String(yo.id) || (divLee && filtro.val === "division");
     }
     if (email === ADMIN) return true;
     // mensajes_<app>: cada uno lee solo los de su legajo (de a uno, o consultando where("id", "==", su legajo))
@@ -166,6 +176,11 @@ module.exports = function crearBackend(app, turnosColl) {
     // chats_<app>: cada registrado manda a su nombre (no a sí mismo); nadie cambia ni borra (ni el admin)
     if (w.coll === "chats_" + app) {
       const yo = (st["yo_" + app] || {})[w.uid];
+      // La División contesta como "División" (en por, quién fue)
+      if (next && next.de === "division")
+        return w.op === "set" && !prev && esDivision2(w.uid) && next.uid === w.uid && String(next.por) === String(yo.id) &&
+          typeof next.para === "string" && next.para !== "division" &&
+          Object.keys(next).every(k => ["de", "deName", "por", "porName", "para", "paraName", "uid", "txt", "t", "mes"].includes(k)) && typeof next.txt === "string" && next.txt.length <= 1000;
       return w.op === "set" && !prev && !!next && registrado(w.uid) && next.uid === w.uid && String(next.de) === String(yo.id) &&
         typeof next.para === "string" && next.para !== next.de &&
         Object.keys(next).every(k => ["de", "deName", "para", "paraName", "uid", "txt", "t", "mes"].includes(k)) && typeof next.txt === "string" && next.txt.length <= 1000;

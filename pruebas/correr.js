@@ -1100,6 +1100,14 @@ function chequear(nombre, cond, detalle) {
       await wait(2500);
       chequear("queda guardado en " + DIVC, !!(be.st[DIVC] || {})[idD], be.st[DIVC]);
       chequear("ese celular pasa a ser División (⬆ Publicar y Acordados)", JSON.stringify(await esDiv(D)) === JSON.stringify({ div: true, pub: true, acu: true }), await esDiv(D));
+      // Arriba, a la División no le sale su nombre; en Cambios, globito con los acordados sin resolver (a pedido de Guillermo, 5/12)
+      const glo = await D.evaluate(() => { updatePedidosBar(); return { nombre: getComputedStyle(document.getElementById("btnMiAlmanaque")).display,
+        acu: Number(document.getElementById("btnPedidos").dataset.acu || 0),
+        esperado: Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.estado === "acordado" && d.con && !d.pasado).length }; });
+      chequear("a la División no le sale su nombre arriba", glo.nombre === "none", glo);
+      chequear("la División ve en Cambios el globito con los acordados sin resolver", glo.acu === glo.esperado, glo);
+      const gloA = await A.evaluate(() => ({ acu: document.getElementById("btnPedidos").dataset.acu || null, nombre: getComputedStyle(document.getElementById("btnMiAlmanaque")).display }));
+      chequear("un usuario común no tiene ese globito y sí ve su nombre", !gloA.acu && gloA.nombre !== "none", gloA);
       const nomD = await D.evaluate(() => miPersona().p.name);
       if (await D.evaluate(() => typeof LOGO_CHATS !== "undefined" && LOGO_CHATS))
         chequear("a la División el logo no le abre los mensajes", await D.evaluate(() => !document.getElementById("logoChats").classList.contains("puede") && !document.getElementById("logoNovedad")));

@@ -1664,6 +1664,8 @@
       body.is-admin #btnPedidos { padding: 0 9px !important; }
     }
     #btnCelTop[data-n]::after { content: attr(data-n); position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #dc2626; color: #fff; font-size: 0.65rem; font-weight: 800; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+    /* Acordados sin resolver (admin y División): globito fucsia, como la esquinita de los acordados sin avalar */
+    #btnPedidos[data-acu]::before { content: attr(data-acu); position: absolute; top: -6px; left: -6px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #c026d3; color: #fff; font-size: 0.65rem; font-weight: 800; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #fff; }
     #btnPedidos[data-n]::after { content: attr(data-n); position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #dc2626; color: #fff; font-size: 0.65rem; font-weight: 800; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #fff; }
     #shiftAlcance { margin: -4px 0 10px; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; text-align: left; }
     #shiftAlcance.alc-pub { background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; }
@@ -5509,7 +5511,8 @@
       // Sin programación (ej. la División con legajo propio): igual se ve su nombre, para saber quién está usando la app
       let nomSin = "";
       if (!me && miLegajo && !soyExterno() && people.length) { try { nomSin = localStorage.getItem("jefYoNombre") || ""; } catch (e) {} }
-      if ((!me && !nomSin) || currentUser === "ADMIN") { b.style.display = "none"; return; }
+      // Al admin y a la División no se les muestra (a pedido de Guillermo, 5/12: ocupa lugar y no lo necesitan)
+      if ((!me && !nomSin) || currentUser === "ADMIN" || soyDivision()) { b.style.display = "none"; return; }
       const nomB = me ? me.p.name : nomSin;
       const corto = String(nomB || "").split(",")[0].trim() || String(nomB || "");
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zm-2 8h14v10H5z"/></svg><span></span>';
@@ -5530,6 +5533,13 @@
       const n = Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.quiere && !cerrado(d) && d.estado !== "rechazado" && !pedidoVencido(d)).length;
       const nAcu = Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.estado === "acordado" && !d.pasado).length;
       document.getElementById("btnAcuerdos").textContent = "Acordados" + (nAcu ? " (" + nAcu + ")" : "");
+      // Admin y División: globito en Cambios con los acordados que faltan resolver (pasar a lo oficial o rechazar)
+      // (a pedido de Guillermo, 5/12). Los "pasados" que en lo oficial no quedaron también cuentan.
+      const bpA = document.getElementById("btnPedidos");
+      const nSinResolver = puedeAutorizar() && !divSinCambios()
+        ? Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.estado === "acordado" && d.con && (!d.pasado || !acuerdoEnOficial(d))).length : 0;
+      if (nSinResolver) bpA.dataset.acu = nSinResolver; else delete bpA.dataset.acu;
+      bpA.title = nSinResolver ? nSinResolver + (nSinResolver === 1 ? " cambio acordado sin resolver" : " cambios acordados sin resolver") : "Pedidos de cambio de turno";
       document.getElementById("pedidosLabel").textContent = !veCambiosAjenos()
         ? "Elegí quién sos para ver los pedidos"
         : n + (n === 1 ? " pedido" : " pedidos") + (me ? " · " + me.p.name : soyExterno() ? " · " + externoDe(miLegajo).name : "");

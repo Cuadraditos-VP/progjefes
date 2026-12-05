@@ -1672,6 +1672,10 @@
     #shiftAlcance { margin: -4px 0 10px; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; text-align: left; }
     #shiftAlcance.alc-pub { background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; }
     #shiftAlcance.alc-priv { background: #fffbeb; border: 1px solid #fcd34d; color: #78350f; }
+    #shiftAlcance.alc-botones { display: flex; gap: 8px; padding: 0; margin: -4px 0 10px; }
+    .shift-acc { flex: 1; padding: 10px; border: 0; border-radius: 10px; background: #16a34a; color: #fff; font-weight: 800; font-size: 0.92rem; cursor: pointer; }
+    .shift-acc.sec { background: #334155; }
+    .shift-acc:disabled { opacity: .75; cursor: default; }
     .info-body { font-size: 0.85rem; color: #1e293b; line-height: 1.45; max-height: 60vh; overflow-y: auto; }
     .info-body p { margin: 6px 0; }
     .info-body ul { margin: 6px 0; padding-left: 20px; }
@@ -4663,6 +4667,23 @@
       alcEl.className = "alc-" + alc.cls;
       alcEl.textContent = alc.txt;
       alcEl.style.display = alc.oculto ? "none" : "";
+      // Admin y División: si el casillero tiene un cambio a mano sin publicar, en lugar del cartel van
+      // dos botones: 🖨 Ticket (individual) y ⬆ Publicar (solo esta celda) (a pedido de Guillermo, 6/12)
+      if (celdaParaPublicar(pi, di)) {
+        alcEl.className = "alc-botones";
+        alcEl.textContent = "";
+        alcEl.style.display = "";
+        if (!divSinTicket()) {
+          const bt = document.createElement("button");
+          bt.type = "button"; bt.id = "shiftTicket"; bt.className = "shift-acc sec"; bt.textContent = "🖨 Ticket";
+          bt.addEventListener("click", () => imprimirTicketCelda(pi, di));
+          alcEl.appendChild(bt);
+        }
+        const bp = document.createElement("button");
+        bp.type = "button"; bp.id = "shiftPublicar"; bp.className = "shift-acc"; bp.textContent = "⬆ Publicar";
+        bp.addEventListener("click", () => publicarCeldaDesdeCuadro(pi, di, bp));
+        alcEl.appendChild(bp);
+      }
       shiftPersonIdx = pi;
       shiftDayIdx = di;
       const person = people[pi];
@@ -4820,7 +4841,8 @@
       quitarPedidoAlCambiar(shiftPersonIdx, shiftDayIdx, antes);
       saveEdit(shiftPersonIdx, shiftDayIdx, code);
       refreshAfterEdit();
-      closeShiftPicker();
+      // Al elegir, la ventana se cierra sola; al admin y a la División les queda abierta para el Ticket y ⬆ Publicar
+      cerrarOSeguirShift();
     }
 
     document.getElementById("clearShift").addEventListener("click", () => {
@@ -4829,7 +4851,8 @@
       quitarPedidoAlCambiar(shiftPersonIdx, shiftDayIdx, antes);
       saveEdit(shiftPersonIdx, shiftDayIdx, "");
       refreshAfterEdit();
-      closeShiftPicker();
+      // Al elegir, la ventana se cierra sola; al admin y a la División les queda abierta para el Ticket y ⬆ Publicar
+      cerrarOSeguirShift();
     });
 
     document.getElementById("restoreShift").addEventListener("click", () => {
@@ -4844,7 +4867,8 @@
       if ((acuR !== undefined && acuR !== original) || (pubR != null && pubR !== normCode(original || ""))) saveEdit(shiftPersonIdx, shiftDayIdx, original);
       else removeEdit(shiftPersonIdx, shiftDayIdx);
       refreshAfterEdit();
-      closeShiftPicker();
+      // Al elegir, la ventana se cierra sola; al admin y a la División les queda abierta para el Ticket y ⬆ Publicar
+      cerrarOSeguirShift();
     });
 
     document.getElementById("closeShift").addEventListener("click", closeShiftPicker);
@@ -4868,6 +4892,55 @@
       closeShiftPicker();
       openPedido(pi, di);
     });
+    // Admin y División (con ⬆ Publicar): después de cambiar a mano, el cuadro queda abierto con los botones
+    // 🖨 Ticket y ⬆ Publicar (a pedido de Guillermo, 6/12). Los demás, como siempre: se cierra solo.
+    function quedaAbiertoShift() { return currentUser === "ADMIN" || (soyDivision() && !divSinCambios()); }
+    function cerrarOSeguirShift() {
+      const pi = shiftPersonIdx, di = shiftDayIdx;
+      if (quedaAbiertoShift() && pi != null && celdaParaPublicar(pi, di)) openShiftPicker(pi, di);
+      else closeShiftPicker();
+    }
+    // ¿Este casillero tiene un cambio a mano sin publicar? (el mismo criterio que ⬆ Publicar)
+    function celdaParaPublicar(pi, di) {
+      if (!quedaAbiertoShift() || !fbReady || !FB_MESES[currentMes] || di == null) return false;
+      const k = pi + ":" + di;
+      if (!Object.prototype.hasOwnProperty.call(editsMap, k) || !people[pi]) return false;
+      const c = editsMap[k] || "", ofi = (ORIGINAL_CODES[pi] || [])[di] || "";
+      if (c !== ofi) return true;
+      const pub = propCode(currentMes, people[pi].id, di);
+      return pub != null && pub !== normCode(c);
+    }
+    async function publicarCeldaDesdeCuadro(pi, di, btn) {
+      if (!celdaParaPublicar(pi, di)) return;
+      const p = people[pi], code = editsMap[pi + ":" + di] || "", antes = (ORIGINAL_CODES[pi] || [])[di] || "";
+      const codes = people.map((x, i) => (ORIGINAL_CODES[i] || []).slice());
+      codes[pi][di] = code;
+      const choques = choquesConPropios({ codes, cambiados: [p.id + ":" + di] });
+      if (choques.length && !confirm("¿Publicar?" + textoChoques(choques))) return;
+      btn.disabled = true; btn.textContent = "Publicando…";
+      try {
+        const cambios = [{ id: p.id, di, code }];
+        await publicarCeldas(cambios, false);
+        if (soyDivision()) {
+          borrSacar(currentMes, cambios, false);
+          regDiv("publica", "Publicó a mano: " + p.name + " el " + (di + 1) + ": " + (antes || "vacío") + " → " + (code || "vacío"));
+        }
+        choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
+        btn.textContent = "✓ Publicado";
+        setTimeout(() => { if (shiftOverlay.classList.contains("open") && shiftPersonIdx === pi && shiftDayIdx === di) closeShiftPicker(); refreshAfterEdit(); }, 700);
+      } catch (err) {
+        btn.disabled = false; btn.textContent = "⬆ Publicar";
+        errDivision(err, "publicar");
+      }
+    }
+    // Ticket de un cambio hecho a mano (una sola persona, sin contraparte)
+    function imprimirTicketCelda(pi, di) {
+      const p = people[pi];
+      if (!p) return;
+      const a = { id: p.id, name: p.name, dia: di + 1, tipo: "turno", manual: true, t: Date.now(),
+        ofrece: (ORIGINAL_CODES[pi] || [])[di] || "sin turno", quiere: (editsMap[pi + ":" + di] || (people[pi].codes || [])[di] || "") || "sin turno" };
+      imprimirTicket("m-" + p.id + "-" + di, a);
+    }
     function closeShiftPicker() {
       persistComment();
       document.body.classList.remove("shift-open");
@@ -7778,11 +7851,14 @@
       if (a.tipo === "franco") {
         det += quien(a.name, a.id) + linea(f1 + ": " + escH(a.ofrece) + " → F") + linea(f2 + ": F → " + escH(a.cubre));
         if (a.con) det += quien(a.con.name, a.con.id) + linea(f1 + ": F → " + escH(a.ofrece)) + linea(f2 + ": " + escH(a.cubre) + " → F");
+      } else if (a.manual) {
+        det += quien(a.name, a.id) + linea(f1) + linea("Tenía: " + escH(a.ofrece) + " · Ahora: " + escH(a.quiere));
       } else {
         det += quien(a.name, a.id) + linea(f1 + ": " + escH(a.ofrece) + " → " + escH(a.quiere));
         if (a.con) det += quien(a.con.name, a.con.id) + linea(f1 + ": " + escH(a.con.tiene) + " → " + escH(a.con.recibe));
       }
-      const estado = a.estado === "autorizado" ? textoAutorizado(a) + " (sin contraparte)"
+      const estado = a.manual ? "Cambio cargado a mano por " + (currentUser === "ADMIN" ? "el administrador" : "la División")
+        : a.estado === "autorizado" ? textoAutorizado(a) + " (sin contraparte)"
         : a.pasado ? (a.pasadoPor ? "Pasado a lo oficial por " + (nomDivVisible(a.pasadoPor) ? a.pasadoPor + " (División)" : "la División") : "Pasado a lo oficial")
         : "Acordado entre los dos · falta el aval de la División";
       const dosD = (n) => String(n).padStart(2, "0");
@@ -7800,7 +7876,7 @@
           noOficialesDeAcuerdo(a).map(x => '<div class="tk-l tk-b">ATENCIÓN: ' + escH(textoNoOficial(x)) + '</div>').join("") +
           '<div class="tk-sep"></div>' +
           '<div class="tk-l">' + escH(estado) + (a.palabra ? ' · de palabra' : '') + '</div>' +
-          (a.t ? '<div class="tk-l">Cerrado: ' + fh(a.t) + '</div>' : '') +
+          (a.t && !a.manual ? '<div class="tk-l">Cerrado: ' + fh(a.t) + '</div>' : '') +
           '<div class="tk-sep"></div>' +
           empleados.map(firma).join("") +
           '<div class="tk-sep"></div>' +

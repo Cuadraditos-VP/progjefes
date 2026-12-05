@@ -1271,6 +1271,27 @@ function chequear(nombre, cond, detalle) {
           const despues = await D.evaluate(([s, d]) => ({ abierto: document.getElementById("shiftOverlay").classList.contains("open"), marca: cellMark(s.a, d) }), [s, dPp]);
           chequear("se cierra el cuadro y queda en verde", !despues.abierto && despues.marca !== "dprop", despues);
         }
+        if (html.includes("shiftPublicar\"")) {
+          // La División cambia a mano: el cuadro queda abierto con 🖨 Ticket y ⬆ Publicar (solo esa celda)
+          const dTk = (dMa + 4) % 28;
+          const ofTk = await D.evaluate(([s, d]) => oficialDe(s.b, d), [s, dTk]);
+          const cTk = ["N", "M", "T", "MD"].find(c => c !== ofTk);
+          const tk = await D.evaluate(([s, d, c]) => { ponerVista("division"); refreshAfterEdit(); window.print = () => {}; openShiftPicker(s.b, d); applyShift(c);
+            const abierto = document.getElementById("shiftOverlay").classList.contains("open");
+            const bt = document.getElementById("shiftTicket"), bp = document.getElementById("shiftPublicar");
+            if (bt) bt.click(); const ticket = (document.getElementById("ticketPrint") || {}).innerText || "";
+            document.body.classList.remove("imprimiendo-ticket");
+            if (bp) bp.click(); return { abierto, ticket: !!bt && /Tenía/.test(ticket) && /Ahora/.test(ticket), pub: !!bp }; }, [s, dTk, cTk]);
+          chequear("al cambiar a mano, a la División el cuadro le queda abierto con ⬆ Publicar", tk.abierto && tk.pub, tk);
+          chequear("el 🖨 Ticket individual dice lo que tenía y lo que tiene", tk.ticket, tk);
+          await wait(2500);
+          const ofTk2 = await B.evaluate(([s, d]) => oficialDe(s.b, d), [s, dTk]);
+          chequear("⬆ Publicar del cuadro pasa esa celda a lo oficial", ofTk2 === cTk, { ofTk2, cTk });
+          chequear("y el cuadro se cierra", !(await D.evaluate(() => document.getElementById("shiftOverlay").classList.contains("open"))));
+          const bComun = await B.evaluate(([s, d]) => { const v = codesFor(s.b)[d] === "N" ? "M" : "N"; openShiftPicker(s.b, d); applyShift(v);
+            const r = document.getElementById("shiftOverlay").classList.contains("open"); openShiftPicker(s.b, d); document.getElementById("restoreShift").click(); closeShiftPicker(); return r; }, [s, (dTk + 1) % 28]);
+          chequear("a un empleado común el cuadro se le sigue cerrando solo", !bComun);
+        }
       } else console.log("  (sin día para probar el aviso de la División)");
       chequear("un común no tiene el botón de vistas", !(await vD(B)).vis);
       chequear("en D, el acuerdo de A y B (sin avalar) se marca como acordado",

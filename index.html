@@ -2032,6 +2032,10 @@
         <button class="close-btn" id="closeAcuerdos" title="Cerrar">×</button>
       </div>
       <p style="font-size:0.75rem;color:#64748b;margin:-6px 0 6px">Cambios que los jefes cerraron entre ellos. Ya los ven todos (cada uno lo tiene en su fila). Para que queden en lo oficial, tocá "Pasar a lo oficial".</p>
+      <div class="acu-buscar" style="display:flex;gap:6px;align-items:center;margin:0 0 8px">
+        <input id="acuBuscarNum" type="text" inputmode="numeric" autocomplete="off" placeholder="Buscar Nº de cambio" style="flex:1;min-width:0;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.9rem">
+        <button type="button" class="ped-act sec" id="acuBuscarBorrar" style="display:none">×</button>
+      </div>
       <div id="acuerdosList"></div>
     </div>
   </div>
@@ -4703,9 +4707,11 @@
         const cambiado = !!INITIAL_CODES[pi] && ini.toUpperCase() !== ahora.toUpperCase();
         // En D, si es un cambio publicado (verde): quién lo avaló (a pedido de Guillermo, 4/12)
         const av = avaladoPor(pi, di);
-        iniEl.style.display = cambiado || av ? "" : "none";
+        const nro = numeroDeCelda(pi, di);
+        iniEl.style.display = cambiado || av || nro ? "" : "none";
         iniEl.innerHTML = (cambiado ? "Turno inicial: <b>" + (ini ? escHtmlIni(ini) : "sin turno") + "</b>" + (ahora ? " · ahora: <b>" + escHtmlIni(ahora) + "</b>" : "") : "") +
-          (av ? (cambiado ? "<br>" : "") + "Avalado por <b>" + escHtmlIni(av) + "</b>" : "");
+          (av ? (cambiado ? "<br>" : "") + "Avalado por <b>" + escHtmlIni(av) + "</b>" : "") +
+          (nro ? (cambiado || av ? "<br>" : "") + "Cambio <b>Nº " + nro + "</b>" : "");
         // Lo publicó el dueño en su fila (azul): el admin o la División lo pasan a lo oficial desde acá (a pedido de Guillermo, 5/12)
         const pubP = propioParaPublicar(pi, di);
         if (pubP != null) {
@@ -5690,6 +5696,7 @@
         } else if (vistaD || viewMode === "actual") refreshAfterEdit();   // las propuestas (y en D los acordados/avalados) en vivo
         updatePedidosBar();
         revisarAvisos();
+        numerarAcuerdos();
       }, errProtegido("Pedidos", () => { pedUnsub = null; }));
     }
 
@@ -5764,6 +5771,17 @@
       return out.sort((a, b) => (b.sirve - a.sirve) || (b.mio - a.mio));
     }
     // Cambios ya acordados de ese día en los que estás vos
+    // Número del último cambio acordado (entre compañeros) que toca ese casillero
+    function numeroDeCelda(pi, di) {
+      const p = people[pi];
+      if (!p) return 0;
+      const id = String(p.id);
+      const xs = Object.values(pedidosDocs).filter(a => llevaNumero(a) && a.num && a.mes === currentMes &&
+        (String(a.id) === id || String(a.con.id) === id) &&
+        (Number(a.dia) === di + 1 || (a.tipo === "franco" && Number(a.dia2) === di + 1)))
+        .sort((x, y) => (Number(y.t) || 0) - (Number(x.t) || 0));
+      return xs.length ? xs[0].num : 0;
+    }
     function acordadosDelDia(di) {
       if (!miLegajo) return [];
       const yo = String(miLegajo);
@@ -5865,8 +5883,9 @@
         }
         const yoPide = String(a.id) === String(miLegajo);
         const otro = yoPide ? a.con.name : a.name;
-        html += '<div class="bd-card acordado"><span class="bd-quien"><div class="bd-l1"><span class="bd-nom">' + (a.palabra ? "Cambio de palabra con " : "Acordado con ") + escH(otro) + "</span></div>" +
-          '<div class="bd-que">' + (a.pasado ? "Ya está en la programación oficial" : "Ya está cargado en tu celular") + "</div></span></div>";
+        html += '<div class="bd-card acordado"><span class="bd-quien"><div class="bd-l1"><span class="bd-nom">' + (a.palabra ? "Cambio de palabra con " : "Acordado con ") + escH(otro) + "</span>" +
+          (a.num ? '<span class="bd-tag">Nº ' + a.num + "</span>" : "") + "</div>" +
+          '<div class="bd-que">' + (a.pasado ? "Ya está en la programación oficial" : a.num ? "Presentá el Nº " + a.num + " en la División" : "Ya está cargado en tu celular") + "</div></span></div>";
       });
       if (!props.length) {
         html += '<div class="bd-vacio">' + "Ese día no hay propuestas de cambio." + "</div>";
@@ -6675,17 +6694,60 @@
       refreshAfterEdit();
       guardarAcuerdo(id, d, acuId, acu, r, "Cambio confirmado con " + r.name);
     }
+    // ===== NÚMERO DE CAMBIO (a pedido de Guillermo, 5/12) =====
+    // Cada cambio que acuerdan dos compañeros lleva un número correlativo (1, 2, 3…) para presentarlo en la División.
+    // El contador está en pedidos_*/numerador (sin "mes": no aparece en las consultas de pedidos) y se
+    // suma en la misma transacción que guarda el acuerdo, así dos celulares nunca sacan el mismo número.
+    const NUMERADOR_ID = "numerador";
+    function numeradorRef() { return fbDb.collection(PED_COLLECTION).doc(NUMERADOR_ID); }
+    function siguienteNumero(ns) { return ((ns && ns.exists && Number((ns.data() || {}).n)) || 0) + 1; }
+    function llevaNumero(a) { return !!a && a.estado === "acordado" && !!a.con && !a.palabra; }
+    function nroTxt(a) { return a && a.num ? "Nº " + a.num : ""; }
+    // Los acordados de antes (o los que cerró un celular con una versión vieja) reciben su número, en el orden
+    // en que se acordaron. Lo hace el celular del admin, de la División o de uno de los dos.
+    let numerando = false, numerarTimer = null;
+    function numerarAcuerdos() {
+      clearTimeout(numerarTimer);
+      numerarTimer = setTimeout(() => {
+        if (numerando || !fbReady || !fbDb || !navigator.onLine) return;
+        const yo = String(miLegajo || "");
+        const todos = currentUser === "ADMIN" || soyDivision();
+        const faltan = Object.keys(pedidosDocs).map(k => ({ k, a: pedidosDocs[k] }))
+          .filter(x => llevaNumero(x.a) && !x.a.num && (todos || (yo && (String(x.a.id) === yo || String(x.a.con.id) === yo))))
+          .sort((x, y) => (Number(x.a.t) || 0) - (Number(y.a.t) || 0) || (x.k < y.k ? -1 : 1));
+        if (!faltan.length) return;
+        numerando = true;
+        const refs = faltan.map(x => fbDb.collection(PED_COLLECTION).doc(x.k)), numRef = numeradorRef();
+        fbDb.runTransaction(tx => Promise.all([tx.get(numRef)].concat(refs.map(r => tx.get(r)))).then(([ns, ...snaps]) => {
+          let n = siguienteNumero(ns) - 1, puso = 0;
+          snaps.forEach((sn, i) => {
+            const d = sn.exists ? sn.data() : null;
+            if (!llevaNumero(d) || d.num) return;
+            n++; puso++;
+            tx.update(refs[i], { num: n });
+          });
+          if (puso) tx.set(numRef, { n, t: Date.now() });
+        })).catch(() => {}).then(() => { numerando = false; });
+      }, 1500);
+    }
     // Guarda el acuerdo solo si en Firebase el pedido sigue en pie y el otro sigue interesado
     function guardarAcuerdo(id, d, acuId, acu, r, okMsg) {
-      const ref = fbDb.collection(PED_COLLECTION).doc(id);
-      fbDb.runTransaction(tx => tx.get(ref).then(snap => {
+      const ref = fbDb.collection(PED_COLLECTION).doc(id), numRef = numeradorRef();
+      fbDb.runTransaction(tx => Promise.all([tx.get(ref), tx.get(numRef)]).then(([snap, ns]) => {
         const f = snap.exists ? snap.data() : null;
         const e = new Error("ya-no-esta"); e.code = "ya-no-esta"; e.f = f;
         if (!f || !f.quiere || cerrado(f)) throw e;
         if (!f.respuestas || !f.respuestas[r.id]) { e.code = "sin-interes"; throw e; }
-        tx.set(fbDb.collection(PED_COLLECTION).doc(acuId), acu);
+        // Número de cambio (a pedido de Guillermo, 5/12): correlativo, para presentarlo en la División
+        const num = siguienteNumero(ns);
+        tx.set(fbDb.collection(PED_COLLECTION).doc(acuId), Object.assign({}, acu, { num }));
+        tx.set(numRef, { n: num, t: Date.now() });
         tx.delete(ref);
-      })).then(() => showShareToast(okMsg)).catch(err => {
+        return num;
+      })).then(num => {
+        if (pedidosDocs[acuId]) pedidosDocs[acuId].num = num;
+        showShareToast(okMsg + " · Cambio Nº " + num + ". Presentá ese número en la División.", 7000);
+      }).catch(err => {
         delete pedidosDocs[acuId];
         if (err && err.code === "sin-interes") {
           pedidosDocs[id] = err.f;
@@ -6787,7 +6849,10 @@
           txt: "<b>" + d.name + "</b> confirmó el cambio" + (d.tipo === "franco"
             ? " de franco: el " + f + " trabajás " + d.ofrece + " y el " + d.dia2 + " tenés franco."
             : " del " + f + ": pasás a " + d.con.recibe + ".") });
-        if ((soyPide || soyCon) && d.pasado) out.push({ k: "p:" + k, tipo: "p", t: (d.t || 0) + 1,
+        if ((soyPide || soyCon) && d.num && !d.pasado) out.push({ k: "nro:" + k, tipo: "c", t: (d.t || 0) + 1,
+          txt: "🔢 Tu cambio del " + f + " con <b>" + escH(soyPide ? d.con.name : d.name) + "</b> es el <b>Nº " + d.num +
+            "</b>. Presentá ese número en la División para que lo pase a lo oficial." });
+        if ((soyPide || soyCon) && d.pasado) out.push({ k: "p:" + k, tipo: "p", t: (d.t || 0) + 2,
           txt: (d.pasadoPor ? escH(laDivision(d.pasadoPor)) : "El admin") + " pasó a la programación oficial tu cambio del " + f + " con <b>" + (soyPide ? d.con.name : d.name) + "</b>." });
         if (!soyPide && !soyCon && Array.isArray(d.descartados) && d.descartados.map(String).indexOf(yo) >= 0)
           out.push({ k: "o:" + k, tipo: "o", t: d.t || 0, txt: "<b>" + d.name + "</b> cerró su pedido del " + f + " con otra persona." });
@@ -7695,14 +7760,27 @@
     }
     // Lista de acordados para el admin
     const acuerdosOverlay = document.getElementById("acuerdosOverlay");
+    // Buscar por número de cambio (la División escribe el Nº que le presentan)
+    function acuNumBuscado() {
+      const el = document.getElementById("acuBuscarNum");
+      return el ? String(el.value || "").replace(/\D/g, "").replace(/^0+/, "") : "";
+    }
+    function textoNumNoEncontrado(n) {
+      const a = Object.values(pedidosDocs).find(x => x && String(x.num || "") === n);
+      if (a && a.mes !== currentMes) { const mi = mesInfo(a.mes); return "El Nº " + n + " es de " + mi.nombre.toLowerCase() + " " + mi.y + ": elegí ese mes arriba."; }
+      return "No hay ningún cambio con el Nº " + n + " en " + MES.nombre.toLowerCase() + ".";
+    }
     function renderAcuerdos() {
       if (acuFiltro && !acuerdosOverlay.classList.contains("open")) acuFiltro = null;
       const list = document.getElementById("acuerdosList");
+      const busca = acuNumBuscado();
       const items = Object.keys(pedidosDocs).map(k => ({ k, a: pedidosDocs[k] }))
         .filter(x => x.a && (cerrado(x.a) || (x.a.estado === "rechazado" && x.a.con)) && x.a.mes === currentMes)
         .filter(x => !acuFiltro || acuFiltro.keys.indexOf(x.k) >= 0)
+        .filter(x => !busca || String(x.a.num || "") === busca)
         .sort((x, y) => (x.a.estado === "rechazado" ? 2 : x.a.pasado || x.a.estado === "autorizado" ? 1 : 0) - (y.a.estado === "rechazado" ? 2 : y.a.pasado || y.a.estado === "autorizado" ? 1 : 0) || x.a.dia - y.a.dia);
-      list.innerHTML = items.length ? "" : '<div class="ped-note info">No hay cambios acordados en ' + MES.nombre.toLowerCase() + '.</div>';
+      list.innerHTML = items.length ? "" : busca ? '<div class="ped-note info acu-sin-num">' + escH(textoNumNoEncontrado(busca)) + '</div>'
+        : '<div class="ped-note info">No hay cambios acordados en ' + MES.nombre.toLowerCase() + '.</div>';
       // Abierto desde una celda de la vista D: solo el cambio de esa celda (con "Ver todos")
       if (acuFiltro) {
         const f = document.createElement("div");
@@ -7759,7 +7837,7 @@
           return br;
         };
         row.className = "acu-row" + (a.pasado || a.estado === "rechazado" ? " done" : "");
-        row.innerHTML = '<div class="acu-top"><span>' + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + '</span></div>' +
+        row.innerHTML = '<div class="acu-top"><span>' + (a.num ? '<b class="acu-num">Nº ' + a.num + '</b> · ' : '') + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + '</span></div>' +
           (a.tipo === "franco"
             ? '<div>Cambio de franco · días ' + a.dia + ' y ' + a.dia2 + '</div>' +
               '<div>' + a.name + ': ' + a.dia + ' ' + a.ofrece + ' → F · ' + a.dia2 + ' F → ' + a.cubre + '</div>' +
@@ -7830,12 +7908,21 @@
         });
         const btns = document.createElement("span");
         btns.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end";
-        btns.appendChild(botonTicket(k, a)); if (!a.pasado) btns.appendChild(botonRechazar()); btns.appendChild(b); btns.appendChild(del);
+        btns.appendChild(botonTicket(k, a)); if (!a.pasado) btns.appendChild(botonRechazar()); btns.appendChild(b);
+        // Eliminar solo cuando ya está en lo oficial (a pedido de Guillermo, 5/12): antes de avalarlo se confundía con Rechazar
+        // y el cambio quedaba en el limbo (cargado en los dos celulares, sin acuerdo para avalar). Para decir que no: Rechazar.
+        if (yaOfi) btns.appendChild(del);
         row.querySelector(".acu-top").appendChild(btns);
         list.appendChild(row);
       });
     }
-    document.getElementById("btnAcuerdos").addEventListener("click", () => { acuFiltro = null; renderAcuerdos(); acuerdosOverlay.classList.add("open"); });
+    function limpiarBuscarNum() { const el = document.getElementById("acuBuscarNum"); el.value = ""; document.getElementById("acuBuscarBorrar").style.display = "none"; }
+    document.getElementById("acuBuscarNum").addEventListener("input", () => {
+      document.getElementById("acuBuscarBorrar").style.display = acuNumBuscado() ? "" : "none";
+      renderAcuerdos();
+    });
+    document.getElementById("acuBuscarBorrar").addEventListener("click", () => { limpiarBuscarNum(); renderAcuerdos(); });
+    document.getElementById("btnAcuerdos").addEventListener("click", () => { acuFiltro = null; limpiarBuscarNum(); renderAcuerdos(); acuerdosOverlay.classList.add("open"); });
     document.getElementById("closeAcuerdos").addEventListener("click", () => { acuerdosOverlay.classList.remove("open"); acuFiltro = null; });
     acuerdosOverlay.addEventListener("click", (e) => { if (e.target === acuerdosOverlay) { acuerdosOverlay.classList.remove("open"); acuFiltro = null; } });
 
@@ -7863,14 +7950,15 @@
         : "Acordado entre los dos · falta el aval de la División";
       const dosD = (n) => String(n).padStart(2, "0");
       const fh = (ms) => { const x = new Date(ms); return dosD(x.getDate()) + "/" + dosD(x.getMonth() + 1) + "/" + x.getFullYear() + " " + dosD(x.getHours()) + ":" + dosD(x.getMinutes()); };
-      const nro = String(a.t || "").slice(-6) || String(k).slice(-6);
+      const nro = a.num ? String(a.num) : (String(a.t || "").slice(-6) || String(k).slice(-6));
       // Un solo ticket: lo firman los empleados y cualquiera de ellos lo presenta a la División
       const empleados = [a.name].concat(a.con ? [a.con.name] : []);
       const firma = (n) => '<div class="tk-firma"><div class="tk-raya"></div><div>Firma ' + escH(n) + '</div></div>';
       return '<div class="tk">' +
           '<div class="tk-c tk-b">' + TICKET_APP + '</div>' +
           '<div class="tk-c tk-b tk-g">CAMBIO DE TURNO</div>' +
-          '<div class="tk-c">' + escH(MES.nombre) + ' ' + MES.y + ' · Nº ' + escH(nro) + '</div>' +
+          (a.num ? '<div class="tk-c tk-b tk-g">CAMBIO Nº ' + escH(nro) + '</div><div class="tk-c">' + escH(MES.nombre) + ' ' + MES.y + '</div>'
+            : '<div class="tk-c">' + escH(MES.nombre) + ' ' + MES.y + ' · Nº ' + escH(nro) + '</div>') +
           '<div class="tk-sep"></div>' +
           det +
           noOficialesDeAcuerdo(a).map(x => '<div class="tk-l tk-b">ATENCIÓN: ' + escH(textoNoOficial(x)) + '</div>').join("") +
@@ -9257,7 +9345,7 @@
       }
     });
 
-    function showShareToast(msg) {
+    function showShareToast(msg, ms) {
       let t = document.getElementById("shareToast");
       if (!t) {
         t = document.createElement("div");
@@ -9268,7 +9356,7 @@
       t.textContent = msg;
       t.style.opacity = "1";
       clearTimeout(t._h);
-      t._h = setTimeout(() => { t.style.opacity = "0"; }, 3500);
+      t._h = setTimeout(() => { t.style.opacity = "0"; }, ms || 3500);
     }
 
     // ========== DESCARGAR EL MES COMO IMAGEN O PDF ==========

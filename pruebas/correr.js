@@ -1517,6 +1517,7 @@ function chequear(nombre, cond, detalle) {
         await wait(1500);
         const btAd = await AD.evaluate(() => { renderAcuerdos(); return [...document.querySelectorAll("#acuerdosList button")].map(b => b.textContent); });
         chequear("si quedó marcado como pasado sin estar en lo oficial, el admin tiene \"Pasar a lo oficial\"", btAd.includes("Pasar a lo oficial") && !btAd.includes("Ya lo pasé"), btAd);
+        if (html.includes("if (yaOfi) btns.appendChild(del)")) chequear("si no está en lo oficial, el admin no tiene \"Eliminar\"", !btAd.includes("Eliminar"), btAd);
         await AD.evaluate(k => { const orig = window.confirm; window.confirm = () => true; oficializarAcuerdo(k, pedidosDocs[k]); window.confirm = orig; }, kAd);
         await wait(3500);
         chequear("el admin lo pasa a lo oficial (las dos filas)", codDe(s.ida, dR) === yR && codDe(s.idb, dR) === xR, [codDe(s.ida, dR), codDe(s.idb, dR)]);
@@ -1526,6 +1527,7 @@ function chequear(nombre, cond, detalle) {
         chequear("y un tercero también lo ve en verde en las dos filas", mC.join() === "oficial,oficial", mC);
         const btAd2 = await AD.evaluate(() => { renderAcuerdos(); return [...document.querySelectorAll("#acuerdosList button")].map(b => b.textContent); });
         chequear("después al admin le dice \"En lo oficial ✓\"", btAd2.includes("En lo oficial ✓"), btAd2);
+        if (html.includes("if (yaOfi) btns.appendChild(del)")) chequear("ya en lo oficial, el admin sí puede \"Eliminar\"", btAd2.includes("Eliminar"), btAd2);
         await A.evaluate(() => cerrarAvisos()); await B.evaluate(() => cerrarAvisos());
       }
       await D.evaluate(() => document.getElementById("closeAcuerdos").click());

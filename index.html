@@ -7908,7 +7908,10 @@
         });
         const btns = document.createElement("span");
         btns.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end";
-        btns.appendChild(botonTicket(k, a)); if (!a.pasado) btns.appendChild(botonRechazar()); btns.appendChild(b); btns.appendChild(del);
+        btns.appendChild(botonTicket(k, a)); if (!a.pasado) btns.appendChild(botonRechazar()); btns.appendChild(b);
+        // Eliminar solo cuando ya está en lo oficial (a pedido de Guillermo, 5/12): antes de avalarlo se confundía con Rechazar
+        // y el cambio quedaba en el limbo (cargado en los dos celulares, sin acuerdo para avalar). Para decir que no: Rechazar.
+        if (yaOfi) btns.appendChild(del);
         row.querySelector(".acu-top").appendChild(btns);
         list.appendChild(row);
       });

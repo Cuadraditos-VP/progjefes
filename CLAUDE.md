@@ -258,6 +258,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   `estado: "rechazado"` con `rechazo = {motivo, por, t, adm?}`, se sacan los propios de esas celdas y cada celular de los dos
   vuelve a lo oficial (`deshacerRechazados`). A los dos les llega el aviso con el motivo; al admin, si fue la División.
   Queda en Acordados en gris; ese día se puede volver a pedir.
+  **Eliminar** (solo el admin) aparece solo cuando el cambio ya está en lo oficial (y en los rechazados y autorizados): a pedido de
+  Guillermo (5/12), porque antes de avalarlo se confundía con Rechazar y el cambio quedaba en el limbo (cargado en los dos celulares,
+  sin acuerdo para avalar). Eliminar solo saca el cambio de la lista; para decir que no, Rechazar.
   **Vista D** (de la División): la División arranca en D y su botón de vistas pasa a I y vuelve (no ve la A, a pedido
   de Guillermo); el admin ve
   A → I → CJ → D. D (`viewMode = "division"`) muestra **la programación inicial más los cambios cerrados en el banco

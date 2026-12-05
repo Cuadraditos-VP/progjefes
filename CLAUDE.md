@@ -243,6 +243,14 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Colores** (a pedido de Guillermo): la División tiene arriba un menú ☰ (`btnDivMenu`, `divMenuOverlay`) con Colores (`btnColorsDiv`, `puedeColores()`), igual
   que el admin; su ⬆ Publicar los cuenta y los publica en el doc del mes (`colores`; queda en el historial).
   Reglas: `REGLAS-FIREBASE-DIVISION.md`. (En jefes no hay feriados.)
+  **Número de cambio** (a pedido de Guillermo, 5/12; igual que en cajeros): cada cambio que acuerdan dos compañeros lleva un
+  número correlativo (Nº 1, 2, 3…, `num` en el pedido) para presentarlo en la División. El contador está en `pedidos_jefes/numerador`
+  (`{n, t}`, sin `mes`: no aparece en las consultas; las reglas de `pedidos_*` ya lo dejan escribir, no hizo falta tocarlas) y se suma en
+  la misma transacción que guarda el acuerdo (`guardarAcuerdo`, `siguienteNumero`). Los acordados sin número (de antes, o cerrados con
+  una versión vieja) lo reciben solos en el orden en que se acordaron (`numerarAcuerdos`, desde el celular del admin, la División o uno
+  de los dos). Los de palabra y los autorizados no llevan número (`llevaNumero`). Se ve en: el cartelito al confirmar, el aviso
+  "Tu cambio del N con X es el Nº …" (`nro:`), el banco, el cuadro del turno ("Cambio Nº …", `numeroDeCelda`), Acordados (con
+  buscador "Buscar Nº de cambio", `acuBuscarNum`; si es de otro mes dice cuál) y el ticket ("CAMBIO Nº …").
   **Ticket** (Acordados → "🖨 Ticket", División y admin; `imprimirTicket`): imprime UN solo ticket chico (ticketera 80 mm)
   con el cambio y lugar para la firma de los dos empleados; cualquiera de ellos se lo presenta firmado a la División, que recién
   ahí lo pasa a lo oficial (la app no controla la firma). Sin copias para los empleados: les alcanza el aviso de la app.

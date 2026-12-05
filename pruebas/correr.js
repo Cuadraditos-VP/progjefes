@@ -199,6 +199,25 @@ function chequear(nombre, cond, detalle) {
     const avC = await C.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
     chequear("C recibe aviso de que se cerró con otro", /otra persona/.test(avC), avC);
     await B.evaluate(() => cerrarAvisos()); await C.evaluate(() => cerrarAvisos());
+    if (html.includes("function numerarAcuerdos")) {
+      // Número de cambio: correlativo, lo ven los dos y la División lo busca en Acordados
+      const acuN = Object.values(be.st["pedidos_" + APP] || {}).find(x => x.estado === "acordado" && x.id === s.ida && x.dia === s.d + 1);
+      const numN = (be.st["pedidos_" + APP] || {}).numerador;
+      chequear("el cambio acordado lleva número (y el contador queda en ese número)", !!acuN && acuN.num >= 1 && numN && numN.n === acuN.num, { acuN, numN });
+      await wait(500);
+      const avNum = await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
+      chequear("B recibe el aviso con el número del cambio", acuN && new RegExp("Nº " + acuN.num).test(avNum), avNum);
+      await B.evaluate(() => cerrarAvisos());
+      // Uno sin número (de antes, o de una versión vieja) recibe el siguiente solo
+      const viejoId = "acuerdo_viejo_prueba";
+      await A.evaluate(([id, acu]) => fbDb.collection(PED_COLLECTION).doc(id).set(acu), [viejoId, { mes: s.mes, dia: 27, estado: "acordado", t: 1,
+        id: s.idc, name: "C", quiere: "X", ofrece: "Y", con: { id: s.idb, name: "B", tiene: "X", recibe: "Y" }, pasado: true }]);
+      await wait(4000);
+      const viejo = (be.st["pedidos_" + APP] || {})[viejoId];
+      chequear("un acordado de antes recibe su número solo", viejo && acuN && viejo.num === acuN.num + 1 && be.st["pedidos_" + APP].numerador.n === acuN.num + 1, viejo);
+      await A.evaluate(id => fbDb.collection(PED_COLLECTION).doc(id).delete(), viejoId);
+      await wait(800);
+    }
     if (html.includes("function aplicarAcuerdosATodos")) {
       // El otro confirma con la app de la contraparte CERRADA: igual todos ven las dos filas del acuerdo
       const usados = [s.ida, s.idb, s.idc, idP, libre, libre2, DE_PRUEBA[14]];

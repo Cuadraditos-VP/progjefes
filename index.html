@@ -1639,6 +1639,8 @@
     #palabraRes { margin-top: 10px; }
     .bd-pedir { display: block; width: 100%; margin-top: 10px; padding: 11px; border: 0; border-radius: 10px; background: #ea580c; color: #fff;
       font-weight: 800; font-size: 0.88rem; cursor: pointer; }
+    .shift-pub-propio { float: right; margin: -2px -4px 0 8px; padding: 5px 11px; border: 0; border-radius: 8px; background: #16a34a; color: #fff; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+    .shift-pub-propio:disabled { opacity: .75; cursor: default; }
     .cji-row { margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 0.82rem; color: #1e293b; }
     .cji-row.gana { border: 2px solid #7c3aed; background: #f5f3ff; }
     .cji-row small { display: block; color: #64748b; font-size: 0.72rem; margin-top: 2px; }
@@ -4386,6 +4388,34 @@
         if (extra) extra(tx);
       });
     }
+    // Turno que el dueño publicó en su fila (azul) y todavía no está en lo oficial: el admin o la División
+    // lo pueden publicar desde el cuadro del turno con un toque (a pedido de Guillermo, 5/12: antes había que adivinar
+    // que tenían que elegir ese turno y después tocar ⬆ Publicar).
+    function propioParaPublicar(pi, di) {
+      if (!(currentUser === "ADMIN" || (soyDivision() && !divSinCambios())) || !fbReady || !FB_MESES[currentMes]) return null;
+      const p = people[pi];
+      if (!p) return null;
+      const pub = propCode(currentMes, p.id, di);
+      if (pub == null || normCode(pub) === normCode((ORIGINAL_CODES[pi] || [])[di] || "")) return null;
+      const m = cellMark(pi, di);
+      if (m !== "pub" && m !== "dprop") return null;
+      if (normCode((codesFor(pi) || [])[di] || "") !== normCode(pub)) return null;
+      return pub;
+    }
+    async function publicarPropioDesdeCuadro(pi, di, btn) {
+      const code = propioParaPublicar(pi, di), p = people[pi];
+      if (code == null || !p) return;
+      btn.disabled = true; btn.textContent = "Publicando…";
+      try {
+        await publicarCeldas([{ id: p.id, di, code }], false);
+        if (soyDivision()) regDiv("publica", "Publicó a mano: " + p.name + " el " + (di + 1) + ": " + (((ORIGINAL_CODES[pi] || [])[di]) || "vacío") + " → " + (code || "vacío"));
+        btn.textContent = "✓ Publicado";
+        setTimeout(() => { if (shiftOverlay.classList.contains("open") && shiftPersonIdx === pi && shiftDayIdx === di) closeShiftPicker(); }, 700);
+      } catch (err) {
+        btn.disabled = false; btn.textContent = "⬆ Publicar";
+        errDivision(err, "publicar");
+      }
+    }
     function errDivision(err, que) {
       showShareToast(err && err.code === "permission-denied"
         ? "Firebase no dejó " + que + " (faltan las reglas de la División)."
@@ -4655,6 +4685,19 @@
         iniEl.style.display = cambiado || av ? "" : "none";
         iniEl.innerHTML = (cambiado ? "Turno inicial: <b>" + (ini ? escHtmlIni(ini) : "sin turno") + "</b>" + (ahora ? " · ahora: <b>" + escHtmlIni(ahora) + "</b>" : "") : "") +
           (av ? (cambiado ? "<br>" : "") + "Avalado por <b>" + escHtmlIni(av) + "</b>" : "");
+        // Lo publicó el dueño en su fila (azul): el admin o la División lo pasan a lo oficial desde acá (a pedido de Guillermo, 5/12)
+        const pubP = propioParaPublicar(pi, di);
+        if (pubP != null) {
+          iniEl.style.display = "";
+          const bp = document.createElement("button");
+          bp.type = "button"; bp.id = "shiftPublicarPropio"; bp.className = "shift-pub-propio";
+          bp.textContent = "⬆ Publicar";
+          bp.title = "Pasar a lo oficial el " + (pubP || "vacío") + " que puso " + person.name;
+          bp.addEventListener("click", () => publicarPropioDesdeCuadro(pi, di, bp));
+          iniEl.insertBefore(bp, iniEl.firstChild);
+          const alc = document.getElementById("shiftAlcance");
+          if (alc) alc.style.display = "none";   // el cartel de "tocá ⬆ Publicar" de arriba ya no hace falta
+        }
       }
       const bq = document.getElementById("shiftBorr"), qv = borrQuien(pi, di);
       if (bq) {

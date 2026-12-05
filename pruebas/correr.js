@@ -1253,6 +1253,24 @@ function chequear(nombre, cond, detalle) {
           const avDs = await A.evaluate(() => { revisarAvisos(); const t = document.getElementById("avisosList").innerText; cerrarAvisos(); return t; });
           chequear("a A le llega el aviso del descarte", /descart/.test(avDs), avDs);
         }
+        if (html.includes("shiftPublicarPropio")) {
+          // Lo que A publicó en su fila (azul): la División lo pasa a lo oficial con el ⬆ Publicar del cuadro del turno
+          const dPp = (dMa + 3) % 28;
+          const ofPp = await A.evaluate(([s, d]) => oficialDe(s.a, d), [s, dPp]);
+          const cPp = ["N", "M", "T", "MD"].find(c => c !== ofPp);
+          await A.evaluate(([s, d, c]) => { openShiftPicker(s.a, d); applyShift(c); document.getElementById("closeShift").click(); }, [s, dPp, cPp]);
+          await wait(2500);
+          const sinBtnB = await B.evaluate(([s, d]) => { openShiftPicker(s.a, d); const b = !!document.getElementById("shiftPublicarPropio"); closeShiftPicker(); return !b; }, [s, dPp]);
+          chequear("un común no ve ⬆ Publicar en el cuadro del turno", sinBtnB);
+          const pp = await D.evaluate(([s, d]) => { ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
+            const b = document.getElementById("shiftPublicarPropio"); const r = { hay: !!b, marca: cellMark(s.a, d) }; if (b) b.click(); return r; }, [s, dPp]);
+          await wait(2500);
+          chequear("la División ve ⬆ Publicar en el cuadro de un turno que el dueño publicó (azul)", pp.hay, pp);
+          const ofi2 = await B.evaluate(([s, d]) => oficialDe(s.a, d), [s, dPp]);
+          chequear("al tocarlo pasa a lo oficial", String(ofi2).toUpperCase() === cPp, { ofi2, cPp });
+          const despues = await D.evaluate(([s, d]) => ({ abierto: document.getElementById("shiftOverlay").classList.contains("open"), marca: cellMark(s.a, d) }), [s, dPp]);
+          chequear("se cierra el cuadro y queda en verde", !despues.abierto && despues.marca !== "dprop", despues);
+        }
       } else console.log("  (sin día para probar el aviso de la División)");
       chequear("un común no tiene el botón de vistas", !(await vD(B)).vis);
       chequear("en D, el acuerdo de A y B (sin avalar) se marca como acordado",

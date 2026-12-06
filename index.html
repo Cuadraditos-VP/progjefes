@@ -1063,6 +1063,22 @@
       -webkit-overflow-scrolling: touch;
     }
     body.day-view .day-pane { overflow: visible; }
+    /* PC: el día repartido en varias columnas, una al lado de la otra (repartirDia) */
+    body.day-view #daySplit.dia-cols {
+      flex-direction: row;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 14px;
+      padding: 0 10px;
+      box-sizing: border-box;
+    }
+    #daySplit.dia-cols .day-pane { flex: 1 1 0; max-width: 420px; }
+    body.day-view #daySplit.dia-cols .day-table tbody td:not(.sticky-col):not(.sticky-col-2),
+    body.day-view #daySplit.dia-cols .day-table thead th:not(.sticky-col):not(.sticky-col-2) {
+      width: 110px !important;
+      min-width: 110px !important;
+      max-width: 110px !important;
+    }
     body.day-view .container {
       height: 100dvh;
       max-height: 100dvh;
@@ -2832,9 +2848,55 @@
         }
       }
       applyDayHeaderFilter();
+      repartirDia();
       fitNameCols();
       if (typeof updatePublishBtn === "function" && fbStarted) updatePublishBtn();
     }
+    // Vista de un día en la PC (a pedido de Guillermo, 6/12): en lugar de una sola columna larga, la lista se
+    // reparte en las columnas que hagan falta (las que entren a lo ancho) para verla entera sin bajar.
+    // En el celular queda en una columna.
+    function repartirDia() {
+      const extras = [...daySplit.querySelectorAll(".day-pane.dia-extra")];
+      extras.forEach(pane => {             // primero vuelve todo a la primera columna
+        pane.querySelectorAll("tbody tr").forEach(tr => dayBody1.appendChild(tr));
+        pane.remove();
+      });
+      daySplit.classList.remove("dia-cols");
+      if (selectedDay === null || window.innerWidth < 760) return;
+      const filas = [...dayBody1.children];
+      if (filas.length < 2) return;
+      daySplit.classList.add("dia-cols");   // se mide ya con el ancho de columna angosto
+      const tabla = dayBody1.closest("table");
+      const altoHead = dayHead1.offsetHeight || 0;
+      const altoFila = Math.max(1, (tabla.offsetHeight - altoHead) / filas.length);
+      const altoDisp = daySplit.clientHeight - altoHead - 4;
+      if (altoDisp <= altoFila) { daySplit.classList.remove("dia-cols"); return; }
+      const entran = Math.max(1, Math.floor(altoDisp / altoFila));
+      const maxCols = Math.max(1, Math.floor(daySplit.clientWidth / 290));
+      const cols = Math.min(maxCols, Math.ceil(filas.length / entran));
+      if (cols < 2) { daySplit.classList.remove("dia-cols"); return; }
+      const porCol = Math.ceil(filas.length / cols);
+      const ultimo = daySplit.querySelector(".day-pane:last-child");
+      for (let c = 1; c < cols; c++) {
+        const pane = document.createElement("div");
+        pane.className = "day-pane dia-extra";
+        const t = document.createElement("table");
+        t.className = "day-table";
+        const th = document.createElement("thead");
+        th.innerHTML = dayHead1.innerHTML;
+        const tb = document.createElement("tbody");
+        filas.slice(c * porCol, (c + 1) * porCol).forEach(tr => tb.appendChild(tr));
+        t.appendChild(th); t.appendChild(tb); pane.appendChild(t);
+        daySplit.insertBefore(pane, ultimo);
+      }
+    }
+    (function () {
+      let tm = null;
+      window.addEventListener("resize", () => {
+        clearTimeout(tm);
+        tm = setTimeout(() => { if (selectedDay !== null) repartirDia(); }, 150);
+      });
+    })();
     // Mide el legajo y el apellido más largos y ajusta
     // las dos columnas fijas a ese ancho justo, así en el celular entran más días.
     let fitCanvas = null;

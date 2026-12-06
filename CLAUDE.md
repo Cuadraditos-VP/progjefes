@@ -187,6 +187,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   después el cuadro se cierra). `celdaParaPublicar`, `cerrarOSeguirShift`, `publicarCeldaDesdeCuadro`. Los empleados siguen como siempre.
 - En el cuadro del turno de **su propia fila** ya no sale el cartel "Tu fila: este cambio lo ven todos" (a pedido de Guillermo, 4/12;
   `oculto` en `alcanceDe`). Tampoco el de "Fila de otro: este cambio lo ves solo vos" (4/12).
+- **Pedido con interesados** (a pedido de Guillermo, 6/12): si el dueño abre su pedido y ya alguien respondió "Me sirve", el cuadro
+  muestra solo los interesados con Confirmar y Quitar pedido, sin la grilla de lo que acepta (confundía: ya lo había elegido; `openPedido`).
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"
   (o "Ver mi pedido…"), que abre `openPedido` de ese día (`shiftPedir`).
   Ese cuadro, el almanaque individual y el banco de cambios se cierran arrastrándolos con el dedo hacia arriba (`deslizarParaCerrar(overlayId, cerrar)`,

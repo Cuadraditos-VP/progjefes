@@ -6226,6 +6226,12 @@
             row.appendChild(b);
             body.appendChild(row);
           });
+          // Ya hay interesados: solo queda confirmar (la grilla de lo que acepta confundía; a pedido de Guillermo, 6/12)
+          ["pedidoGridLbl", "pedidoGrid"].forEach(x => { document.getElementById(x).style.display = "none"; });
+          document.getElementById("quitarPedido").style.display = "";
+          acts.style.display = "flex";
+          pedidoOverlay.classList.add("open");
+          return;
         }
         const opciones = ALL_SHIFT_CODES.filter(c => BLOCK_CODES.indexOf(c) < 0);
         const mkOpt = (code, sel, fn, label) => {

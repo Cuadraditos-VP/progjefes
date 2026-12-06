@@ -2824,6 +2824,7 @@
       } else {
         dayBody1.innerHTML = "";
         dayBody2.innerHTML = "";
+        daySplit.querySelectorAll(".day-pane.dia-extra").forEach(p => p.remove());   // las columnas de más de la PC (repartirDia)
         if (false) { // "Orden lista" eliminado: el día se muestra siempre por turno
           fillDayHead(dayHead1, "Día");
           if (dayHead2) dayHead2.innerHTML = "";

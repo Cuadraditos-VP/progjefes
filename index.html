@@ -7528,8 +7528,9 @@
     function rebuildDMarks() { const r = marcasCerrados(); D_MARKS = r.marcas; D_CODES = r.codes; D_KEYS = r.keys; }
     // Excepción pedida por Guillermo: en ese mes, lo publicado ANTES de "antesDe" (admin o División) para los días
     // desde "desdeDia" no aparece en la D. Lo que se publique después sí, y los pedidos del banco siempre.
-    // Noviembre 2026: todo el mes, hasta el 27/11 3:20 (para presentarlo en la División como recién creado).
-    const D_OCULTAR_VIEJO = { "2026-11": { desdeDia: 1, antesDe: Date.parse("2026-11-27T03:20:00-03:00") } };
+    // (Noviembre 2026 tuvo una hasta el 27/11 3:20; se sacó a pedido de Guillermo el 5/12: la D no mostraba cambios
+    // oficiales, caso Rojas en cajeros.)
+    const D_OCULTAR_VIEJO = {};
     function marcasCerrados() {
       const marcas = {}, keys = {}, tPed = {};
       const codes = people.map((p, pi) => (INITIAL_CODES[pi] || p.codes || []).slice());

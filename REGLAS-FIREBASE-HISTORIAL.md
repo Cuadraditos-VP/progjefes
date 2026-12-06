@@ -6,15 +6,15 @@ en Celulares (👥 en la fila de la División). Quedan dentro del mismo doc `div
 `division_jefes` ya lo escribe solo el admin.
 
 Lo que hace cada uno se anota en `historial_jefes`. La División solo puede **agregar** (con su
-propio uid); nadie más que el admin lo puede leer ni borrar.
+propio uid); desde el 6/12 el admin también agrega lo que hace él. Nadie más que el admin lo puede leer ni borrar.
 
 Agregar a las reglas (dentro de `match /databases/{database}/documents`, donde ya está la
 función `esDivision()`):
 
 ```
-    // Historial de la División: la PC de la División agrega; solo el admin lo lee
+    // Historial: lo agregan la División (con su uid) y el admin; solo el admin lo lee
     match /historial_jefes/{id} {
-      allow create: if esDivision() && request.resource.data.uid == request.auth.uid;
+      allow create: if esAdmin() || (esDivision() && request.resource.data.uid == request.auth.uid);
       allow read, delete: if esAdmin();
     }
 ```

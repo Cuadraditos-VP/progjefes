@@ -295,7 +295,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   (`nombreAutorizante` → `opActual`); arriba un botón 👤 Apellido abre "Cambiar mi clave" y "Cerrar sesión". Se cierra sola a los 15 min sin tocar la PC
   (`OP_INACTIVO_MS`; se guarda en `localStorage` para sobrevivir la recarga automática). Sin usuarios cargados funciona como antes.
   **Historial** (`historial_*`, `regDiv`): entra, sale, se cerró sola, autorizó, pasó a lo oficial, de palabra, rechazó,
-  publicó a mano, imprimió ticket. Solo lo lee el admin (Celulares → "📜 Historial de la División", filtro por persona).
+  publicó a mano, imprimió ticket. Solo lo lee el admin (Celulares → "📜 Historial (División y vos)", filtro por persona).
+  **También anota lo del admin** (a pedido de Guillermo, 6/12): sale como "Administrador" (`adm: 1`, sin PC): su ⬆ Publicar (turnos, colores,
+  feriados; `textoTurnosAdmin`), lo que pasa desde CJ, autorizar, pasar a lo oficial, rechazar, cambio de palabra y ticket. Lo ve solo él.
   Reglas: `REGLAS-FIREBASE-HISTORIAL.md`.
   **Quién de la División fue lo ve solo el admin** (a pedido de Guillermo): a los empleados y a la misma División, en avisos,
   banco, Acordados y ticket, les dice solo "la División" (`nomDivVisible`, `laDivision`, `textoAutorizado`, `textoRechazo`).

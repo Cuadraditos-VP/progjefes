@@ -2231,6 +2231,19 @@ function chequear(nombre, cond, detalle) {
       await C.close();
     }
 
+    if (html.includes("textoTurnosAdmin")) {
+      console.log("\nHistorial: también lo que hace el administrador");
+      const AHi = await be.celular(browser, URL, "uHistAdm", "guillermo.nemaric@gmail.com", errores);
+      await wait(2500);
+      await AHi.evaluate(() => { document.querySelectorAll('[id$="Overlay"].open, [id$="overlay"].open').forEach(o => o.classList.remove("open"));
+        window.confirm = () => true; const di = 20, act = (ORIGINAL_CODES[0] || [])[di];
+        saveEdit(0, di, act === "F" ? "T" : "F"); document.getElementById("btnPublish").click(); });
+      await wait(2000);
+      const hh = await AHi.evaluate(async () => { await abrirHistorial(); return histDocs.filter(h => h.op === "Administrador").map(h => h.tipo + ": " + h.txt); });
+      chequear("lo que publica el admin queda en el historial como \"Administrador\"", hh.some(t => /^publica: Publicó: .* el 21: /.test(t)), hh);
+      await AHi.close();
+    }
+
     console.log("");
     chequear("sin errores de JavaScript en las páginas", !errores.length, errores);
   } catch (e) {

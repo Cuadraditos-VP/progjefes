@@ -2089,7 +2089,7 @@
       <div id="invitacionesList"></div>
       <button type="button" class="ped-act sec" id="btnAgregarLeg" style="width:100%;margin:0 0 6px">＋ Agregar legajo (sin programación)</button>
       <div id="extrasList"></div>
-      <button type="button" class="ped-act sec" id="btnHistorial" style="width:100%;margin:0 0 6px">📜 Historial de la División</button>
+      <button type="button" class="ped-act sec" id="btnHistorial" style="width:100%;margin:0 0 6px">📜 Historial (División y vos)</button>
     </div>
   </div>
   <div class="palette-overlay" id="opsOverlay">
@@ -2111,7 +2111,7 @@
   <div class="palette-overlay" id="histOverlay">
     <div class="palette-modal">
       <div class="palette-header">
-        <h3>Historial de la División</h3>
+        <h3>Historial (División y administrador)</h3>
         <button class="close-btn" id="closeHist" title="Cerrar">×</button>
       </div>
       <p style="font-size:0.75rem;color:#64748b;margin:-6px 0 6px">Quién hizo cada cosa en la PC de la División y cuándo. Solo lo ve el administrador.</p>
@@ -3703,6 +3703,7 @@
         });
         guardarPadron(people.map((x, i) => ({ id: x.id, name: x.name, codes: tp.codes[i] }))).catch(() => {});
         choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
+        regDiv("publica", "Pasó a lo oficial desde CJ: " + p.name + " el " + (di + 1) + ": " + (orig || "vacío") + " → " + (code || "vacío"));
         showShareToast("Listo: " + p.name + " día " + (di + 1) + " pasó a lo oficial.");
       } catch (err) {
         showShareToast(err && err.code === "permission-denied"
@@ -3791,6 +3792,8 @@
         await fbDb.collection("jefes").doc(currentMes).set(data);
         guardarPadron(data.people).catch(() => {});
         choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
+        if (nt) regDiv("publica", "Publicó: " + textoTurnosAdmin(tp));
+        if (n) regDiv("colores", "Cambió " + n + (n === 1 ? " color" : " colores"));
         colorOverrides = {};
         saveColorOverrides();
         btn.disabled = false;
@@ -4145,11 +4148,24 @@
     document.getElementById("opNueva2").addEventListener("keydown", e => { if (e.key === "Enter") guardarNuevaClave(); });
     document.getElementById("opNuevaCancelar").addEventListener("click", () => { cerrarNuevaClave(); revisarOperador(); });
     // Anota en el historial lo que hizo la División (no frena nada si falla)
+    // Texto de los turnos que publica el admin con ⬆ Publicar, para el historial
+    function textoTurnosAdmin(tp) {
+      const l = tp.cambiados.map(k => {
+        const cut = k.lastIndexOf(":"), id = k.slice(0, cut), di = Number(k.slice(cut + 1));
+        const pi = people.findIndex(x => String(x.id) === id);
+        if (pi < 0) return "";
+        return people[pi].name + " el " + (di + 1) + ": " + (((ORIGINAL_CODES[pi] || [])[di]) || "vacío") + " → " + ((tp.codes[pi] || [])[di] || "vacío");
+      }).filter(Boolean);
+      return l.length > 40 ? l.slice(0, 40).join("; ") + "; … y " + (l.length - 40) + " más" : l.join("; ");
+    }
     function regDiv(tipo, txt, op) {
-      if (!fbReady || !soyDivision() || !fbAuth || !fbAuth.currentUser) return;
-      const o = op || opActual, t = Date.now();
-      const d = { t, tipo, txt: String(txt || "").slice(0, 800), op: o ? String(o.name) : nombreAutorizante(),
-        pc: String((divisionDoc && divisionDoc.name) || divLeg), uid: fbAuth.currentUser.uid, mes: String(currentMes || "") };
+      // También lo que hace el admin (a pedido de Guillermo, 6/12): sale como "Administrador", sin PC
+      const adm = currentUser === "ADMIN";
+      if (!fbReady || !(soyDivision() || adm) || !fbAuth || !fbAuth.currentUser) return;
+      const o = adm ? null : (op || opActual), t = Date.now();
+      const d = { t, tipo, txt: String(txt || "").slice(0, 800), op: adm ? "Administrador" : (o ? String(o.name) : nombreAutorizante()),
+        pc: adm ? "" : String((divisionDoc && divisionDoc.name) || divLeg), uid: fbAuth.currentUser.uid, mes: String(currentMes || "") };
+      if (adm) d.adm = 1;
       if (o && o.leg) d.leg = String(o.leg);
       fbDb.collection(HIST_COLLECTION).doc(t + "_" + Math.random().toString(36).slice(2, 8)).set(d)
         .catch(err => console.warn("Historial:", err));
@@ -4927,8 +4943,8 @@
       try {
         const cambios = [{ id: p.id, di, code }];
         await publicarCeldas(cambios, false);
-        if (soyDivision()) {
-          borrSacar(currentMes, cambios, false);
+        if (soyDivision()) borrSacar(currentMes, cambios, false);
+        {
           regDiv("publica", "Publicó a mano: " + p.name + " el " + (di + 1) + ": " + (antes || "vacío") + " → " + (code || "vacío"));
         }
         choques.forEach(x => descartarPropio(currentMes, x.id, x.di));

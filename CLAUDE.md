@@ -133,6 +133,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   El banco tiene el borde de arriba siempre en el mismo lugar (5vh) y crece para abajo (`#bancoOverlay`, a pedido de Guillermo, 3/12).
 - **Escape** (en la PC) cierra la ventana de más arriba haciendo clic en su × (`button[id^=close]` o `.close-btn` visible; a pedido de
   Guillermo, 3/12). Las que no tienen × (elegir la clave, quién usa la PC) no se cierran.
+  Los botones ✉ y compartir del almanaque también son `.close-btn` (por el estilo) pero no cuentan (`:not(.share-btn)`; antes Escape abría los mensajes, 7/12).
 - **Avisos** ("Novedades de tus cambios"): interesados en tu pedido, confirmación, pedido
   cerrado con otro, admin lo pasó a lo oficial, admin descartó tu cambio.
   **La División cambió tu turno** (a pedido de Guillermo, 3/12): cuando la División publica a mano un turno de alguien

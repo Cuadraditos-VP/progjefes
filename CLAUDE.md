@@ -154,6 +154,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Si no (al abrir), la grilla se corre para dejar **hoy en el medio** y esa columna titila dos veces (`centrarHoyEnGrilla`, `hoy-col`).
   También al volver a la app tras 30 min sin usarla, si no hay ninguna ventana abierta (`centrarAlVolver`, desde `revisarUso`).
   En el almanaque individual, hoy tiene borde verde y titila dos veces solo al abrirlo (`hoy-cal`, `hoy-titila`).
+  **Bloques en el almanaque** (a pedido de Guillermo, 7/12): LIC, LAO y los demás `BLOCK_CODES`, y los días grises (24, 25, 31),
+  van en bloque como en la grilla: los días seguidos de la misma semana se unen y el nombre va solo en el primero de cada renglón;
+  el día gris no tiene turno ni se toca (`calBloques`, clases `cb-izq`/`cb-der`/`cal-cerrado`; también en la imagen de compartir).
 - **Mensaje al administrador** (a pedido de Guillermo, 3/12): en el almanaque propio, el ✉ a la izquierda de compartir (`btnMsgCal`)
   abre `mensajeOverlay` (`abrirMensajes`): su charla con el admin y un cuadro para escribir (`enviarMensaje`). Va a `mensajes_jefes`
   (doc `<legajo>_<hora>`: `id`, `name`, `uid`, `txt`, `t`, `mes`); cada uno lee solo los de su legajo (`where("id", "==", …)`, `startMensajes`).

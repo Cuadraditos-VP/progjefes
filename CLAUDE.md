@@ -126,6 +126,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Pedido tapado por otro cambio** (caso Sanchez Toti/Aguiar, 4/12): si el dueño tenía un pedido de un día y **después** cerró otro
   cambio ese mismo día (respondió "Me sirve" al pedido de otro y se confirmó, o uno de palabra/autorizado), su pedido también cuenta
   como colgado y se borra (`acuerdoTapaPedido`, dentro de `pedidoColgado`).
+  **Pedido viejo tras un cambio en lo oficial** (caso Rivero, 8/12): si la División o el admin le cambiaron en lo oficial el turno de ese día
+  **después** de que pidió (`publicadoPor`/`changedAt` > `t` del pedido) y ya no tiene lo que ofrecía, también cuenta como colgado (`oficialCambioDespues`).
+  En el cuadro del pedido, la División y el admin ven "Turno inicial: X · en lo oficial: Y. Lo cambió Fulano (fecha)" (`ped-origen`).
   Los cambios vencen el mismo día: hoy y los días pasados quedan grises en el banco (`diaPasado`),
   y los pedidos sin acordar de hoy desaparecen (`pedidoVencido`). El banco arranca en mañana.
   Excepción: la División y el admin sí pueden tocar hoy en el banco (para un cambio de palabra).

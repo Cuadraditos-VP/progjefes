@@ -886,6 +886,23 @@ function chequear(nombre, cond, detalle) {
           await wait(800);
         }
       }
+      // Caso Rivero: la División o el admin le cambiaron el turno en lo oficial DESPUÉS de que pidió: el pedido ya no vale
+      if (html.includes("function oficialCambioDespues")) {
+        const r = await B.evaluate(s => {
+          const fb = docMesOficial(currentMes);
+          if (!fb) return null;
+          const d = [...Array(DAYS).keys()].find(x => trabaja(((ORIGINAL_CODES[s.a] || [])[x]) || ""));
+          if (d == null) return null;
+          const ofi = ORIGINAL_CODES[s.a][d], k = people[s.a].id + ":" + d, ahora = Date.now();
+          const antes = fb.publicadoPor, ped = { mes: currentMes, id: String(people[s.a].id), dia: d + 1, ofrece: ofi === "N" ? "T" : "N", t: ahora - 5000 };
+          fb.publicadoPor = Object.assign({}, antes || {}, { [k]: { n: "Prueba", t: ahora } });
+          const out = { cambiado: oficialCambioDespues(ped), igual: oficialCambioDespues(Object.assign({}, ped, { ofrece: ofi })),
+            despues: oficialCambioDespues(Object.assign({}, ped, { t: ahora + 5000 })) };
+          fb.publicadoPor = antes;
+          return out;
+        }, s);
+        if (r) chequear("si la División le cambió el turno en lo oficial después de pedir, el pedido ya no vale", r.cambiado && !r.igual && !r.despues, r);
+      }
     }
 
     console.log("\nCelda del franco ofrecido");

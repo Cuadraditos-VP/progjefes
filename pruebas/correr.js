@@ -2118,6 +2118,10 @@ function chequear(nombre, cond, detalle) {
       chequear("al mirar otro mes, los lee en ese momento", t1.ped && t1.prop, t1);
       await A.evaluate(m => switchMonth(m), M0.mes); await wait(1000);
       chequear("y al volver al mes actual sigue andando", await A.evaluate(m => currentMes === m && people.length > 0, M0.mes));
+      if (await A.evaluate(() => typeof mesesPropALeer === "function")) {
+        const pm = await A.evaluate(() => ({ prop: propMeses.slice(), ped: pedMeses.length }));
+        chequear("un usuario lee las filas publicadas solo del mes de hoy y el que mira (no 4 meses)", pm.prop.length <= 2 && pm.prop.length < pm.ped, pm);
+      }
       delete be.st[PEDC]["viejo_" + VIEJO.mes]; delete be.st[PROPC][VIEJO.mes + "_" + s.idb]; delete be.st[TURNOS][VIEJO.mes];
       // La recarga automática no se hace con la app guardada (no vuelve a leer todo si nadie la mira)
       const rec = await A.evaluate(() => {

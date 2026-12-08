@@ -5599,6 +5599,14 @@
       return s;
     }
     // Lo de ese mes ya llegó de Firebase (pedidos y propios): recién ahí se puede publicar la fila propia de ese mes
+    // Filas publicadas (propios): cada uno lee solo el mes de hoy y el que está mirando (a pedido de Guillermo, 8/12, para
+    // ahorrar lecturas: antes eran 4 meses en cada apertura). El admin sigue leyendo los 4 (CJ y sus avisos).
+    function mesesPropALeer() {
+      if (currentUser === "ADMIN") return mesesALeer();
+      const h = hoyFecha(), s = [mesClave(h.getFullYear(), h.getMonth())];
+      if (currentMes && !s.includes(currentMes)) s.push(currentMes);
+      return s;
+    }
     function mesCargado(mes) { return pedMesesListos.includes(mes) && propMesesListos.includes(mes); }
     function revisarMesesLeidos() {
       if (!currentMes) return;
@@ -7499,7 +7507,7 @@
 
     function startPropios() {
       if (propUnsub || !fbReady || !habilitado()) return;
-      const meses = mesesALeer();
+      const meses = mesesPropALeer();
       let primeraVez = true;
       propMeses = meses;
       propUnsub = fbDb.collection(PROP_COLLECTION).where("mes", "in", meses).onSnapshot(qs => {

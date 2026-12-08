@@ -2053,7 +2053,7 @@
         <h3>Cambios acordados</h3>
         <button class="close-btn" id="closeAcuerdos" title="Cerrar">×</button>
       </div>
-      <p style="font-size:0.75rem;color:#64748b;margin:-6px 0 6px">Cambios que los jefes cerraron entre ellos. Ya los ven todos (cada uno lo tiene en su fila). Para que queden en lo oficial, tocá "Pasar a lo oficial".</p>
+      <p id="acuIntro" style="font-size:0.75rem;color:#64748b;margin:-6px 0 6px">Cambios que los jefes cerraron entre ellos. Ya los ven todos (cada uno lo tiene en su fila). Para que queden en lo oficial, tocá "Pasar a lo oficial".</p>
       <div class="acu-buscar" style="display:flex;gap:6px;align-items:center;margin:0 0 8px">
         <input id="acuBuscarNum" type="text" inputmode="numeric" autocomplete="off" placeholder="Buscar Nº de cambio" style="flex:1;min-width:0;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.9rem">
         <button type="button" class="ped-act sec" id="acuBuscarBorrar" style="display:none">×</button>
@@ -7946,6 +7946,10 @@
     }
     function renderAcuerdos() {
       if (acuFiltro && !acuerdosOverlay.classList.contains("open")) acuFiltro = null;
+      // Abierto desde una celda: sin la explicación ni el buscador de Nº (a pedido de Guillermo, 8/12; vuelven con "Ver todos")
+      document.getElementById("acuIntro").style.display = acuFiltro ? "none" : "";
+      document.querySelector("#acuerdosOverlay .acu-buscar").style.display = acuFiltro ? "none" : "flex";
+      if (acuFiltro) limpiarBuscarNum();
       const list = document.getElementById("acuerdosList");
       const busca = acuNumBuscado();
       const items = Object.keys(pedidosDocs).map(k => ({ k, a: pedidosDocs[k] }))

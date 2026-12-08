@@ -893,6 +893,8 @@
     .op-admin { display: block; margin: 14px auto 0; background: none; border: none; color: #64748b; font-size: 0.75rem; text-decoration: underline; cursor: pointer; }
     .op-btn { background: #f5f3ff !important; color: #5b21b6 !important; border: 1px solid #7c3aed !important; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
     .hist-dia { font-weight: 700; font-size: 0.8rem; color: #334155; margin: 12px 0 4px; }
+    .hist-borrar { float: right; border: none; background: none; cursor: pointer; font-size: 0.85rem; opacity: 0.45; padding: 0 2px; }
+    .hist-borrar:hover { opacity: 1; }
     .hist-row { font-size: 0.8rem; padding: 6px 8px; border-bottom: 1px solid #e2e8f0; line-height: 1.35; }
     .hist-row b { color: #5b21b6; }
     .hist-row small { color: #64748b; }
@@ -4392,7 +4394,7 @@
       document.getElementById("histOverlay").classList.add("open");
       try {
         const qs = await fbDb.collection(HIST_COLLECTION).get();
-        histDocs = qs.docs.map(x => x.data()).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0));
+        histDocs = qs.docs.map(x => Object.assign({}, x.data(), { _id: x.id })).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0));
       } catch (err) {
         list.innerHTML = '<div class="ped-note">' + (err && err.code === "permission-denied"
           ? "Firebase no deja leer el historial (faltan las reglas del historial)." : "No se pudo cargar. Revisá la conexión.") + '</div>';
@@ -4417,11 +4419,25 @@
         if (dd !== dia) { dia = dd; html += '<div class="hist-dia">' + dd + '</div>'; }
         html += '<div class="hist-row">' + String(f.getHours()).padStart(2, "0") + ":" + String(f.getMinutes()).padStart(2, "0") +
           " · <b>" + escH(h.op || "?") + "</b> · " + (HIST_ICONO[h.tipo] || "•") + " " + escH(h.txt || "") +
-          (h.pc ? "<br><small>PC: " + escH(h.pc) + "</small>" : "") + "</div>";
+          (h.pc ? "<br><small>PC: " + escH(h.pc) + "</small>" : "") +
+          '<button type="button" class="hist-borrar" data-id="' + escH(h._id || "") + '" title="Borrar este renglón">🗑</button></div>';
       });
       if (items.length > 600) html += '<div class="ped-note info">Se muestran los últimos 600.</div>';
       list.innerHTML = html;
     }
+    // Borrar un renglón (a pedido de Guillermo, 8/12: eventos de prueba). Solo el admin ve el historial y las reglas ya le dejan borrar.
+    document.getElementById("histList").addEventListener("click", async e => {
+      const b = e.target.closest(".hist-borrar");
+      if (!b || !b.dataset.id) return;
+      const h = histDocs.find(x => x._id === b.dataset.id);
+      if (!h || !confirm("¿Borrar este renglón del historial?\n\n" + (h.op || "?") + " · " + (h.txt || ""))) return;
+      b.disabled = true;
+      try {
+        await fbDb.collection(HIST_COLLECTION).doc(h._id).delete();
+        histDocs = histDocs.filter(x => x !== h);
+        renderHistorial();
+      } catch (err) { b.disabled = false; showShareToast("No se pudo borrar. Revisá la conexión."); }
+    });
     document.getElementById("histPersona").addEventListener("change", renderHistorial);
     document.getElementById("btnHistorial").addEventListener("click", abrirHistorial);
     document.getElementById("closeHist").addEventListener("click", () => document.getElementById("histOverlay").classList.remove("open"));

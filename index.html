@@ -6071,6 +6071,26 @@
       const r = box.getBoundingClientRect();
       if (r.top > window.innerHeight - 120) box.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+    // Flechitas del teclado en el banco (a pedido de Guillermo, 8/12): ← → un día, ↑ ↓ una semana; saltea los grises
+    document.addEventListener("keydown", e => {
+      const paso = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (!paso || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || bancoDiaSel == null) return;
+      const banco = document.getElementById("bancoOverlay");
+      if (!banco.classList.contains("open")) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      // Solo si el banco es la ventana de más arriba (no con un pedido u otro cuadro abierto encima)
+      const z = o => Number(getComputedStyle(o).zIndex) || 0;
+      const encima = [...document.querySelectorAll('.palette-overlay.open, [id$="Overlay"].open, [id$="overlay"].open, .overlay.open')]
+        .some(o => o !== banco && !banco.contains(o) && z(o) >= z(banco));
+      if (encima) return;
+      let di = bancoDiaSel + paso;
+      while (di >= 0 && di < DAYS) {
+        const el = document.querySelector('#bancoCal .bc-day[data-di="' + di + '"]');
+        if (el && !el.classList.contains("pasado")) { e.preventDefault(); el.click(); return; }
+        di += paso > 0 ? 1 : -1;   // si cae en un día gris, sigue al próximo que se pueda
+      }
+    });
 
     // --- ¿Quién sos? ---
     const yoOverlay = document.getElementById("yoOverlay");

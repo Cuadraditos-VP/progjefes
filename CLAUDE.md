@@ -113,6 +113,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   sirve y ★ si tenés pedido. Al tocar el día se listan sus propuestas ("Da N · busca/acepta …";
   el día del franco ofrecido dice "busca F el N"); cada una abre el cuadro del pedido
   (`openPedido`), y "＋ Pedir cambio el N" carga uno propio.
+  **Franco ofrecido: qué trabaja ese día** (a pedido de Guillermo, 8/12): el pedido no guarda qué turno acepta hacer el día del franco que da;
+  el cuadro del pedido lo dice: "Ese día acepta trabajar cualquier turno" (y "esos días acepta/aceptás cualquier turno"). Vale también para los pedidos viejos.
   **Propuestas en la grilla** (vista A y D, `propClase`/`propuestaEn`): en la celda del que ofrece (o del franco ofrecido)
   va una rayita abajo: **verde + borde verde** = te sirve (`prop-sirve`), **gris** = no te sirve (`prop`), **★** = tu propio pedido
   (`prop-mio`). Hoy y lo pasado, nada. Tocar la celda de otro abre el pedido (con "✎ Cambiar a mano"). El admin y la División

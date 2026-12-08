@@ -7041,15 +7041,31 @@
         const fb = loadFbCache(mes);
         const pp = fb && fb.publicadoPor;
         if (!pp || !Array.isArray(fb.people)) return;
-        Object.keys(pp).forEach(key => {
+        // Lo que se publicó junto (mismo momento) va en un solo aviso: un acordado avalado = un aviso con los dos
+        // (a pedido de Guillermo, 8/12: antes llegaba uno por empleado). Lo publicado a mano sigue de a uno.
+        const grupos = {};
+        Object.keys(pp).sort().forEach(key => {
           const x = pp[key] || {};
           if (x.adm || !x.n) return;
           const cut = key.lastIndexOf(":"), id = key.slice(0, cut), di = Number(key.slice(cut + 1));
-          const per = fb.people.find(q => String(q.id) === id);
-          const c = per && Array.isArray(per.codes) ? String(per.codes[di] || "") : "";
+          const g = x.a ? x.n + "|" + x.a + "|" + (x.t || 0) : key;
+          (grupos[g] = grupos[g] || { x, key, celdas: [] }).celdas.push({ id, di });
+        });
+        Object.keys(grupos).forEach(g => {
+          const { x, key, celdas } = grupos[g];
+          const nomDe = id => { const per = fb.people.find(q => String(q.id) === id); return per ? per.name : id; };
+          const codDe = (id, di) => { const per = fb.people.find(q => String(q.id) === id); return per && Array.isArray(per.codes) ? String(per.codes[di] || "") : ""; };
+          const ids = celdas.map(c => c.id);
+          const ped = (x.a === 2 || x.a === 3) ? Object.values(pedidosDocs).find(d => d && d.mes === mes && d.con && d.estado === "acordado" &&
+            ids.indexOf(String(d.id)) >= 0 && ids.indexOf(String(d.con.id)) >= 0 && celdas.some(c => c.di === Number(d.dia) - 1)) : null;
+          const detalle = celdas.map(c => escH(nomDe(c.id)) + (ped && celdas.every(o => o.di === c.di) ? "" : " el " + fechaAviso(mes, c.di + 1)) +
+            " pasa a " + (escH(codDe(c.id, c.di)) || "vacío")).join("; ");
+          let que;
+          if (ped) que = (x.a === 3 ? "cargó el cambio de palabra" : "pasó a lo oficial el cambio" + (ped.num ? " <b>Nº " + ped.num + "</b>" : "")) +
+            " del " + fechaAviso(mes, Number(ped.dia)) + " entre <b>" + escH(ped.name) + "</b> y <b>" + escH(ped.con.name) + "</b>";
+          else que = x.a === 3 ? "cargó un cambio de palabra" : x.a === 2 ? "pasó a lo oficial un cambio acordado" : x.a ? "autorizó un pedido" : "publicó un cambio";
           out.push({ k: "dv:" + mes + ":" + key + ":" + (x.t || 0), tipo: "d", t: x.t || 0,
-            txt: "<b>" + escH(x.n) + "</b> (División) " + (x.a === 3 ? "cargó un cambio de palabra" : x.a === 2 ? "pasó a lo oficial un cambio acordado" : x.a ? "autorizó un pedido" : "publicó un cambio") + ": " +
-              escH(per ? per.name : id) + " el " + fechaAviso(mes, di + 1) + " pasa a " + (escH(c) || "vacío") + "." });
+            txt: "<b>" + escH(x.n) + "</b> (División) " + que + ": " + detalle + "." });
         });
       });
       Object.keys(propDocs).forEach(k => {
@@ -7778,7 +7794,7 @@
         await publicarCeldas(cambios.map(c => ({ id: String(c.id), di: c.di, code: c.code })), 2,
           tx => tx.update(fbDb.collection(PED_COLLECTION).doc(k), adm ? { pasado: true } : { pasado: true, pasadoPor: nom }));
         choques.forEach(c => descartarPropio(currentMes, String(c.id), c.di, true));
-        regDiv("pasa", "Pasó a lo oficial el cambio acordado del " + diaMesTxt(a.dia) + " (" + lineas.map(x => x.replace(/^• /, "")).join("; ") + ")");
+        regDiv("pasa", "Pasó a lo oficial el cambio " + (a.num ? "Nº " + a.num + " " : "acordado ") + "del " + diaMesTxt(a.dia) + " entre " + a.name + " y " + a.con.name + " (" + lineas.map(x => x.replace(/^• /, "")).join("; ") + ")");
         showShareToast("Listo: el cambio pasó a lo oficial.");
       } catch (err) {
         a.pasado = prevPasado; if (!adm || !prevPasado) delete a.pasadoPor;

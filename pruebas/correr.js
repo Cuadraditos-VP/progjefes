@@ -1639,7 +1639,10 @@ function chequear(nombre, cond, detalle) {
       const colB2 = await B.evaluate(() => String(colorMap.T || "").toUpperCase());
       chequear("B ve otra vez el color original", colB2 === rest.orig, colB2);
       const avAdD = await AD.evaluate(() => { revisarAvisos(); return document.getElementById("avisosOverlay").classList.contains("open") ? document.getElementById("avisosList").innerText : ""; });
-      chequear("al admin le llega lo que hizo la División", /\(División\) autorizó/.test(avAdD) && /\(División\) pasó a lo oficial un cambio acordado/.test(avAdD) && /\(División\) cargó un cambio de palabra/.test(avAdD) && /\(División\) publicó/.test(avAdD), avAdD);
+      chequear("al admin le llega lo que hizo la División", /\(División\) autorizó/.test(avAdD) && /\(División\) pasó a lo oficial (el|un) cambio/.test(avAdD) && /\(División\) cargó (el|un) cambio de palabra/.test(avAdD) && /\(División\) publicó/.test(avAdD), avAdD);
+      // Un acordado avalado le llega al admin en UN solo aviso, con los dos nombres (a pedido de Guillermo, 8/12)
+      const lineasAcu = avAdD.split("\n").filter(l => /\(División\) pasó a lo oficial/.test(l));
+      chequear("el acordado avalado llega al admin en un solo aviso, con los dos", lineasAcu.length === 1 && / entre .+ y .+: .+; .+/.test(lineasAcu[0]), lineasAcu);
       await AD.evaluate(() => cerrarAvisos());
       // Varios usuarios en la PC de la División, cada uno con su clave, e historial solo para el admin
       if (html.includes("function revisarOperador")) {

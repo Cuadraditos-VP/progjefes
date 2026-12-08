@@ -6406,7 +6406,7 @@
         const doy = ped ? (ped.ofrece || pedTengoSel) : pedTengoSel;
         if (ped) {
           body.innerHTML = '<div class="ped-info">Das ' + pill(doy) + ' y ' + verboAcepta(ped, true) + ' ' + aceptaTxt(ped) + '.' +
-            (esFranco(ped) ? '<br>Por franco ofrecés tu franco del ' + ped.francos.join(", ") + '.' : '') + '</div>';
+            (esFranco(ped) ? '<br>Por franco ofrecés tu franco del ' + ped.francos.join(", ") + ' (' + (ped.francos.length > 1 ? 'esos días' : 'ese día') + ' aceptás cualquier turno).' : '') + '</div>';
         } else {
           body.innerHTML = '<div class="ped-info">Ese día tenés ' + pill(pedTengoSel) +
             '. Marcá todo lo que aceptarías a cambio.</div>';
@@ -6527,11 +6527,12 @@
         document.getElementById("pedidoTitle").textContent = p.name + " · " + fechaTxt(diTocado);
         const otros = turnosDe(ped);
         body.innerHTML = '<div class="ped-info">Da ' + pill("F") + ' el ' + fechaTxt(diTocado) +
+          '<br><small>Ese día acepta trabajar cualquier turno</small>' +
           '<br>Busca ' + pill("F") + ' el ' + fechaTxt(di) + ' (ese día tiene ' + pill(da) + ')' +
           (otros.length ? '<br><small>El ' + (di + 1) + ' también acepta ' + aceptaTxt({ acepta: otros, ofrece: da }) + '</small>' : '') + '</div>';
       } else {
         body.innerHTML = '<div class="ped-info">Da ' + pill(da) + '<br>' + verboAcepta(ped) + ' ' + aceptaTxt(ped) +
-          (fr ? '<br>Por franco ofrece su franco del ' + ped.francos.join(", ") : '') + '</div>';
+          (fr ? '<br>Por franco ofrece su franco del ' + ped.francos.join(", ") + ' (' + (ped.francos.length > 1 ? 'esos días' : 'ese día') + ' acepta cualquier turno)' : '') + '</div>';
       }
       if (me) {
         const yoTengo = actualDe(me.pi, di);

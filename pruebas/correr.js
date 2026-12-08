@@ -1781,6 +1781,16 @@ function chequear(nombre, cond, detalle) {
           document.getElementById("closeHist").click(); document.getElementById("closeCelulares").click(); return r; });
         chequear("el admin ve el historial y lo puede filtrar por persona", /OPERADOR, UNO/.test(hv.txt) && /Publicó a mano/.test(hv.txt) && /Se cerró sola/.test(hv.txt) &&
           hv.ops.includes("OPERADOR, DOS") && !/OPERADOR, UNO/.test(hv.filtrado) && /Cerró la sesión/.test(hv.filtrado), hv);
+        if (html.includes("hist-borrar")) {
+          const hb = await AD.evaluate(async () => { document.getElementById("btnCelulares").click(); await abrirHistorial();
+            const antes = histDocs.length; window.confirm = () => true;
+            document.querySelector("#histList .hist-borrar").click();
+            await new Promise(r => setTimeout(r, 1200));
+            const qs = await fbDb.collection(HIST_COLLECTION).get();
+            document.getElementById("closeHist").click(); document.getElementById("closeCelulares").click();
+            return { antes, despues: histDocs.length, fb: qs.size }; });
+          chequear("el admin puede borrar un renglón del historial", hb.despues === hb.antes - 1 && hb.fb === hb.despues, hb);
+        }
       }
       // El admin le saca la División
       await AD.evaluate(id => { document.getElementById("btnCelulares").click();

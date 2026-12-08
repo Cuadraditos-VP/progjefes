@@ -1039,6 +1039,24 @@ function chequear(nombre, cond, detalle) {
       return r;
     });
     chequear("el admin sí puede cargar un cambio de palabra para hoy (los días pasados no)", hoyAd.hoyAbierto && hoyAd.ayerGris && hoyAd.palabra, hoyAd);
+    // Flechitas del teclado en el banco: → un día, ↓ una semana, ← no pasa a los días grises
+    const flechas = await A.evaluate(() => {
+      const h = hoyFecha(); window.__HOY = new Date(MES.y, MES.m - 1, 4, 12).getTime();   // hoy = día 4: 1..4 grises
+      setPedidosMode(true); bancoMesSel = currentMes; bancoDiaSel = 4; renderBanco();
+      const tecla = k => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      const r = { arranca: bancoDiaSel };
+      tecla("ArrowRight"); r.der = bancoDiaSel;
+      tecla("ArrowDown"); r.abajo = bancoDiaSel;
+      tecla("ArrowUp"); tecla("ArrowLeft"); r.izq = bancoDiaSel;
+      tecla("ArrowLeft"); r.tope = bancoDiaSel;
+      r.marcado = document.querySelector("#bancoCal .bc-day.sel").dataset.di == bancoDiaSel;
+      r.fecha = document.querySelector("#bancoDia .bd-fecha").textContent;
+      window.__HOY = h.getTime(); setPedidosMode(false);
+      return r;
+    });
+    chequear("en el banco las flechitas del teclado pasan de día en día (sin entrar a los grises)",
+      flechas.arranca === 4 && flechas.der === 5 && flechas.abajo === 12 && flechas.izq === 4 && flechas.tope === 4 &&
+      flechas.marcado && /\b5\b/.test(flechas.fecha), flechas);
     if (fr) {
       await wait(1500);
       const N2 = await cel("uN2");

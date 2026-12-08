@@ -128,6 +128,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   como colgado y se borra (`acuerdoTapaPedido`, dentro de `pedidoColgado`).
   **Pedido viejo tras un cambio en lo oficial** (caso Rivero, 8/12): si la División o el admin le cambiaron en lo oficial el turno de ese día
   **después** de que pidió (`publicadoPor`/`changedAt` > `t` del pedido) y ya no tiene lo que ofrecía, también cuenta como colgado (`oficialCambioDespues`).
+  Ese lo borra solo el celular del dueño (no el admin), que antes se anota el aviso "Se quitó tu pedido del N (dabas X): cambiaron tu turno
+  en la programación oficial y ahora tenés Y" (`anotarPedidoQuitado`, `localStorage` `<PROP_PREF>PedQuitados:<legajo>`, en `calcAvisos`).
   En el cuadro del pedido, la División y el admin ven "Turno inicial: X · en lo oficial: Y. Lo cambió Fulano (fecha)" (`ped-origen`).
   Los cambios vencen el mismo día: hoy y los días pasados quedan grises en el banco (`diaPasado`),
   y los pedidos sin acordar de hoy desaparecen (`pedidoVencido`). El banco arranca en mañana.

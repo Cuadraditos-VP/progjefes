@@ -5623,6 +5623,17 @@
         return dias.indexOf(dia) >= 0;
       });
     }
+    // Avisos de pedidos que se quitaron porque cambiaron el turno en lo oficial (quedan en este celular)
+    function pedQuitadosKey() { return PROP_PREF + "PedQuitados:" + miLegajo; }
+    function pedQuitados() { try { return JSON.parse(localStorage.getItem(pedQuitadosKey()) || "[]"); } catch (e) { return []; } }
+    function anotarPedidoQuitado(d) {
+      const di = Number(d.dia) - 1, per = officialPeopleFor(d.mes).find(x => String(x.id) === String(d.id));
+      const l = pedQuitados().filter(x => x.t > Date.now() - 40 * 864e5);
+      const k = d.mes + "_" + d.dia + "_" + (d.t || 0);
+      if (l.some(x => x.k === k)) return;
+      l.push({ k, t: Date.now(), mes: d.mes, dia: d.dia, da: d.ofrece || "", ahora: per ? String((per.codes || [])[di] || "") : "" });
+      try { localStorage.setItem(pedQuitadosKey(), JSON.stringify(l)); } catch (e) {}
+    }
     const colgadosBorrados = {};
     function limpiarColgados() {
       if (!fbDb || !fbReady) return;
@@ -5631,7 +5642,12 @@
       Object.keys(pedidosDocs).forEach(id => {
         const d = pedidosDocs[id];
         if (colgadosBorrados[id] || !pedidoColgado(d)) return;
-        if (!(currentUser === "ADMIN" || (miLegajo && String(d.id) === String(miLegajo)))) return;
+        const esDueno = !!miLegajo && currentUser !== "ADMIN" && String(d.id) === String(miLegajo);
+        if (!(currentUser === "ADMIN" || esDueno)) return;
+        // Caso Rivero: lo borra solo su celular, que antes le deja el aviso (si lo borrara el admin, no se enteraría)
+        const porOficial = oficialCambioDespues(d);
+        if (porOficial && !esDueno) return;
+        if (porOficial) anotarPedidoQuitado(d);
         colgadosBorrados[id] = true;
         fbDb.collection(PED_COLLECTION).doc(id).delete().catch(() => { delete colgadosBorrados[id]; });
       });
@@ -7020,6 +7036,12 @@
             txt: "✅ " + escH(laDivision(x.n)) + " cambió tu turno del " + fechaAviso(mes, di + 1) + ": ahora " +
               (c ? "tenés <b>" + escH(c) + "</b>" : "ese día quedó vacío") + ". Ya está en la programación oficial." });
         });
+      });
+      // Se quitó tu pedido: la División o el admin cambiaron tu turno en lo oficial (caso Rivero, a pedido de Guillermo, 8/12)
+      if (miLegajo && currentUser !== "ADMIN") pedQuitados().forEach(x => {
+        out.push({ k: "pq:" + x.k, tipo: "o", t: x.t || 0,
+          txt: "Se quitó tu pedido del " + fechaAviso(x.mes, Number(x.dia)) + (x.da ? " (dabas " + escH(x.da) + ")" : "") +
+            ": cambiaron tu turno en la programación oficial" + (x.ahora ? " y ahora tenés <b>" + escH(x.ahora) + "</b>" : "") + "." });
       });
       // El administrador contestó un mensaje tuyo
       if (miLegajo && currentUser !== "ADMIN") Object.keys(msgDocs || {}).forEach(k => {

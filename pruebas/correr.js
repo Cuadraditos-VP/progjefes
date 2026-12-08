@@ -682,6 +682,19 @@ function chequear(nombre, cond, detalle) {
     await wait(3500);
     const desp = await GR.evaluate(() => { const w = document.getElementById("scheduleWrap"); return { top: w.scrollTop, left: w.scrollLeft }; });
     chequear("después de la recarga automática queda donde estaba", desp.top === antes.top && Math.abs(desp.left - antes.left) < 3, { antes, desp });
+    // Ya no recarga "por las dudas": solo cuando la página de GitHub cambió (no gasta lecturas de Firebase)
+    if (await GR.evaluate(() => typeof revisarVersion === "function")) {
+      const igual = await GR.evaluate(async () => {
+        window.__sigue = 1;
+        for (let i = 0; i < 30 && versionHuella === null; i++) await new Promise(r => setTimeout(r, 100));
+        const base = versionHuella; versionUltima = 0; await revisarVersion();
+        return { base, nueva: versionNueva, sigue: window.__sigue === 1 };
+      });
+      chequear("si la app no cambió, no se recarga", !!igual.base && !igual.nueva && igual.sigue, igual);
+      await Promise.all([GR.waitForNavigation(), GR.evaluate(() => { versionHuella = "otra"; versionUltima = 0; revisarVersion(); })]);
+      await wait(1500);
+      chequear("si hay una versión nueva, se recarga sola", await GR.evaluate(() => window.__sigue === undefined));
+    }
     await GR.close();
 
     console.log("\nCJ: lo que manda cada celular al admin");

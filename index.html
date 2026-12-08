@@ -3175,7 +3175,7 @@
     // Además de traer el JSON, cada cierto tiempo recarga la página entera saltando
     // la caché del celular. Esto asegura que si el propio HTML/código cambió (no solo
     // los datos), el celular lo termine tomando solo sin que haya que reinstalarla.
-    const FULL_RELOAD_MS = 20 * 60 * 1000; // cada 20 minutos
+    const FULL_RELOAD_MS = 20 * 60 * 1000; // (ya no se usa: ahora recarga solo con versión nueva, ver revisarVersion)
     // Antes de recargar se guarda dónde estaba la grilla, para volver ahí (no a tu grupo)
     function recargaAutomatica() {
       if (document.hidden) return; // guardada: no se recarga (ahorra lecturas de Firebase); se recarga en la próxima vuelta con la app a la vista
@@ -3188,7 +3188,31 @@
       try { sessionStorage.setItem("recargaAuto", "1"); } catch (e) {}
       location.replace(location.pathname + "?v=" + Date.now());
     }
-    setInterval(recargaAutomatica, FULL_RELOAD_MS);
+    // Recarga solo si hay una versión nueva (a pedido de Guillermo, 8/12, para ahorrar lecturas de Firebase): cada 5 minutos
+    // trae la página de GitHub (no gasta lecturas de Firebase) y la compara con la que trajo al abrir. Antes recargaba
+    // cada 20 minutos "por las dudas". Si hay versión nueva y hay una ventana abierta (o está guardada), reintenta cada minuto.
+    const VERSION_CADA_MS = 5 * 60 * 1000;
+    var versionHuella = null, versionNueva = false, versionUltima = 0;
+    function huellaTexto(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return t.length + ":" + h; }
+    async function huellaPagina() {
+      try {
+        const r = await fetch(location.pathname + "?ver=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return null;
+        const t = await r.text();
+        return /<html/i.test(t) ? huellaTexto(t) : null;
+      } catch (e) { return null; }
+    }
+    async function revisarVersion() {
+      if (versionNueva) { recargaAutomatica(); return; }
+      if (document.hidden || !navigator.onLine || Date.now() - versionUltima < VERSION_CADA_MS) return;
+      versionUltima = Date.now();
+      const h = await huellaPagina();
+      if (!h) return;
+      if (versionHuella === null) { versionHuella = h; return; }
+      if (h !== versionHuella) { versionNueva = true; recargaAutomatica(); }
+    }
+    huellaPagina().then(h => { if (h && versionHuella === null) versionHuella = h; versionUltima = Date.now(); });
+    setInterval(revisarVersion, 60 * 1000);
 
     let currentUser = fbReady ? "" : (sessionStorage.getItem("jefesUser") || "");
     function setAdminUI() {

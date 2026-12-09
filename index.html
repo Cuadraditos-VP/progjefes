@@ -4411,16 +4411,24 @@
     // (Admin) Historial de la División
     let histDocs = [];
     const HIST_ICONO = { clave: "🔑", entra: "🔓", sale: "🔒", auto: "⏱", autoriza: "✅", pasa: "⬆", palabra: "🗣", rechaza: "✖", publica: "✎", ticket: "🖨", colores: "🎨" };
+    // Primero carga y recién después abre la ventana ya completa (a pedido de Guillermo, 9/12: antes se abría chiquita
+    // con "Cargando…" y enseguida se agrandaba, y parecía un cartel que aparecía y se iba). Mientras, el botón dice "Cargando…".
     async function abrirHistorial() {
       const list = document.getElementById("histList"), sel = document.getElementById("histPersona");
-      list.innerHTML = '<div class="ped-note info">Cargando…</div>';
-      sel.style.display = "none";
-      document.getElementById("histOverlay").classList.add("open");
+      const btn = document.getElementById("btnHistorial");
+      if (btn.disabled) return;
+      const txtBtn = btn.textContent;
+      btn.disabled = true; btn.textContent = "📜 Cargando…";
+      let error = null;
       try {
         const qs = await fbDb.collection(HIST_COLLECTION).get();
         histDocs = qs.docs.map(x => Object.assign({}, x.data(), { _id: x.id })).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0));
-      } catch (err) {
-        list.innerHTML = '<div class="ped-note">' + (err && err.code === "permission-denied"
+      } catch (err) { error = err; }
+      btn.disabled = false; btn.textContent = txtBtn;
+      document.getElementById("histOverlay").classList.add("open");
+      if (error) {
+        sel.style.display = "none";
+        list.innerHTML = '<div class="ped-note">' + (error && error.code === "permission-denied"
           ? "Firebase no deja leer el historial (faltan las reglas del historial)." : "No se pudo cargar. Revisá la conexión.") + '</div>';
         return;
       }

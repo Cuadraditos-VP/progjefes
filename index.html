@@ -414,6 +414,14 @@
     .msg-item .msg-resp b { display: block; font-size: 0.72rem; color: #15803d; }
     .msg-item .msg-sin { margin-top: 5px; font-size: 0.75rem; color: #94a3b8; font-style: italic; }
     .msg-item textarea, #msgTxt { width: 100%; box-sizing: border-box; min-height: 64px; margin-top: 7px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 16px; resize: vertical; } /* 16px: con menos, el iPhone agranda la pantalla al escribir */
+    /* Globitos como WhatsApp: el otro a la izquierda en gris, yo a la derecha en bordó clarito, sin contorno */
+    #msgLista .msg-globo { max-width: 82%; border: 0; border-radius: 14px; padding: 7px 11px 5px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16); }
+    #msgLista .msg-suya { align-self: flex-start; background: #eef1f4; border-top-left-radius: 4px; }
+    #msgLista .msg-mia { align-self: flex-end; background: #f3dde2; border-top-right-radius: 4px; }
+    #msgLista .msg-globo.msg-pend { box-shadow: 0 0 0 2px #5eead4, 0 1px 2px rgba(15, 23, 42, 0.16); }
+    #msgLista .msg-globo .msg-meta { margin: 3px 0 0; text-align: right; font-weight: 500; font-size: 0.68rem; color: #64748b; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+    #msgLista .msg-globo .msg-borrar { border: 0; background: none; padding: 0; font: inherit; font-size: 0.68rem; color: #94a3b8; text-decoration: underline; cursor: pointer; }
+    #msgLista { gap: 6px !important; }
     .msg-charlas { display: flex; flex-direction: column; gap: 6px; }
     .msg-volver { align-self: flex-start; border: 0; background: none; color: #0f766e; font: inherit; font-weight: 700; font-size: 0.85rem; padding: 2px 0 4px; cursor: pointer; }
     .msg-acc { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
@@ -7153,7 +7161,7 @@
             txt: "✉ <b>El administrador te escribió:</b> «" + escH(m.txt) + "»" });
           return;
         }
-        if (!r || !r.txt || String(m.id) !== yo) return;
+        if (!r || !r.txt || r.mismo || String(m.id) !== yo) return;
         out.push({ k: "mr:" + k + ":" + (r.t || 0), tipo: "m", t: r.t || 0, accion: "Ver", abrir: 1,
           txt: "✉ <b>El administrador te contestó:</b> «" + escH(r.txt) + "»" });
       });
@@ -9875,6 +9883,7 @@
         : msgPara ? "Lo que le escribas le llega en las novedades de la app."
         : "Cada persona tiene su charla, la más reciente arriba. Tocala para verla y contestar. Para escribirle primero a alguien, abrí su almanaque y tocá ✉.";
       document.getElementById("msgNuevo").hidden = admin && !msgPara;
+      document.getElementById("msgEnviar").textContent = "Enviar";
       document.getElementById("msgTxt").placeholder = admin ? "Escribile a " + (msgPara ? msgPara.name : "") + "…" : "Escribile al administrador…";
       document.getElementById("mensajeOverlay").classList.add("open");
       msgAbajo = "";
@@ -9909,48 +9918,29 @@
         if (admin) volverACharlas(lista);
         return;
       }
-      // Lo que el admin estaba escribiendo no se pierde si llega otro mensaje mientras tanto
-      const escrito = {};
-      let foco = null;
-      lista.querySelectorAll("textarea[data-k]").forEach(t => { if (t.value) escrito[t.dataset.k] = t.value; if (t === document.activeElement) foco = t.dataset.k; });
+      // Globitos como WhatsApp (a pedido de Guillermo, 10/12): lo del otro a la izquierda, lo mío a la derecha.
+      // Cada mensaje es un globito y su respuesta otro, en el orden en que se mandaron.
       lista.innerHTML = "";
       if (admin) volverACharlas(lista);
+      const globos = [];
       todos.forEach(m => {
-        const div = document.createElement("div");
-        div.className = "msg-item" + (sinResp(m) ? " msg-pend" : "") + (m.de === "admin" ? " msg-admin" : "");
-        // Mensaje que el admin escribió primero
-        if (m.de === "admin") div.innerHTML = '<div class="msg-meta">' + (admin ? "Vos" : "El administrador") +
-          " · " + msgFecha(m.t) + '</div><div class="msg-txt">' + escH(m.txt) + "</div>";
-        else div.innerHTML = '<div class="msg-meta">' + (admin ? escH(m.name || "") + " · " : "Vos · ") + msgFecha(m.t) + "</div>" +
-          '<div class="msg-txt">' + escH(m.txt) + "</div>" +
-          (m.resp && m.resp.txt
-            ? '<div class="msg-resp"><b>' + (admin ? "Contestaste" : "El administrador") + " · " + msgFecha(m.resp.t) + "</b>" + escH(m.resp.txt) + "</div>"
-            : (admin ? "" : '<div class="msg-sin">Todavía sin respuesta</div>'));
-        if (admin) {
-          if (sinResp(m)) {
-            const ta = document.createElement("textarea");
-            ta.maxLength = 1000; ta.placeholder = "Escribí tu respuesta…";
-            ta.dataset.k = m.k;
-            if (escrito[m.k]) ta.value = escrito[m.k];
-            div.appendChild(ta);
-          }
-          const acc = document.createElement("div");
-          acc.className = "msg-acc";
+        const delAdmin = m.de === "admin";
+        globos.push({ t: m.t || 0, mio: admin ? delAdmin : !delAdmin, txt: m.txt, k: m.k, pend: sinResp(m),
+          quien: delAdmin ? (admin ? "" : "El administrador") : (admin ? (m.name || m.id) : "") });
+        if (m.resp && m.resp.txt && !m.resp.mismo) globos.push({ t: m.resp.t || 0, mio: admin, txt: m.resp.txt, quien: admin ? "" : "El administrador" });
+      });
+      globos.sort((a, b) => a.t - b.t).forEach(g => {
+        const div = globito(g.mio, g.quien, g.t, g.txt);
+        if (admin && g.pend) div.classList.add("msg-pend");
+        // El admin puede borrar un mensaje (con su respuesta)
+        if (admin && g.k) {
           const bb = document.createElement("button");
-          bb.type = "button"; bb.className = "msg-borrar"; bb.textContent = "Borrar";
-          bb.addEventListener("click", () => borrarMensaje(m.k, bb));
-          acc.appendChild(bb);
-          if (sinResp(m)) {
-            const bc = document.createElement("button");
-            bc.type = "button"; bc.textContent = "Contestar";
-            bc.addEventListener("click", () => contestarMensaje(m.k, div.querySelector("textarea"), bc));
-            acc.appendChild(bc);
-          }
-          div.appendChild(acc);
+          bb.type = "button"; bb.className = "msg-borrar"; bb.textContent = "Borrar"; bb.title = "Borrar este mensaje";
+          bb.addEventListener("click", () => borrarMensaje(g.k, bb));
+          div.querySelector(".msg-meta").appendChild(bb);
         }
         lista.appendChild(div);
       });
-      if (foco) { const t = lista.querySelector('textarea[data-k="' + foco + '"]'); if (t) t.focus({ preventScroll: true }); }
       // Abre mostrando lo último (abajo), y baja solo si llegó un mensaje o una respuesta nueva
       const firma = todos.length + ":" + todos.filter(m => !sinResp(m)).length;
       if (msgAbajo !== firma) {
@@ -9958,6 +9948,15 @@
         const caja = document.querySelector("#mensajeOverlay .palette-modal");
         if (caja) caja.scrollTop = caja.scrollHeight;
       }
+    }
+    // Un globito de la charla: mio = a la derecha (bordó clarito), si no a la izquierda (gris)
+    function globito(mio, quien, t, txt) {
+      const div = document.createElement("div");
+      div.className = "msg-item msg-globo " + (mio ? "msg-mia" : "msg-suya");
+      div.innerHTML = '<div class="msg-txt"></div><div class="msg-meta"></div>';
+      div.querySelector(".msg-txt").textContent = txt || "";
+      div.querySelector(".msg-meta").textContent = (quien ? quien + " · " : "") + msgFecha(t);
+      return div;
     }
     // ---- Lista de charlas del admin: una fila por persona, la más reciente arriba ----
     function charlasAdm() {
@@ -9970,7 +9969,7 @@
         if (m.name) c.name = m.name;
         if (m.de !== "admin" && !(m.resp && m.resp.txt)) c.n++;
         const cand = [{ t: m.t || 0, txt: (m.de === "admin" ? "Vos: " : "") + (m.txt || "") }];
-        if (m.resp && m.resp.txt) cand.push({ t: m.resp.t || 0, txt: "Vos: " + m.resp.txt });
+        if (m.resp && m.resp.txt && !m.resp.mismo) cand.push({ t: m.resp.t || 0, txt: "Vos: " + m.resp.txt });
         cand.forEach(x => { if (!c.ult || x.t > c.ult.t) c.ult = x; });
       });
       return Object.values(g).map(c => {
@@ -10038,6 +10037,9 @@
     var msgPara = null;
     async function enviarMensajeAdmin(txt, ta, bt) {
       if (!msgPara) return;
+      const pend = Object.keys(msgDocs).filter(k => { const m = msgDocs[k]; return m && String(m.id) === msgPara.id && m.de !== "admin" && !(m.resp && m.resp.txt); })
+        .sort((a, b) => (msgDocs[a].t || 0) - (msgDocs[b].t || 0));
+      if (pend.length) return contestarPendientes(pend, txt, ta, bt);
       const t = Date.now(), id = msgPara.id + "_" + t;
       const data = { id: msgPara.id, name: msgPara.name, de: "admin", txt: txt.slice(0, 1000), t, mes: String(currentMes || "") };
       bt.disabled = true; bt.textContent = "Mandando…";
@@ -10050,6 +10052,23 @@
       } catch (err) {
         console.warn("Mensaje del admin:", err);
         showShareToast(err && err.code === "permission-denied" ? "Firebase no lo deja todavía (faltan las reglas nuevas de los mensajes)." : errMensaje(err));
+      } finally { bt.disabled = false; bt.textContent = "Enviar"; }
+    }
+    async function contestarPendientes(pend, txt, ta, bt) {
+      const ult = pend[pend.length - 1], t = Date.now();
+      bt.disabled = true; bt.textContent = "Mandando…";
+      try {
+        const b = fbDb.batch();
+        pend.forEach(k => b.update(fbDb.collection(MSG_COLLECTION).doc(k), { resp: k === ult ? { txt: txt.slice(0, 1000), t } : { txt: txt.slice(0, 1000), t, mismo: ult } }));
+        await b.commit();
+        pend.forEach(k => { if (msgDocs[k]) msgDocs[k].resp = k === ult ? { txt: txt.slice(0, 1000), t } : { txt: txt.slice(0, 1000), t, mismo: ult }; });
+        ta.value = "";
+        renderMensajes();
+        revisarAvisos();
+        showShareToast("Listo: le llega tu respuesta.");
+      } catch (err) {
+        console.warn("Contestar:", err);
+        showShareToast(errMensaje(err));
       } finally { bt.disabled = false; bt.textContent = "Enviar"; }
     }
     async function contestarMensaje(k, ta, bt) {
@@ -10217,10 +10236,7 @@
       lista.innerHTML = "";
       todos.forEach(m => {
         const mio = String(m.de) === yo;
-        const div = document.createElement("div");
-        div.className = "msg-item" + (mio ? "" : " msg-otro");
-        div.innerHTML = '<div class="msg-meta">' + (mio ? "Vos" : escH(m.deName || otro)) + " · " + msgFecha(m.t) + '</div><div class="msg-txt">' + escH(m.txt) + "</div>";
-        lista.appendChild(div);
+        lista.appendChild(globito(mio, mio ? "" : (m.deName || otro), m.t, m.txt));
       });
       // Leído: lo que te escribió hasta ahora
       const ult = todos.filter(m => String(m.de) === otro).reduce((t, m) => Math.max(t, m.t || 0), 0);

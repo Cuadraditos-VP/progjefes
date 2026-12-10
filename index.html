@@ -4442,7 +4442,7 @@
     // Texto corto del historial (a pedido de Guillermo, 10/12): también arregla los renglones ya guardados.
     function histTexto(txt) {
       return String(txt || "").replace(/^Publicó a mano: /, "")
-        .replace(/^Pasó a lo oficial el cambio (?:Nº (\d+) |acordado )del (.+?) entre .+? \((.*)\)$/, (m, n, d, l) => "Pasó el cambio " + (n ? "Nº " + n + ": " : "del ") + d + " (" + l + ")");
+        .replace(/^Pasó a lo oficial el cambio (?:Nº (\d+) |acordado )del (\S+)(?: entre .+?)? \((.*)\)$/, (m, n, d, l) => "Pasó el cambio " + (n ? "Nº " + n + ": " : "del ") + d + " (" + l + ")");
     }
     function renderHistorial() {
       const list = document.getElementById("histList"), quien = document.getElementById("histPersona").value;

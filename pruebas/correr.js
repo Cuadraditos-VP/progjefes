@@ -458,6 +458,12 @@ function chequear(nombre, cond, detalle) {
       chequear("☰ → Mensajes: una charla por persona, con los sin contestar", filasAd.length === 1 && /2/.test(filasAd[0]) && /Segundo mensaje/.test(filasAd[0]), filasAd);
       await AD.click("#msgLista .chat-row"); await wait(200);
       chequear("al tocarla se abre su charla, con \"‹ Todas las charlas\"", await AD.evaluate(() => !!document.querySelector("#msgLista .msg-volver")));
+      await AD.keyboard.press("Escape"); await wait(150);
+      chequear("Escape en una charla vuelve a la lista (sin cerrar)", await AD.evaluate(() =>
+        document.getElementById("mensajeOverlay").classList.contains("open") && !!document.querySelector("#msgLista .chat-row")));
+      await AD.keyboard.press("Escape"); await wait(150);
+      chequear("otro Escape cierra la ventana", !(await AD.evaluate(() => document.getElementById("mensajeOverlay").classList.contains("open"))));
+      await AD.evaluate(() => abrirMensajes(null)); await AD.click("#msgLista .chat-row"); await wait(200);
       const ordenAd = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
       chequear("al admin también: lo más nuevo abajo", ordenAd.length === 2 && ordenAd[1] === "Segundo mensaje", ordenAd);
       chequear("globitos: lo de A a la izquierda, sin contestar marcado", await AD.evaluate(() =>

@@ -5175,6 +5175,9 @@
       const z = o => Number(getComputedStyle(o).zIndex) || 0;
       let arriba = abiertas[0];
       abiertas.forEach(o => { if (z(o) >= z(arriba)) arriba = o; });   // a igual altura, la última de la página
+      // Con una charla abierta, Escape vuelve a "Todas las charlas"; recién ahí otro Escape cierra (a pedido de Guillermo, 10/12)
+      const volver = arriba.querySelector(".msg-volver");
+      if (volver && volver.offsetParent !== null) { e.preventDefault(); volver.click(); return; }
       // Los botones de ✉ y compartir del almanaque también son "close-btn" (por el estilo): no cuentan como ×
       const cruz = [...arriba.querySelectorAll('button[id^="close"], button.close-btn:not(.share-btn)')].find(b => b.offsetParent !== null && !b.disabled);
       if (!cruz) return;

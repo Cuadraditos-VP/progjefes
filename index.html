@@ -4440,9 +4440,20 @@
       renderHistorial();
     }
     // Texto corto del historial (a pedido de Guillermo, 10/12): también arregla los renglones ya guardados.
-    function histTexto(txt) {
+    // Texto corto del historial (a pedido de Guillermo, 10/12): también arregla los renglones ya guardados.
+    // Los cambios llevan el Nº en vez de la fecha (las líneas ya dicen el día); a los viejos se les busca el Nº.
+    function histNumero(mes, d, l) {
+      const dia = Number(String(d).split("/")[0]);
+      const a = Object.values(pedidosDocs).find(a => a && a.num && a.estado === "acordado" && Number(a.dia) === dia &&
+        (!mes || !a.mes || a.mes === mes) && a.name && a.con && a.con.name && l.indexOf(a.name + " el ") >= 0 && l.indexOf(a.con.name + " el ") >= 0);
+      return a ? a.num : null;
+    }
+    function histTexto(txt, mes) {
       return String(txt || "").replace(/^Publicó a mano: /, "")
-        .replace(/^Pasó a lo oficial el cambio (?:Nº (\d+) |acordado )del (\S+)(?: entre .+?)? \((.*)\)$/, (m, n, d, l) => "Pasó el cambio " + (n ? "Nº " + n + ": " : "del ") + d + " (" + l + ")");
+        .replace(/^Pasó (?:a lo oficial )?el cambio (?:Nº (\d+)(?::? )|acordado )?(?:del )?(\d+\/\d+)?(?: entre .+?)? ?\((.*)\)$/, (m, n, d, l) => {
+          n = n || (d ? histNumero(mes, d, l) : null);
+          return "Pasó el cambio " + (n ? "Nº " + n + " " : "") + "(" + l + ")";
+        });
     }
     function renderHistorial() {
       const list = document.getElementById("histList"), quien = document.getElementById("histPersona").value;
@@ -4455,7 +4466,7 @@
         const dd = DIAS[f.getDay()] + " " + f.getDate() + "/" + (f.getMonth() + 1) + "/" + f.getFullYear();
         if (dd !== dia) { dia = dd; html += '<div class="hist-dia">' + dd + '</div>'; }
         html += '<div class="hist-row">' + String(f.getHours()).padStart(2, "0") + ":" + String(f.getMinutes()).padStart(2, "0") +
-          " · <b>" + escH(h.op || "?") + "</b> · " + (HIST_ICONO[h.tipo] || "•") + " " + escH(histTexto(h.txt)) +
+          " · <b>" + escH(h.op || "?") + "</b> · " + (HIST_ICONO[h.tipo] || "•") + " " + escH(histTexto(h.txt, h.mes)) +
           (h.pc ? "<br><small>PC: " + escH(h.pc) + "</small>" : "") +
           '<button type="button" class="hist-borrar" data-id="' + escH(h._id || "") + '" title="Borrar este renglón">🗑</button></div>';
       });
@@ -7918,7 +7929,7 @@
         await publicarCeldas(cambios.map(c => ({ id: String(c.id), di: c.di, code: c.code })), 2,
           tx => tx.update(fbDb.collection(PED_COLLECTION).doc(k), adm ? { pasado: true } : { pasado: true, pasadoPor: nom }));
         choques.forEach(c => descartarPropio(currentMes, String(c.id), c.di, true));
-        regDiv("pasa", "Pasó el cambio " + (a.num ? "Nº " + a.num + ": " : "del ") + diaMesTxt(a.dia) + " (" + lineas.map(x => x.replace(/^• /, "")).join("; ") + ")");
+        regDiv("pasa", "Pasó el cambio " + (a.num ? "Nº " + a.num + " " : "") + "(" + lineas.map(x => x.replace(/^• /, "")).join("; ") + ")");
         showShareToast("Listo: el cambio pasó a lo oficial.");
       } catch (err) {
         a.pasado = prevPasado; if (!adm || !prevPasado) delete a.pasadoPor;

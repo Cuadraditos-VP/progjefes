@@ -454,6 +454,10 @@ function chequear(nombre, cond, detalle) {
       const avAd = await AD.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
       chequear("al admin le llega el mensaje en sus novedades", /te mandó un mensaje/.test(avAd) && /prueba de mensaje/.test(avAd), avAd);
       await AD.evaluate(() => { cerrarAvisos(); abrirMensajes(null); });
+      const filasAd = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .chat-row")].map(e => e.innerText));
+      chequear("☰ → Mensajes: una charla por persona, con los sin contestar", filasAd.length === 1 && /2/.test(filasAd[0]) && /Segundo mensaje/.test(filasAd[0]), filasAd);
+      await AD.click("#msgLista .chat-row"); await wait(200);
+      chequear("al tocarla se abre su charla, con \"‹ Todas las charlas\"", await AD.evaluate(() => !!document.querySelector("#msgLista .msg-volver")));
       const ordenAd = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
       chequear("al admin también: lo más nuevo abajo", ordenAd.length === 2 && ordenAd[1] === "Segundo mensaje", ordenAd);
       await AD.fill("#msgLista textarea", "Recibido, gracias");
@@ -479,6 +483,9 @@ function chequear(nombre, cond, detalle) {
       chequear("se abre la charla con esa persona (sin los mensajes de otros)", !charla.some(t => /prueba de mensaje|Segundo mensaje/.test(t)), charla);
       await AD.fill("#msgTxt", "Hola B, te escribo yo"); await AD.click("#msgEnviar"); await wait(1200);
       await AD.evaluate(() => closePersonCalendar());
+      const filas2 = await AD.evaluate(() => { document.querySelector("#msgLista .msg-volver").click();
+        return [...document.querySelectorAll("#msgLista .chat-row")].map(e => e.innerText); });
+      chequear("\"‹ Todas las charlas\" vuelve a la lista: la más reciente arriba", filas2.length === 2 && /te escribo yo/.test(filas2[0]), filas2);
       const deAd = Object.values(be.st["mensajes_" + APP]).find(m => m.de === "admin") || {};
       chequear("el admin le escribe primero a un empleado", deAd.id === s.idb && deAd.txt === "Hola B, te escribo yo" && deAd.name === nomB, deAd);
       chequear("ese mensaje no le figura al admin como \"sin contestar\"", !(await AD.evaluate(() => /sin contestar/.test(document.getElementById("btnMensajesAdm").textContent) &&

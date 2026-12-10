@@ -414,6 +414,8 @@
     .msg-item .msg-resp b { display: block; font-size: 0.72rem; color: #15803d; }
     .msg-item .msg-sin { margin-top: 5px; font-size: 0.75rem; color: #94a3b8; font-style: italic; }
     .msg-item textarea, #msgTxt { width: 100%; box-sizing: border-box; min-height: 64px; margin-top: 7px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 16px; resize: vertical; } /* 16px: con menos, el iPhone agranda la pantalla al escribir */
+    .msg-charlas { display: flex; flex-direction: column; gap: 6px; }
+    .msg-volver { align-self: flex-start; border: 0; background: none; color: #0f766e; font: inherit; font-weight: 700; font-size: 0.85rem; padding: 2px 0 4px; cursor: pointer; }
     .msg-acc { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
     .msg-acc button, #msgEnviar { border: 0; border-radius: 8px; padding: 8px 12px; font: inherit; font-weight: 700; font-size: 0.82rem; cursor: pointer; background: #0f766e; color: #fff; }
     .msg-acc button.msg-borrar { background: #e2e8f0; color: #475569; }
@@ -9871,7 +9873,7 @@
       document.getElementById("msgAyuda").textContent = !admin
         ? "Lo lee solo el administrador. Su respuesta te llega en las novedades de la app."
         : msgPara ? "Lo que le escribas le llega en las novedades de la app."
-        : "Contestá desde acá. Para escribirle primero a alguien, abrí su almanaque y tocá ✉.";
+        : "Cada persona tiene su charla, la más reciente arriba. Tocala para verla y contestar. Para escribirle primero a alguien, abrí su almanaque y tocá ✉.";
       document.getElementById("msgNuevo").hidden = admin && !msgPara;
       document.getElementById("msgTxt").placeholder = admin ? "Escribile a " + (msgPara ? msgPara.name : "") + "…" : "Escribile al administrador…";
       document.getElementById("mensajeOverlay").classList.add("open");
@@ -9900,8 +9902,11 @@
       const bm = document.getElementById("btnMensajesAdm");
       if (bm) { const n = Object.values(msgDocs).filter(sinResp).length; bm.textContent = "✉ Mensajes" + (n ? " (" + n + " sin contestar)" : ""); }
       if (!document.getElementById("mensajeOverlay").classList.contains("open")) return;
+      // El admin sin persona elegida: una charla por persona, como WhatsApp (a pedido de Guillermo, 10/12)
+      if (admin && !msgPara) return renderCharlasAdm(lista);
       if (!todos.length) {
-        lista.innerHTML = admin && !msgPara ? '<div class="msg-sin">Todavía no hay mensajes.</div>' : "";
+        lista.innerHTML = "";
+        if (admin) volverACharlas(lista);
         return;
       }
       // Lo que el admin estaba escribiendo no se pierde si llega otro mensaje mientras tanto
@@ -9909,13 +9914,14 @@
       let foco = null;
       lista.querySelectorAll("textarea[data-k]").forEach(t => { if (t.value) escrito[t.dataset.k] = t.value; if (t === document.activeElement) foco = t.dataset.k; });
       lista.innerHTML = "";
+      if (admin) volverACharlas(lista);
       todos.forEach(m => {
         const div = document.createElement("div");
         div.className = "msg-item" + (sinResp(m) ? " msg-pend" : "") + (m.de === "admin" ? " msg-admin" : "");
         // Mensaje que el admin escribió primero
-        if (m.de === "admin") div.innerHTML = '<div class="msg-meta">' + (admin ? "Vos → " + escH(m.name || "") + " · " + escH(m.id) : "El administrador") +
+        if (m.de === "admin") div.innerHTML = '<div class="msg-meta">' + (admin ? "Vos" : "El administrador") +
           " · " + msgFecha(m.t) + '</div><div class="msg-txt">' + escH(m.txt) + "</div>";
-        else div.innerHTML = '<div class="msg-meta">' + (admin ? escH(m.name || "") + " · " + escH(m.id) + " · " : "Vos · ") + msgFecha(m.t) + "</div>" +
+        else div.innerHTML = '<div class="msg-meta">' + (admin ? escH(m.name || "") + " · " : "Vos · ") + msgFecha(m.t) + "</div>" +
           '<div class="msg-txt">' + escH(m.txt) + "</div>" +
           (m.resp && m.resp.txt
             ? '<div class="msg-resp"><b>' + (admin ? "Contestaste" : "El administrador") + " · " + msgFecha(m.resp.t) + "</b>" + escH(m.resp.txt) + "</div>"
@@ -9952,6 +9958,52 @@
         const caja = document.querySelector("#mensajeOverlay .palette-modal");
         if (caja) caja.scrollTop = caja.scrollHeight;
       }
+    }
+    // ---- Lista de charlas del admin: una fila por persona, la más reciente arriba ----
+    function charlasAdm() {
+      const g = {};
+      Object.keys(msgDocs).forEach(k => {
+        const m = msgDocs[k];
+        if (!m || !m.id) return;
+        const id = String(m.id);
+        const c = g[id] || (g[id] = { id, name: "", ult: null, n: 0 });
+        if (m.name) c.name = m.name;
+        if (m.de !== "admin" && !(m.resp && m.resp.txt)) c.n++;
+        const cand = [{ t: m.t || 0, txt: (m.de === "admin" ? "Vos: " : "") + (m.txt || "") }];
+        if (m.resp && m.resp.txt) cand.push({ t: m.resp.t || 0, txt: "Vos: " + m.resp.txt });
+        cand.forEach(x => { if (!c.ult || x.t > c.ult.t) c.ult = x; });
+      });
+      return Object.values(g).map(c => {
+        const per = people.find(p => String(p.id) === c.id);
+        if (per && per.name) c.name = per.name;
+        if (!c.name) c.name = c.id;
+        return c;
+      }).sort((a, b) => (b.ult ? b.ult.t : 0) - (a.ult ? a.ult.t : 0));
+    }
+    function renderCharlasAdm(lista) {
+      const cs = charlasAdm();
+      lista.innerHTML = cs.length ? '<div class="msg-charlas"></div>' : '<div class="msg-sin">Todavía no hay mensajes.</div>';
+      const cont = lista.firstChild;
+      cs.forEach(c => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "chat-row" + (c.n ? " chat-adm" : "");
+        b.innerHTML = '<div><div class="chat-nom"></div><div class="chat-ult"></div></div>' + (c.n ? '<span class="chat-n">' + c.n + "</span>" : "");
+        b.querySelector(".chat-nom").textContent = c.name + " · " + c.id;
+        b.querySelector(".chat-ult").textContent = (c.ult ? c.ult.txt + " · " + msgFecha(c.ult.t) : "");
+        b.addEventListener("click", () => abrirMensajes({ id: c.id, name: c.name }));
+        cont.appendChild(b);
+      });
+      if (msgAbajo !== "lista") {
+        msgAbajo = "lista";
+        const caja = document.querySelector("#mensajeOverlay .palette-modal");
+        if (caja) caja.scrollTop = 0;
+      }
+    }
+    function volverACharlas(lista) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "msg-volver"; b.textContent = "‹ Todas las charlas";
+      b.addEventListener("click", () => abrirMensajes(null));
+      lista.appendChild(b);
     }
     function errMensaje(err) {
       return err && err.code === "permission-denied"

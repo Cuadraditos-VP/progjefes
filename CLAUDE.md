@@ -174,7 +174,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   contesta (`resp = {txt, t}`, `contestarMensaje`) o borra. La respuesta le llega al empleado como aviso (tipo `m`).
   El admin también le escribe primero a alguien: en el almanaque de cualquiera ve el ✉, que abre la charla con esa persona
   (`abrirMensajes(para)`, `msgPara`, `enviarMensajeAdmin`; a pedido de Guillermo, en lugar de un "Mensaje nuevo" con buscador). En ☰ → ✉ Mensajes
-  están todos, sin cuadro para escribir; "Contestar" en las novedades abre la charla de esa persona. Doc con `de: "admin"`, sin `uid`;
+  cada persona tiene **su charla** (como WhatsApp, a pedido de Guillermo, 10/12): una fila por persona, la más reciente arriba, con globito rojo de los sin contestar (`renderCharlasAdm`, `charlasAdm`); al tocarla se abre su charla para contestar o escribir, con "‹ Todas las charlas" para volver (`volverACharlas`); "Contestar" en las novedades abre la charla de esa persona. Doc con `de: "admin"`, sin `uid`;
   al empleado le llega "El administrador te escribió", no cuenta como "sin contestar".
   Reglas: `REGLAS-FIREBASE-MENSAJES.md`. El Firebase falso de las pruebas ahora recibe el filtro de la consulta (`filtro` en `__fbCanRead`).
   **Charlas entre compañeros** (a pedido de Guillermo, 3/12): para el usuario, el ✉ ya no está en su propio almanaque sino en el de cada

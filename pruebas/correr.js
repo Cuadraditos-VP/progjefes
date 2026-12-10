@@ -460,15 +460,20 @@ function chequear(nombre, cond, detalle) {
       chequear("al tocarla se abre su charla, con \"‹ Todas las charlas\"", await AD.evaluate(() => !!document.querySelector("#msgLista .msg-volver")));
       const ordenAd = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
       chequear("al admin también: lo más nuevo abajo", ordenAd.length === 2 && ordenAd[1] === "Segundo mensaje", ordenAd);
-      await AD.fill("#msgLista textarea", "Recibido, gracias");
+      chequear("globitos: lo de A a la izquierda, sin contestar marcado", await AD.evaluate(() =>
+        document.querySelectorAll("#msgLista .msg-globo.msg-suya.msg-pend").length === 2 && !document.querySelector("#msgLista .msg-mia")));
+      await AD.fill("#msgTxt", "Recibido, gracias");
       chequear("si llega otro mensaje mientras contesta, no se le borra lo escrito",
-        await AD.evaluate(() => { renderMensajes(); return document.querySelector("#msgLista textarea").value === "Recibido, gracias"; }));
-      await AD.click("#msgLista .msg-acc button:not(.msg-borrar)"); await wait(1200);
-      const primero = Object.values(be.st["mensajes_" + APP]).sort((a, b) => a.t - b.t)[0] || {};
-      chequear("el admin contesta", (primero.resp || {}).txt === "Recibido, gracias", primero);
+        await AD.evaluate(() => { renderMensajes(); return document.getElementById("msgTxt").value === "Recibido, gracias"; }));
+      await AD.click("#msgEnviar"); await wait(1200);
+      const ordenados = Object.values(be.st["mensajes_" + APP]).sort((a, b) => a.t - b.t);
+      const primero = ordenados[0] || {};
+      chequear("el admin contesta desde abajo: quedan contestados los dos", (primero.resp || {}).txt === "Recibido, gracias" && ordenados.every(m => (m.resp || {}).txt), ordenados);
+      chequear("la respuesta sale una sola vez, a la derecha", await AD.evaluate(() =>
+        [...document.querySelectorAll("#msgLista .msg-mia .msg-txt")].map(e => e.textContent).join("|") === "Recibido, gracias"));
       await AD.evaluate(() => document.getElementById("closeMensaje").click());
       const avA = await A.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
-      chequear("a A le llega la respuesta", /te contestó/.test(avA) && /Recibido, gracias/.test(avA), avA);
+      chequear("a A le llega la respuesta (un solo aviso)", (avA.match(/te contestó/g) || []).length === 1 && /Recibido, gracias/.test(avA), avA);
       await A.evaluate(() => cerrarAvisos());
       const k = Object.keys(be.st["mensajes_" + APP]).sort()[0];
       const aEdita = await A.evaluate(k => fbDb.collection(MSG_COLLECTION).doc(k).update({ resp: { txt: "falso", t: 1 } }).then(() => "ok", e => e.code), k);

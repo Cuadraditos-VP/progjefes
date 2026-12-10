@@ -2305,6 +2305,27 @@ function chequear(nombre, cond, detalle) {
       await C.close();
     }
 
+    console.log("\nAjustes del mes en el archivo del mes (días en gris y grupos, sin cambiar la app)");
+    {
+      const AJ = await be.celular(browser, URL, "uAjustes", "guillermo.nemaric@gmail.com", errores);
+      await wait(2500);
+      const M2 = be.mesDePrueba(2);
+      const subir = async obj => { await AJ.setInputFiles("#importJsonFile", { name: "mes.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(obj)) }); await wait(2500); };
+      await subir(Object.assign({}, M2, { version: undefined, diasCerrados: [3, 4], grupos: [{ name: "Grupo 1", count: 5 }, { name: "Grupo 2", count: 11 }] }));
+      const doc = (be.st[TURNOS] || {})[M2.mes] || {};
+      chequear("al subir un mes nuevo, los ajustes quedan guardados con el mes", JSON.stringify(doc.diasCerrados) === "[3,4]" && Array.isArray(doc.grupos), { dc: doc.diasCerrados, g: doc.grupos });
+      const ver = () => AJ.evaluate(() => ({ mes: currentMes, gris: [esDiaCerrado(2), esDiaCerrado(3), esDiaCerrado(4)],
+        g1: typeof groupSplit === "function" ? groupSplit() : GROUPS[0].count }));
+      const v1 = await ver();
+      chequear("la app los toma: el 3 y el 4 en gris, el 5 no", v1.mes === M2.mes && v1.gris.join() === "true,true,false", v1);
+      chequear("y el primer grupo con la cantidad del archivo", v1.g1 === 5, v1);
+      await subir(Object.assign({}, M2, { version: undefined, diasCerrados: [5] }));
+      const doc2 = (be.st[TURNOS] || {})[M2.mes] || {};
+      const v2 = await ver();
+      chequear("si se vuelve a subir el mes con otros días en gris, cambian", JSON.stringify(doc2.diasCerrados) === "[5]" && v2.gris.join() === "false,false,true", { dc: doc2.diasCerrados, v2 });
+      await AJ.close();
+    }
+
     console.log("");
     chequear("sin errores de JavaScript en las páginas", !errores.length, errores);
   } catch (e) {

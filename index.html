@@ -3807,6 +3807,7 @@
 
     // Turnos que cambió el admin y todavía no publicó (programación oficial + sus cambios)
     function turnosAPublicar() {
+      const times = loadEditTimes(currentMes);
       const codes = people.map((p, i) => (ORIGINAL_CODES[i] || []).slice());
       const cambiados = [];
       Object.keys(editsMap).forEach(k => {
@@ -3815,7 +3816,14 @@
         const c = editsMap[k] || "";
         // Igual a lo oficial: no hay nada que publicar, salvo que el dueño haya publicado otra cosa en su fila
         // (volverlo a lo oficial a mano reemplaza lo del dueño; a pedido de Guillermo, 4/12)
-        if (c === (codes[pi][di] || "")) { const pub = propCode(currentMes, people[pi].id, di); if (pub == null || pub === normCode(c)) return; }
+        if (c === (codes[pi][di] || "")) {
+          const pub = propCode(currentMes, people[pi].id, di);
+          if (pub == null || pub === normCode(c)) return;
+          // Solo si lo tocó después de que el dueño publicó: un cambio viejo que quedó en este aparato
+          // no reemplaza lo que el dueño publicó más tarde (caso Itatí, 10/12)
+          const pd = propDe(currentMes, people[pi].id), tProp = Number(pd && pd.t && pd.t["d" + di]) || 0;
+          if ((Number(times[people[pi].id + ":" + di]) || 0) <= tProp) return;
+        }
         codes[pi][di] = c;
         cambiados.push(people[pi].id + ":" + di);
       });

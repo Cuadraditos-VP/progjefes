@@ -4439,6 +4439,11 @@
       sel.style.display = noms.length ? "" : "none";
       renderHistorial();
     }
+    // Texto corto del historial (a pedido de Guillermo, 10/12): también arregla los renglones ya guardados.
+    function histTexto(txt) {
+      return String(txt || "").replace(/^Publicó a mano: /, "")
+        .replace(/^Pasó a lo oficial el cambio (?:Nº (\d+) |acordado )del (.+?) entre .+? \((.*)\)$/, (m, n, d, l) => "Pasó el cambio " + (n ? "Nº " + n + ": " : "del ") + d + " (" + l + ")");
+    }
     function renderHistorial() {
       const list = document.getElementById("histList"), quien = document.getElementById("histPersona").value;
       const items = histDocs.filter(h => !quien || String(h.op) === quien);
@@ -4450,7 +4455,7 @@
         const dd = DIAS[f.getDay()] + " " + f.getDate() + "/" + (f.getMonth() + 1) + "/" + f.getFullYear();
         if (dd !== dia) { dia = dd; html += '<div class="hist-dia">' + dd + '</div>'; }
         html += '<div class="hist-row">' + String(f.getHours()).padStart(2, "0") + ":" + String(f.getMinutes()).padStart(2, "0") +
-          " · <b>" + escH(h.op || "?") + "</b> · " + (HIST_ICONO[h.tipo] || "•") + " " + escH(h.txt || "") +
+          " · <b>" + escH(h.op || "?") + "</b> · " + (HIST_ICONO[h.tipo] || "•") + " " + escH(histTexto(h.txt)) +
           (h.pc ? "<br><small>PC: " + escH(h.pc) + "</small>" : "") +
           '<button type="button" class="hist-borrar" data-id="' + escH(h._id || "") + '" title="Borrar este renglón">🗑</button></div>';
       });
@@ -4532,7 +4537,7 @@
       btn.disabled = true; btn.textContent = "Publicando…";
       try {
         await publicarCeldas([{ id: p.id, di, code }], false);
-        if (soyDivision()) regDiv("publica", "Publicó a mano: " + p.name + " el " + (di + 1) + ": " + (((ORIGINAL_CODES[pi] || [])[di]) || "vacío") + " → " + (code || "vacío"));
+        if (soyDivision()) regDiv("publica", p.name + " el " + (di + 1) + ": " + (((ORIGINAL_CODES[pi] || [])[di]) || "vacío") + " → " + (code || "vacío"));
         btn.textContent = "✓ Publicado";
         setTimeout(() => { if (shiftOverlay.classList.contains("open") && shiftPersonIdx === pi && shiftDayIdx === di) closeShiftPicker(); }, 700);
       } catch (err) {
@@ -4582,7 +4587,7 @@
         if (cambios.length) {
           await publicarCeldas(cambios, false);
           borrSacar(currentMes, cambios, false);
-          regDiv("publica", "Publicó a mano: " + lineas.map(x => x.replace(/^• /, "")).join("; "));
+          regDiv("publica", lineas.map(x => x.replace(/^• /, "")).join("; "));
           choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
         }
         if (cols.length) {
@@ -5045,7 +5050,7 @@
         await publicarCeldas(cambios, false);
         if (soyDivision()) {
           borrSacar(currentMes, cambios, false);
-          regDiv("publica", "Publicó a mano: " + p.name + " el " + (di + 1) + ": " + (antes || "vacío") + " → " + (code || "vacío"));
+          regDiv("publica", p.name + " el " + (di + 1) + ": " + (antes || "vacío") + " → " + (code || "vacío"));
         }
         choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
         btn.textContent = "✓ Publicado";
@@ -7913,7 +7918,7 @@
         await publicarCeldas(cambios.map(c => ({ id: String(c.id), di: c.di, code: c.code })), 2,
           tx => tx.update(fbDb.collection(PED_COLLECTION).doc(k), adm ? { pasado: true } : { pasado: true, pasadoPor: nom }));
         choques.forEach(c => descartarPropio(currentMes, String(c.id), c.di, true));
-        regDiv("pasa", "Pasó a lo oficial el cambio " + (a.num ? "Nº " + a.num + " " : "acordado ") + "del " + diaMesTxt(a.dia) + " entre " + a.name + " y " + a.con.name + " (" + lineas.map(x => x.replace(/^• /, "")).join("; ") + ")");
+        regDiv("pasa", "Pasó el cambio " + (a.num ? "Nº " + a.num + ": " : "del ") + diaMesTxt(a.dia) + " (" + lineas.map(x => x.replace(/^• /, "")).join("; ") + ")");
         showShareToast("Listo: el cambio pasó a lo oficial.");
       } catch (err) {
         a.pasado = prevPasado; if (!adm || !prevPasado) delete a.pasadoPor;

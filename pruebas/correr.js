@@ -1810,7 +1810,7 @@ function chequear(nombre, cond, detalle) {
           document.getElementById("histPersona").value = "OPERADOR, DOS"; renderHistorial();
           r.filtrado = document.getElementById("histList").innerText;
           document.getElementById("closeHist").click(); document.getElementById("closeCelulares").click(); return r; });
-        chequear("el admin ve el historial y lo puede filtrar por persona", /OPERADOR, UNO/.test(hv.txt) && /Publicó a mano/.test(hv.txt) && /Se cerró sola/.test(hv.txt) &&
+        chequear("el admin ve el historial y lo puede filtrar por persona", /OPERADOR, UNO/.test(hv.txt) && !/Publicó a mano/.test(hv.txt) && /Se cerró sola/.test(hv.txt) &&
           hv.ops.includes("OPERADOR, DOS") && !/OPERADOR, UNO/.test(hv.filtrado) && /Cerró la sesión/.test(hv.filtrado), hv);
         if (html.includes("hist-borrar")) {
           const hb = await AD.evaluate(async () => { document.getElementById("btnCelulares").click(); await abrirHistorial();

@@ -7237,9 +7237,14 @@
           if (te <= tf || c === oc) return;
           const per = people.find(x => String(x.id) === String(d.id));
           const nom = (per && per.name) || d.name || d.id;
+          // Quién dejó ese turno en lo oficial: el admin o alguien de la División (antes decía siempre "vos")
+          const fbm = docMesOficial(d.mes), ppx = fbm && fbm.publicadoPor && fbm.publicadoPor[d.id + ":" + di];
+          const quien = ppx && !ppx.adm && ppx.n
+            ? "<b>" + escH(ppx.n) + "</b> (División) había " + (ppx.a === 2 || ppx.a === 3 ? "avalado" : ppx.a ? "autorizado" : "publicado")
+            : "vos habías publicado";
           out.push({ k: "a:" + k + ":" + dk + ":" + te, tipo: "a", t: te,
             txt: "<b>" + escH(nom) + "</b> cambió en su fila el " + fechaAviso(d.mes, di + 1) + ": puso " + (escH(c) || "vacío") +
-              " donde vos habías publicado " + (escH(oc) || "vacío") + ". Si no corresponde, tocá esa celda en A y descartalo." });
+              " donde " + quien + " " + (escH(oc) || "vacío") + ". Si no corresponde, tocá esa celda en A y descartalo." });
         });
       });
       return out;

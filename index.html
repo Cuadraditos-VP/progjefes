@@ -5663,7 +5663,17 @@
     function pedDocId(mes, id, di) { return mes + "_" + id + "_" + (di + 1); }
     function pedidoDe(id, di) {
       const d = pedidosDocs[pedDocId(currentMes, id, di)];
-      return d && d.quiere && !cerrado(d) && !pedidoVencido(d) ? d : null;
+      if (!(d && d.quiere && !cerrado(d) && !pedidoVencido(d))) return null;
+      // Los francos ofrecidos que ya pasaron no se ofrecen más (a pedido de Guillermo, 11/12)
+      const fv = francosVigentes(d);
+      return fv && fv.length !== d.francos.length ? Object.assign({}, d, { francos: fv }) : d;
+    }
+    // Días de franco ofrecidos que todavía no llegaron (hoy ya cuenta como pasado); null si el pedido no ofrece francos
+    function francosVigentes(d) {
+      const m = /^(\d{4})-(\d{2})$/.exec(String(d && d.mes || ""));
+      if (!m || !Array.isArray(d.francos)) return null;
+      const h = hoyFecha(), hoy0 = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+      return d.francos.filter(n => new Date(+m[1], +m[2] - 1, +n) > hoy0);
     }
     // Acordado entre dos, o autorizado por la División sin contraparte
     function cerrado(d) { return !!d && (d.estado === "acordado" || d.estado === "autorizado"); }
@@ -5674,7 +5684,10 @@
       const m = /^(\d{4})-(\d{2})$/.exec(String(d && d.mes || ""));
       if (!m || !d.dia) return false;
       const h = hoyFecha();
-      return new Date(+m[1], +m[2] - 1, +d.dia) <= new Date(h.getFullYear(), h.getMonth(), h.getDate()) || pedidoColgado(d);
+      if (new Date(+m[1], +m[2] - 1, +d.dia) <= new Date(h.getFullYear(), h.getMonth(), h.getDate())) return true;
+      // Solo buscaba franco y ya pasaron todos los francos que ofrecía: no le queda nada para ofrecer
+      if (!cerrado(d) && Array.isArray(d.francos) && d.francos.length && !turnosDe(d).length && !francosVigentes(d).length) return true;
+      return pedidoColgado(d);
     }
     // Pedido colgado (caso Sattler): el dueño cambió a mano su turno de ese día DESPUÉS de pedir y ya no tiene
     // lo que ofrecía (con una versión vieja de la app, que no lo quitaba sola). No se muestra más, como un vencido,

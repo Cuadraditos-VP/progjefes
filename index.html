@@ -1642,10 +1642,13 @@
     .bc-day.sel { box-shadow: 0 0 0 3px #1e293b; z-index: 1; }
     #bancoLeyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 8px 0 4px; font-size: 0.68rem; color: #64748b; font-weight: 600; }
     #bancoLeyenda span { display: inline-flex; align-items: center; gap: 4px; }
-    #bancoLeyenda i { display: inline-block; font-style: normal; }
-    #bancoLeyenda .lg-n { min-width: 16px; height: 16px; border-radius: 8px; background: #ea580c; color: #fff; font-size: 0.6rem; font-weight: 900; text-align: center; line-height: 16px; }
-    #bancoLeyenda .lg-v { width: 14px; height: 14px; border: 3px solid #16a34a; border-radius: 4px; box-sizing: border-box; background: #f0fdf4; }
-    #bancoLeyenda .lg-e { color: #ea580c; }
+    /* Leyenda: cada marca va dentro de un diita en miniatura, gris clarito: se ve como ejemplo, no como botón */
+    #bancoLeyenda i { position: relative; display: inline-flex; align-items: flex-end; justify-content: center; font-style: normal;
+      width: 18px; height: 22px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; padding-bottom: 3px; opacity: .8; }
+    #bancoLeyenda i::before { content: ""; position: absolute; top: 3px; left: 3px; width: 5px; height: 2px; border-radius: 1px; background: #cbd5e1; }
+    #bancoLeyenda .lg-n b { width: 9px; height: 9px; border-radius: 5px; background: #ea580c; }
+    #bancoLeyenda .lg-v { border: 2px solid #16a34a; background: #f0fdf4; }
+    #bancoLeyenda .lg-e b { position: absolute; top: 1px; right: 2px; font-size: 0.5rem; color: #ea580c; line-height: 1; font-weight: 400; }
     #bancoDia { margin-top: 10px; padding-top: 10px; border-top: 1px solid #cbd5e1; }
     #bancoDia .bd-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
     #bancoDia .bd-fecha { font-size: 1rem; font-weight: 800; color: #1e293b; }
@@ -1888,7 +1891,7 @@
         </div>
       </div>
       <div class="cal-grid" id="bancoCal"></div>
-      <div id="bancoLeyenda"><span><i class="lg-n">3</i>propuestas</span><span><i class="lg-v"></i>te sirve</span><span><i class="lg-e">★</i>tu pedido</span></div>
+      <div id="bancoLeyenda"><span><i class="lg-n"><b></b></i>propuestas</span><span><i class="lg-v"></i>te sirve</span><span><i class="lg-e"><b>★</b></i>tu pedido</span></div>
       <div id="bancoDia"></div>
     </div>
     </div>

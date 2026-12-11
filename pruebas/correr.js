@@ -1070,6 +1070,23 @@ function chequear(nombre, cond, detalle) {
       return r;
     });
     chequear("el admin sí puede cargar un cambio de palabra para hoy (los días pasados no)", hoyAd.hoyAbierto && hoyAd.ayerGris && hoyAd.palabra, hoyAd);
+    // Franco ofrecido que ya pasó (a pedido de Guillermo, 11/12): no se ofrece más; si solo buscaba franco, el pedido desaparece
+    const frVen = await A.evaluate(() => {
+      const h = hoyFecha(); window.__HOY = new Date(MES.y, MES.m - 1, 11, 12).getTime();   // hoy = día 11
+      const p = people[people.length - 1], pi = people.length - 1;
+      const k1 = pedDocId(currentMes, p.id, 14), k2 = pedDocId(currentMes, p.id, 19);
+      const base = { mes: currentMes, id: String(p.id), name: p.name, quiere: "T", ofrece: "N", tipo: "turno", t: Date.now() };
+      pedidosDocs[k1] = Object.assign({}, base, { dia: 15, acepta: ["F"], francos: [11] });          // solo franco, ya pasó
+      pedidosDocs[k2] = Object.assign({}, base, { dia: 20, acepta: ["F", "T"], francos: [11, 25] }); // le queda el 25 y la T
+      rebuildPedidos();
+      const r = { soloFranco: !!pedidoDe(p.id, 14), ref11: refDia(pi, 10), ref25: refDia(pi, 24),
+        francos: (pedidoDe(p.id, 19) || {}).francos, prop11: propuestasDelDia(10).filter(x => x.pi === pi).length };
+      delete pedidosDocs[k1]; delete pedidosDocs[k2];
+      window.__HOY = h.getTime(); rebuildPedidos();
+      return r;
+    });
+    chequear("un franco ofrecido que ya pasó no se ofrece más (y si era lo único, el pedido desaparece)",
+      !frVen.soloFranco && frVen.ref11 == null && frVen.ref25 === 19 && JSON.stringify(frVen.francos) === "[25]" && frVen.prop11 === 0, frVen);
     // Flechitas del teclado en el banco: → un día, ↓ una semana, ← no pasa a los días grises
     const flechas = await A.evaluate(() => {
       const h = hoyFecha(); window.__HOY = new Date(MES.y, MES.m - 1, 4, 12).getTime();   // hoy = día 4: 1..4 grises

@@ -208,6 +208,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
 - **Vista de un día en la PC** (a pedido de Guillermo, 6/12): al tocar un día (la vista con "Ver mes"), en pantallas anchas (≥760px) la lista
   se reparte en las columnas que hagan falta para verla entera sin bajar, hasta las que entren a lo ancho (`repartirDia`, clase `dia-cols`,
   columnas extra `.dia-extra`; se rehace al cambiar el tamaño de la ventana). En el celular sigue en una sola columna.
+  **Programados por turno** (a pedido de Guillermo, 12/12): a la derecha de las columnas, un cuadrito "Programados" con cuántos hay
+  en cada turno ese día (con su color), "Trabajan" = el total, y en gris los que no trabajan (`ponerResumenDia`, `#diaResumen`, clase
+  `con-resumen`; lo pone `repartirDia`). Solo en la PC (≥760px).
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"
   (o "Ver mi pedido…"), que abre `openPedido` de ese día (`shiftPedir`).
   Ese cuadro, el almanaque individual y el banco de cambios se cierran arrastrándolos con el dedo hacia arriba (`deslizarParaCerrar(overlayId, cerrar)`,

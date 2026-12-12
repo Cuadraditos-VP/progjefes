@@ -1085,6 +1085,18 @@
       box-sizing: border-box;
     }
     #daySplit.dia-cols .day-pane { flex: 1 1 0; max-width: 420px; }
+    /* Resumen de la derecha: cuántos hay en cada turno ese día (ponerResumenDia) */
+    body.day-view #daySplit.con-resumen { display: flex !important; flex-direction: row; align-items: flex-start; justify-content: center; gap: 14px; }
+    #daySplit.con-resumen:not(.dia-cols) .day-pane:first-child { flex: 1 1 auto; margin: 0; }
+    #daySplit.con-resumen > .day-pane:nth-last-child(2) { display: none !important; }   /* la segunda de siempre (vacía), ahora antes del resumen */
+    #diaResumen { flex: 0 0 auto; width: 118px; position: sticky; top: 0; border: 1px solid var(--border); border-radius: 10px;
+      background: #fff; padding: 6px 8px 8px; font-size: 0.85rem; box-sizing: border-box; }
+    #diaResumen .dr-tit { font-weight: 700; font-size: 0.75rem; text-align: center; color: #475569; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .03em; }
+    #diaResumen .dr-fila { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 3px 0; }
+    #diaResumen .dr-cod { min-width: 46px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); text-align: center; border-radius: 4px; padding: 2px 4px; font-weight: 600; font-size: 0.78rem; }
+    #diaResumen .dr-fila b { min-width: 22px; text-align: right; }
+    #diaResumen .dr-total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 5px; font-weight: 600; }
+    #diaResumen .dr-no { margin-top: 8px; opacity: .6; }
     body.day-view #daySplit.dia-cols .day-table tbody td:not(.sticky-col):not(.sticky-col-2),
     body.day-view #daySplit.dia-cols .day-table thead th:not(.sticky-col):not(.sticky-col-2) {
       width: 110px !important;
@@ -2882,6 +2894,44 @@
     // reparte en las columnas que hagan falta (las que entren a lo ancho) para verla entera sin bajar.
     // En el celular queda en una columna.
     function repartirDia() {
+      const viejo = document.getElementById("diaResumen");
+      if (viejo) viejo.remove();
+      daySplit.classList.remove("con-resumen");
+      repartirDiaCols();
+      ponerResumenDia();
+    }
+    // Vista de un día en la PC (a pedido de Guillermo, 12/12): a la derecha de las columnas, cuántos hay programados
+    // en cada turno ese día, el total que trabaja y abajo, en gris, los que no. Con el filtro Tarde / Noche (solo cajeros),
+    // solo los turnos de lo filtrado.
+    function ponerResumenDia() {
+      if (selectedDay === null || window.innerWidth < 760 || !people.length) return;
+      const filtro = (typeof FILTRO_DIA !== "undefined" && typeof filtroDia !== "undefined" && filtroDia) ? FILTRO_DIA[filtroDia] : null;
+      const cuenta = {};
+      people.forEach((p, pi) => {
+        const c = normCode((codesFor(pi) || [])[selectedDay] || "");
+        if (c && (!filtro || filtro.includes(c))) cuenta[c] = (cuenta[c] || 0) + 1;
+      });
+      const orden = c => { const i = DAY_VIEW_ORDER.indexOf(c); return i < 0 ? 99 : i; };
+      const cods = Object.keys(cuenta).sort((a, b) => orden(a) - orden(b) || a.localeCompare(b));
+      const si = cods.filter(trabaja), no = cods.filter(c => !trabaja(c));
+      if (!cods.length) return;
+      const letras = typeof textMap !== "undefined" ? textMap : {};
+      const fila = c => {
+        const bg = colorMap[c] || "#e5e7eb";
+        const txt = c !== "LIC" && letras[c] ? letras[c] : c;
+        return `<div class="dr-fila"><span class="dr-cod" style="background:${bg};color:${fgFor(c, bg)}">${escHtmlRes(txt)}</span><b>${cuenta[c]}</b></div>`;
+      };
+      const total = si.reduce((n, c) => n + cuenta[c], 0);
+      const box = document.createElement("div");
+      box.id = "diaResumen";
+      box.innerHTML = `<div class="dr-tit">Programados</div>` + si.map(fila).join("") +
+        `<div class="dr-fila dr-total"><span>Trabajan</span><b>${total}</b></div>` +
+        (no.length ? `<div class="dr-no">` + no.map(fila).join("") + `</div>` : "");
+      daySplit.appendChild(box);
+      daySplit.classList.add("con-resumen");
+    }
+    function escHtmlRes(t) { return String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]); }
+    function repartirDiaCols() {
       const extras = [...daySplit.querySelectorAll(".day-pane.dia-extra")];
       extras.forEach(pane => {             // primero vuelve todo a la primera columna
         pane.querySelectorAll("tbody tr").forEach(tr => dayBody1.appendChild(tr));
@@ -2898,7 +2948,7 @@
       const altoDisp = daySplit.clientHeight - altoHead - 4;
       if (altoDisp <= altoFila) { daySplit.classList.remove("dia-cols"); return; }
       const entran = Math.max(1, Math.floor(altoDisp / altoFila));
-      const maxCols = Math.max(1, Math.floor(daySplit.clientWidth / 290));
+      const maxCols = Math.max(1, Math.floor((daySplit.clientWidth - 150) / 290))   // deja lugar al resumen de la derecha;
       const cols = Math.min(maxCols, Math.ceil(filas.length / entran));
       if (cols < 2) { daySplit.classList.remove("dia-cols"); return; }
       const porCol = Math.ceil(filas.length / cols);

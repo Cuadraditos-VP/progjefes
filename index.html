@@ -2915,10 +2915,9 @@
       const cods = Object.keys(cuenta).sort((a, b) => orden(a) - orden(b) || a.localeCompare(b));
       const si = cods.filter(trabaja), no = cods.filter(c => !trabaja(c));
       if (!cods.length) return;
-      const letras = typeof textMap !== "undefined" ? textMap : {};
       const fila = c => {
         const bg = colorMap[c] || "#e5e7eb";
-        const txt = c !== "LIC" && letras[c] ? letras[c] : c;
+        const txt = c;
         return `<div class="dr-fila"><span class="dr-cod" style="background:${bg};color:${fgFor(c, bg)}">${escHtmlRes(txt)}</span><b>${cuenta[c]}</b></div>`;
       };
       const total = si.reduce((n, c) => n + cuenta[c], 0);

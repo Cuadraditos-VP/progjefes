@@ -193,6 +193,14 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   inicial, arriba dice "Turno inicial: X · ahora: Y" (`shiftIni`, compara `INITIAL_CODES` con `codesFor`).
   En la vista D, si la celda está en verde (publicada), abajo agrega "Avalado por …" (`avaladoPor`, de `publicadoPor`; a pedido de
   Guillermo, 4/12): "el administrador", o el nombre de quién de la División (lo ven la División y el admin: ya no hay PC compartida, cada uno es División con su legajo).
+- **Historia del casillero en la vista D** (a pedido de Guillermo, 12/12): `publicadoPor` guarda solo la última publicación de cada
+  casillero, así que el cuadro del turno en D mostraba solo el último aval. Ahora cada publicación suma un renglón en `histCeldas`
+  del doc del mes (`histCeldas["legajo:día"] = [{c, d (el de antes), n, t, a?, adm?}]`, hasta 30; `sumarHistCelda`, en `publicarCeldas`
+  y en lo que publica el admin con `histCeldasAdmin`; al volver a subir el mes se conserva). En D, el cuadro del turno muestra
+  "Historia de este turno" (`historiaCelda`): turno inicial, cada cambio del banco (Nº, con quién, quién lo pasó a lo oficial o "falta
+  avalar", rechazos con motivo, autorizados, de palabra) y cada publicación a mano, con fecha y "X → Y", y al final "Ahora". De lo
+  publicado antes del 12/12 solo se sabe el último (lo aclara abajo). Si las reglas todavía no dejan escribir `histCeldas`, la División
+  publica igual sin la historia (`publicarCeldas` reintenta sin ella).
 - **⬆ Publicar en el cuadro del turno** (a pedido de Guillermo, 5/12): si el admin o la División (etapa 2+) tocan un turno que el dueño
   publicó en su fila (azul) y no está en lo oficial, al lado de "Turno inicial…" aparece un botón verde ⬆ Publicar que lo pasa a lo oficial
   con un toque (`propioParaPublicar`, `publicarPropioDesdeCuadro`, con `publicarCeldas`); el cartel amarillo de arriba no sale. Antes había

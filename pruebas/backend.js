@@ -148,7 +148,7 @@ module.exports = function crearBackend(app, turnosColl) {
       const keys = new Set(Object.keys(prev).concat(Object.keys(next)));
       const toca = [...keys].filter(k => JSON.stringify(prev[k]) !== JSON.stringify(next[k]));
       // En jefes los colores van en el mismo doc del mes: la División también los puede cambiar
-      return toca.every(k => ["people", "changedAt", "publicadoPor", "version"].concat(turnosColl === app ? ["colores"] : []).includes(k)) &&
+      return toca.every(k => ["people", "changedAt", "publicadoPor", "histCeldas", "version"].concat(turnosColl === app ? ["colores"] : []).includes(k)) &&
         Array.isArray(next.people) && next.people.length === (prev.people || []).length;
     }
     // Colores, letras y feriados del mes (en cajeros van aparte, colección "<app>"): el admin y la División

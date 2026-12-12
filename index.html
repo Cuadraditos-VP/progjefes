@@ -3566,6 +3566,7 @@
         colores: data.colores || Object.assign({}, colorMap),
         changedAt: (prev && prev.changedAt) || {},
         publicadoPor: (prev && prev.publicadoPor) || {},
+        histCeldas: (prev && prev.histCeldas) || {},
         people: lista.map(p => ({ id: p.id, name: p.name, codes: p.codes })),
         // La "inicial" del mes es la primera versión publicada: no se pisa al volver a subirlo
         inicial: prev && Array.isArray(prev.inicial) && prev.inicial.length ? prev.inicial
@@ -3859,6 +3860,7 @@
           colores: prev.colores || Object.assign({}, colorMap),
           changedAt,
           publicadoPor: publicadoPorAdmin(prev, [key]),
+          histCeldas: histCeldasAdmin(prev, [key], tp.codes),
           people: people.map((x, i) => ({ id: x.id, name: x.name, codes: tp.codes[i] })),
           inicial: people.map((x, i) => ({ id: x.id, name: x.name, codes: (INITIAL_CODES[i] || x.codes).slice() }))
         });
@@ -3952,6 +3954,7 @@
         colores: Object.assign({}, colorMap),
         changedAt: Object.assign({}, (loadFbCache(currentMes) || {}).changedAt || {}),
         publicadoPor: publicadoPorAdmin(loadFbCache(currentMes), tp.cambiados),
+        histCeldas: histCeldasAdmin(loadFbCache(currentMes), tp.cambiados, tp.codes),
         people: people.map((p, i) => ({ id: p.id, name: p.name, codes: tp.codes[i] })),
         inicial: people.map((p, i) => ({ id: p.id, name: p.name, codes: (INITIAL_CODES[i] || p.codes).slice() }))
       };
@@ -4576,7 +4579,34 @@
     }
     // Cambia en lo oficial solo esas celdas ({ id, di, code }), leyendo lo último de Firebase
     // (así no pisa lo que haya publicado otro mientras tanto). "extra" suma más cosas a la misma operación.
+    // Historia de cada casillero (a pedido de Guillermo, 12/12): cada publicación suma un renglón y no pisa las anteriores
+    // (publicadoPor guarda solo la última). histCeldas["legajo:día"] = [{ c: turno nuevo, d: el de antes, n, t, a?, adm? }]
+    const HIST_CELDA_MAX = 30;
+    function sumarHistCelda(hc, k, e) {
+      const xs = Array.isArray(hc[k]) ? hc[k].slice() : [];
+      xs.push(e);
+      hc[k] = xs.slice(-HIST_CELDA_MAX);
+    }
+    // Lo mismo para lo que publica el admin con el mes entero (⬆ Publicar, Pasar a lo oficial desde CJ)
+    function histCeldasAdmin(prev, keys, codes) {
+      const hc = Object.assign({}, (prev && prev.histCeldas) || {});
+      const t = Date.now();
+      (keys || []).forEach(k => {
+        const cut = k.lastIndexOf(":"), id = k.slice(0, cut), di = Number(k.slice(cut + 1));
+        const pi = people.findIndex(p => String(p.id) === id);
+        if (pi < 0) return;
+        sumarHistCelda(hc, k, { c: ((codes[pi] || [])[di]) || "", d: ((ORIGINAL_CODES[pi] || [])[di]) || "", n: "admin", t, adm: 1 });
+      });
+      return hc;
+    }
+    // Si Firebase todavía no deja guardar la historia (faltan las reglas nuevas), publica igual sin ella
     function publicarCeldas(cambios, aut, extra) {
+      return publicarCeldasTx(cambios, aut, extra, true).catch(err => {
+        if (err && err.code === "permission-denied" && currentUser !== "ADMIN") return publicarCeldasTx(cambios, aut, extra, false);
+        throw err;
+      });
+    }
+    function publicarCeldasTx(cambios, aut, extra, conHist) {
       const ref = fbDb.collection(TURNOS_COLLECTION).doc(currentMes);
       const version = Date.now();
       const por = { n: nombreAutorizante(), t: version };
@@ -4589,17 +4619,22 @@
         const ppl = JSON.parse(JSON.stringify(d.people));
         const changedAt = Object.assign({}, d.changedAt || {});
         const publicadoPor = Object.assign({}, d.publicadoPor || {});
+        const histCeldas = Object.assign({}, d.histCeldas || {});
         cambios.forEach(c => {
           const p = ppl.find(x => String(x.id) === String(c.id));
           if (!p) return;
           if (!Array.isArray(p.codes)) p.codes = String(p.codes || "").split(/\s+/);
           while (p.codes.length <= c.di) p.codes.push("");
+          const antes = p.codes[c.di] || "";
           p.codes[c.di] = c.code || "";
           const k = c.id + ":" + c.di;
           changedAt[k] = version;
           publicadoPor[k] = por;
+          sumarHistCelda(histCeldas, k, Object.assign({ c: c.code || "", d: antes }, por));
         });
-        tx.update(ref, { people: ppl, changedAt, publicadoPor, version });
+        const upd = { people: ppl, changedAt, publicadoPor, version };
+        if (conHist) upd.histCeldas = histCeldas;
+        tx.update(ref, upd);
         if (extra) extra(tx);
       });
     }
@@ -4919,6 +4954,9 @@
         iniEl.innerHTML = (cambiado ? "Turno inicial: <b>" + (ini ? escHtmlIni(ini) : "sin turno") + "</b>" + (ahora ? " · ahora: <b>" + escHtmlIni(ahora) + "</b>" : "") : "") +
           (av ? (cambiado ? "<br>" : "") + "Avalado por <b>" + escHtmlIni(av) + "</b>" : "") +
           (nro ? (cambiado || av ? "<br>" : "") + "Cambio <b>Nº " + nro + "</b>" : "");
+        // Vista D: en lugar de solo el último aval, toda la historia del casillero (a pedido de Guillermo, 12/12)
+        const hist = historiaCelda(pi, di);
+        if (hist) { iniEl.style.display = ""; iniEl.innerHTML = hist; }
         // Lo publicó el dueño en su fila (azul): el admin o la División lo pasan a lo oficial desde acá (a pedido de Guillermo, 5/12)
         const pubP = propioParaPublicar(pi, di);
         if (pubP != null) {
@@ -7129,6 +7167,94 @@
       const pp = ppMesActual()[people[pi].id + ":" + di];
       if (!pp || !["oficial", "davalado"].includes(markClass(pi, di))) return "";
       return pp.adm ? "el administrador" : (String(pp.n || "") || "la División");   // la D la usan solo la División y el admin: ven el nombre
+    }
+    // Vista D: la historia completa del casillero, de lo más viejo a lo más nuevo (a pedido de Guillermo, 12/12).
+    // Junta los cambios del banco (acordados, autorizados, de palabra, rechazados) con cada publicación en lo oficial
+    // (histCeldas; de lo publicado antes del 12/12 solo se sabe la última, publicadoPor).
+    function historiaCelda(pi, di) {
+      const p = people[pi];
+      if (viewMode !== "division" || !p || p.id == null) return null;
+      const id = String(p.id), k = id + ":" + di;
+      const fb = docMesOficial(currentMes) || {};
+      const ini = ((INITIAL_CODES[pi] || [])[di] || "").trim(), ofi = ((ORIGINAL_CODES[pi] || [])[di] || "").trim();
+      const ev = [];
+      Object.keys(pedidosDocs).forEach(pk => {
+        const a = pedidosDocs[pk];
+        if (!a || a.mes !== currentMes || !["acordado", "autorizado", "rechazado"].includes(a.estado)) return;
+        if (a.estado === "acordado" && !a.pasado && divSinCambios()) return;   // etapa 1: los acordados sin avalar no se ven
+        const celdas = a.estado === "rechazado" ? (cambiosDeAcuerdo(Object.assign({}, a, { estado: "acordado" })) || []) : celdasDeCerrado(a);
+        const c = celdas.find(x => String(x.id) === id && x.di === di);
+        if (!c) return;
+        ev.push({ t: Number(a.t) || 0, c: c.code || "", ped: a, pk });
+        if (a.estado === "rechazado") ev.push({ t: Number(a.rechazo && a.rechazo.t) || Number(a.t) || 0, rech: a, pk });
+      });
+      let pubs = Array.isArray((fb.histCeldas || {})[k]) ? fb.histCeldas[k].slice() : [];
+      let viejo = false;
+      const pp = (fb.publicadoPor || {})[k];
+      if (!pubs.length && pp) { pubs = [Object.assign({ c: ofi }, pp)]; viejo = true; }
+      else if (!pubs.length && ofi !== ini && (fb.changedAt || {})[k]) { pubs = [{ c: ofi, t: Number(fb.changedAt[k]) || 0, sinQuien: 1 }]; viejo = true; }
+      pubs.forEach(x => {
+        const t = Number(x.t) || 0, a = Number(x.a) || 0;
+        // Si es el aval de un cambio del banco, va junto con ese cambio
+        if (a) {
+          const cand = ev.filter(e => e.ped && !e.aval && (e.c || "") === (x.c || "") && e.t <= t + 60000 &&
+            (a === 2 ? e.ped.estado === "acordado" && !e.ped.palabra && e.ped.pasado
+              : a === 3 ? !!e.ped.palabra : e.ped.estado === "autorizado" && !e.ped.palabra))
+            .sort((u, v) => v.t - u.t);
+          if (cand.length) { cand[0].aval = x; return; }
+        }
+        ev.push({ t, c: x.c || "", pub: x });
+      });
+      // Lo que el dueño publicó en su fila (en la D se ve desde la etapa 2 y para el admin)
+      const dp = divSinCambios() ? null : propDe(currentMes, p.id);
+      if (dp && dp.edits && dp.edits["d" + di] != null)
+        ev.push({ t: Number((dp.t || {})["d" + di]) || Number(dp.updated) || 0, c: String(dp.edits["d" + di] || "").trim().toUpperCase(), propio: 1 });
+      if (!ev.length) return null;
+      ev.sort((u, v) => u.t - v.t);
+      const quien = x => x.adm ? "el administrador" : (String(x.n || "") || "la División");
+      const fecha = t => t ? new Date(t).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
+      const B = t => "<b>" + (t ? escHtmlIni(t) : "sin turno") + "</b>";
+      const antesDe = {};
+      let corre = ini;
+      const filas = ev.map(e => {
+        const antes = corre;
+        let nuevo = e.c, txt = "";
+        if (e.ped) {
+          const a = e.ped, otro = String(a.id) === id ? (a.con && a.con.name) : a.name;
+          antesDe[e.pk] = antes;
+          if (a.palabra) {
+            const por = a.por ? (a.por.adm ? "el administrador" : a.por.name) : (a.pasadoPor || "el administrador");
+            txt = "Cambio de palabra" + (otro ? " con " + escHtmlIni(otro) : "") + " · lo cargó " + escHtmlIni(por);
+          } else if (a.estado === "autorizado") {
+            const por = e.aval ? quien(e.aval) : (a.por ? (a.por.adm ? "el administrador" : a.por.name) : "la División");
+            txt = "Pedido autorizado por " + escHtmlIni(por);
+          } else {
+            txt = (a.tipo === "franco" ? "Cambio de franco" : "Cambio") + (a.num ? " <b>Nº " + a.num + "</b>" : "") + (otro ? " con " + escHtmlIni(otro) : "");
+            if (e.aval) txt += " · lo pasó a lo oficial " + escHtmlIni(quien(e.aval)) + (Math.abs((Number(e.aval.t) || 0) - e.t) > 60000 ? " (" + fecha(Number(e.aval.t)) + ")" : "");
+            else if (a.pasado) txt += " · lo pasó a lo oficial " + escHtmlIni(a.pasadoPor || "el administrador");
+            else if (a.estado === "acordado") txt += ' · <span style="color:#be185d;font-weight:700">falta avalar</span>';
+          }
+        } else if (e.rech) {
+          const r = e.rech.rechazo || {};
+          nuevo = antesDe[e.pk] != null ? antesDe[e.pk] : antes;
+          txt = "Rechazado por " + escHtmlIni(r.adm ? "el administrador" : (r.por || "la División")) + (r.motivo ? ": " + escHtmlIni(r.motivo) : "");
+        } else if (e.propio) {
+          if (antes === nuevo) return "";
+          txt = "Lo publicó " + escHtmlIni(p.name) + " en su fila";
+        } else {
+          const x = e.pub, a = Number(x.a) || 0;
+          txt = x.sinQuien ? "Publicado en lo oficial"
+            : (a === 1 ? "Autorizado por " : a === 2 ? "Acuerdo pasado a lo oficial por " : a === 3 ? "De palabra, lo cargó " : "Cambiado a mano por ") + escHtmlIni(quien(x));
+        }
+        corre = nuevo;
+        return '<div style="margin-top:4px"><span style="color:#64748b">' + fecha(e.t) + "</span> · " +
+          (antes === nuevo ? "queda " + B(nuevo) : B(antes) + " → " + B(nuevo)) + "<br><span style=\"font-size:0.82rem\">" + txt + "</span></div>";
+      });
+      const ahora = ((codesFor(pi) || [])[di] || "").trim();
+      return '<div style="font-weight:700;margin-bottom:2px">Historia de este turno</div>' +
+        "Turno inicial: " + B(ini) + filas.join("") +
+        '<div style="margin-top:6px">Ahora: ' + B(ahora) + "</div>" +
+        (viejo ? '<div style="margin-top:4px;font-size:0.75rem;color:#64748b">De lo publicado antes del 12/12 solo quedó guardado el último cambio.</div>' : "");
     }
     function ppMesActual() {
       const now = Date.now();

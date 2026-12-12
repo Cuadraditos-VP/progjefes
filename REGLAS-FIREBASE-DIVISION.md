@@ -29,7 +29,7 @@ Y cambiar estos dos bloques que ya existen:
       allow write: if esAdmin();
       // La División solo cambia turnos (la misma gente) y colores
       allow update: if esDivision()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['people', 'changedAt', 'publicadoPor', 'colores', 'version'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['people', 'changedAt', 'publicadoPor', 'histCeldas', 'colores', 'version'])
         && request.resource.data.people.size() == resource.data.people.size();
     }
 

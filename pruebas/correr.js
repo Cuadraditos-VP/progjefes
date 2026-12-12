@@ -1333,10 +1333,10 @@ function chequear(nombre, cond, detalle) {
         if (html.includes("function avaladoPor")) {
           const avD = await D.evaluate(([s, d]) => { ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
             const t = document.getElementById("shiftIni").innerText; document.getElementById("closeShift").click(); return t; }, [s, dMa]);
-          chequear("en D, al tocar la celda verde dice quién lo avaló (con su nombre)", /Turno inicial: .*ahora: /.test(avD) && /Avalado por /.test(avD) && !/Avalado por la División/.test(avD), avD);
+          chequear("en D, al tocar la celda verde dice quién lo avaló (con su nombre)", /Historia de este turno/.test(avD) && /Turno inicial: /.test(avD) && /Ahora: /.test(avD) && /Cambiado a mano por /.test(avD) && !/por la División/.test(avD), avD);
           const avAdm = await AD.evaluate(([s, d]) => { const v = viewMode; ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
             const t = document.getElementById("shiftIni").innerText; document.getElementById("closeShift").click(); ponerVista(v); refreshAfterEdit(); return t; }, [s, dMa]);
-          chequear("y el admin ve el nombre de quién de la División fue", /Avalado por /.test(avAdm) && !/Avalado por la División/.test(avAdm), avAdm);
+          chequear("y el admin ve el nombre de quién de la División fue", /Cambiado a mano por /.test(avAdm) && !/por la División/.test(avAdm), avAdm);
           const avA3 = await A.evaluate(([s, d]) => { openShiftPicker(s.a, d); const t = document.getElementById("shiftIni").innerText;
             document.getElementById("closeShift").click(); return t; }, [s, dMa]);
           chequear("un común no ve el \"Avalado por\"", !/Avalado/.test(avA3), avA3);
@@ -2338,6 +2338,31 @@ function chequear(nombre, cond, detalle) {
           !(await C.evaluate(() => document.querySelector(".palette-overlay.open"))));
       }
       await C.close();
+    }
+
+    {
+      // Historia del casillero en la vista D (12/12): las dos publicaciones, no solo la última
+      console.log("\nHistoria del casillero en la vista D");
+      const AH = await be.celular(browser, URL, "uHistAdm", "guillermo.nemaric@gmail.com", errores);
+      await wait(2500);
+      const di = 22;
+      const pub = async code => { await AH.evaluate(([di, code]) => { document.querySelectorAll('[id$="Overlay"].open, [id$="overlay"].open').forEach(o => o.classList.remove("open"));
+        window.confirm = () => true; saveEdit(1, di, code); document.getElementById("btnPublish").click(); }, [di, code]); await wait(2000); };
+      const ini = await AH.evaluate(di => (INITIAL_CODES[1] || [])[di] || "", di);
+      await pub(ini === "F" ? "T" : "F");
+      await pub(ini);
+      const hv = await AH.evaluate(di => {
+        if (typeof historiaCelda !== "function") return "sin historia";
+        document.querySelectorAll('[id$="Overlay"].open, [id$="overlay"].open').forEach(o => o.classList.remove("open"));
+        const antes = viewMode; viewMode = "division"; rebuildDMarks();
+        openShiftPicker(1, di);
+        const t = document.getElementById("shiftIni").innerText;
+        closeShiftPicker(); viewMode = antes;
+        return t;
+      }, di);
+      chequear("en la vista D, el cuadro del turno muestra toda la historia del casillero",
+        /Historia de este turno/.test(hv) && (hv.match(/Cambiado a mano por el administrador/g) || []).length === 2, hv);
+      await AH.close();
     }
 
     console.log("");

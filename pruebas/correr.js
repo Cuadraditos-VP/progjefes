@@ -1661,7 +1661,7 @@ function chequear(nombre, cond, detalle) {
       chequear("la División carga un cambio de palabra entre dos (intercambian el turno)", antes8[0] !== antes8[1] ?
         codDe(s.ida, d8) === antes8[1] && codDe(s.idc, d8) === antes8[0] : true, { pal1, antes8, despues: [codDe(s.ida, d8), codDe(s.idc, d8)] });
       const antes9 = codDe(s.idc, d9);
-      const quiere9 = ["MD", "M", "N"].find(c => c !== antes9);
+      const quiere9 = await D.evaluate(([d9, a9]) => Object.keys(turnosDelDia(d9)).find(c => c !== a9 && c !== "F" && BLOCK_CODES.indexOf(c) < 0), [d9, antes9]);
       await D.evaluate(([s, d9, q]) => { bancoDiaSel = d9; renderBancoDia(); document.getElementById("bancoPalabra").click();
         const sa = document.getElementById("palabraA"); sa.value = String(s.c); sa.dispatchEvent(new Event("change"));
         [...document.querySelectorAll("#palabraTurno .shift-option")].find(o => o.textContent === q).click();

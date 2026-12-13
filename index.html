@@ -6552,7 +6552,11 @@
           pedidoOverlay.classList.add("open");
           return;
         }
-        const opciones = ALL_SHIFT_CODES.filter(c => BLOCK_CODES.indexOf(c) < 0);
+        // Solo los turnos que hay programados ese día, y F siempre (a pedido de Guillermo, 13/12)
+        const delDia = { F: 1 };
+        people.forEach((x, i) => { const c = actualDe(i, di); if (c) delDia[c] = 1; });
+        const opciones = ALL_SHIFT_CODES.filter(c => delDia[c] && BLOCK_CODES.indexOf(c) < 0);
+        if (opciones.indexOf("F") < 0) opciones.push("F");
         const mkOpt = (code, sel, fn, label) => {
           const opt = document.createElement("div");
           opt.className = "shift-option" + (sel ? " selected" : "");

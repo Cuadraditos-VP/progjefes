@@ -5869,6 +5869,8 @@
     }
     function oficialDe(pi, di) { return String(((ORIGINAL_CODES[pi] || [])[di]) || "").toUpperCase(); }
     // Lo que figura en ESTE celular (programación oficial + cambios cargados acá)
+    // Turnos que alguien tiene programados ese día (más F, que va siempre; a pedido de Guillermo, 13/12)
+    function turnosDelDia(di) { const o = { F: 1 }; people.forEach((x, i) => { const c = actualDe(i, di); if (c) o[c] = 1; }); return o; }
     function actualDe(pi, di) { return String(((people[pi] && people[pi].codes) || [])[di] || "").toUpperCase(); }
     let pedTengoSel = "";
     let pedFrancoMode = false;
@@ -6732,7 +6734,7 @@
     function opcionesAutorizar(ped, pi, di) {
       const da = String(ped.ofrece || oficialDe(pi, di)).toUpperCase();
       let ts = turnosDe(ped);
-      if (ts.indexOf("*") >= 0) ts = ALL_SHIFT_CODES.filter(c => BLOCK_CODES.indexOf(c) < 0 && trabaja(c));
+      if (ts.indexOf("*") >= 0) ts = ALL_SHIFT_CODES.filter(c => turnosDelDia(di)[c] && BLOCK_CODES.indexOf(c) < 0 && trabaja(c));
       const out = [];
       ts.forEach(c => { if (c !== da && out.every(o => o.code !== c)) out.push({ code: c, cambios: [{ di, code: c }] }); });
       if (esFranco(ped)) ped.francos.map(Number).forEach(n => {
@@ -6801,7 +6803,7 @@
       grid.innerHTML = "";
       if (sin) {
         const ca = oficialDe(a, palDi);
-        ALL_SHIFT_CODES.filter(c => BLOCK_CODES.indexOf(c) < 0 && c !== ca).forEach(code => {
+        ALL_SHIFT_CODES.filter(c => turnosDelDia(palDi)[c] && BLOCK_CODES.indexOf(c) < 0 && c !== ca).forEach(code => {
           const opt = document.createElement("div");
           opt.className = "shift-option" + (code === palCode ? " selected" : "");
           opt.textContent = code;

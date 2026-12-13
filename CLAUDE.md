@@ -118,7 +118,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Franco ofrecido que ya pasó** (a pedido de Guillermo, 11/12): ese día ya no se ofrece (ni en el banco ni en la grilla; `francosVigentes`, `pedidoDe`
   devuelve una copia sin los pasados). Si el pedido solo buscaba franco y ya pasaron todos los que ofrecía, desaparece entero (`pedidoVencido`).
   **Turnos que se ofrecen al pedir** (a pedido de Guillermo, 13/12): en "Acepto a cambio" van solo los turnos que alguien tiene programados ese día
-  (`delDia` en `openPedido`) y F siempre. (En cajeros, además, 14F al final.)
+  (`delDia` en `openPedido`; lo mismo en Autorizar con "Cualquiera" y en Cambio de palabra, `turnosDelDia`) y F siempre. (En cajeros, además, 14F al final.)
   **Propuestas en la grilla** (vista A y D, `propClase`/`propuestaEn`): en la celda del que ofrece (o del franco ofrecido)
   va una rayita abajo: **verde + borde verde** = te sirve (`prop-sirve`), **gris** = no te sirve (`prop`), **★** = tu propio pedido
   (`prop-mio`). Hoy y lo pasado, nada. Tocar la celda de otro abre el pedido (con "✎ Cambiar a mano"). El admin y la División

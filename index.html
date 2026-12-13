@@ -1032,6 +1032,8 @@
       cursor: default !important;
       padding-left: 10px !important;
     }
+    /* "Ver mes" solo en el celular: en la PC se sale del día con Escape (a pedido de Guillermo, 13/12) */
+    @media (min-width: 760px) and (hover: hover) and (pointer: fine) { #btnClearDay { display: none !important; } }
     #dayFilterBar {
       display: none;
       width: 100%;
@@ -5370,7 +5372,8 @@
       const codesArr = calModoPedir ? (person.codes || []) : codesFor(pi);
       personCalTitle.textContent = calModoPedir ? "Tocá el día que querés cambiar" : person.name + " · " + person.id;
       // Solo se comparte el almanaque propio (el admin, cualquiera)
-      btnShareCal.style.display = (!calModoPedir && (currentUser === "ADMIN" || esMiFila(person))) ? "" : "none";
+      // Compartir: solo el almanaque propio; el admin y la División, cualquiera (a pedido de Guillermo, 13/12)
+      btnShareCal.style.display = (!calModoPedir && (currentUser === "ADMIN" || soyDivision() || esMiFila(person))) ? "" : "none";
       // ✉: escribirle a esa persona (no en el propio; el admin, en el de cualquiera). Al admin se le escribe desde 💬
       const bMsg = document.getElementById("btnMsgCal");
       bMsg.style.display = (!calModoPedir && (currentUser === "ADMIN" || (puedoChatear() && !esMiFila(person)))) ? "" : "none";

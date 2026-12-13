@@ -2899,8 +2899,32 @@
       const viejo = document.getElementById("diaResumen");
       if (viejo) viejo.remove();
       daySplit.classList.remove("con-resumen");
+      daySplit.style.justifyContent = "";
+      daySplit.querySelectorAll(".day-pane").forEach(p => { p.style.flex = p.style.width = p.style.maxWidth = p.style.marginLeft = ""; });
       repartirDiaCols();
       ponerResumenDia();
+      fijarResumenDia();
+    }
+    // El cuadrito "Programados" siempre en el mismo lugar (a pedido de Guillermo, 13/12): donde quedaría con 3 columnas
+    // (las que más hay), aunque ese día o con el filtro Tarde / Noche haya menos. Las columnas van del ancho de esas 3.
+    function fijarResumenDia() {
+      const box = document.getElementById("diaResumen");
+      if (!box) return;
+      const panes = [...daySplit.children].filter(x => x.classList.contains("day-pane") && getComputedStyle(x).display !== "none");
+      if (!panes.length) return;
+      const GAP = 14, RES = box.offsetWidth || 118;
+      const cs = getComputedStyle(daySplit);
+      const disp = daySplit.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const n = Math.max(1, Math.min(3, Math.floor((daySplit.clientWidth - 150) / 290)));
+      const ancho = Math.floor(Math.min(420, (disp - RES - n * GAP) / n));
+      if (ancho < 150) return;
+      const zona = n * ancho + (n - 1) * GAP;
+      const usado = panes.length * ancho + (panes.length - 1) * GAP;
+      const izq = Math.max(0, (disp - zona - GAP - RES) / 2) + Math.max(0, (zona - usado) / 2);
+      panes.forEach(p => { p.style.flex = "0 0 auto"; p.style.width = ancho + "px"; p.style.maxWidth = ancho + "px"; });
+      daySplit.style.justifyContent = "flex-start";
+      panes[0].style.marginLeft = izq + "px";
+      box.style.marginLeft = Math.max(0, (zona - usado) / 2) + "px";
     }
     // Vista de un día en la PC (a pedido de Guillermo, 12/12): a la derecha de las columnas, cuántos hay programados
     // en cada turno ese día, el total que trabaja y abajo, en gris, los que no. Con el filtro Tarde / Noche (solo cajeros),

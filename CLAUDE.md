@@ -213,6 +213,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Programados por turno** (a pedido de Guillermo, 12/12): a la derecha de las columnas, un cuadrito "Programados" con cuántos hay
   en cada turno ese día (con su color), "Trabajan" = el total, y en gris los que no trabajan (`ponerResumenDia`, `#diaResumen`, clase
   `con-resumen`; lo pone `repartirDia`). Solo en la PC (≥760px).
+- **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).
+  **"Ver mes"** solo en el celular: en la PC (≥760px con mouse) no se ve y del día se sale con Escape.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"
   (o "Ver mi pedido…"), que abre `openPedido` de ese día (`shiftPedir`).
   Ese cuadro, el almanaque individual y el banco de cambios se cierran arrastrándolos con el dedo hacia arriba (`deslizarParaCerrar(overlayId, cerrar)`,

@@ -1032,6 +1032,8 @@
       cursor: default !important;
       padding-left: 10px !important;
     }
+    /* "Ver mes" solo en el celular: en la PC se sale del día con Escape (a pedido de Guillermo, 13/12) */
+    @media (min-width: 760px) and (hover: hover) and (pointer: fine) { #btnClearDay { display: none !important; } }
     #dayFilterBar {
       display: none;
       width: 100%;

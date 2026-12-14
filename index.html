@@ -9606,6 +9606,13 @@
       celularesOverlay.classList.add("open");
     });
     document.getElementById("btnCelTop").addEventListener("click", () => document.getElementById("btnCelulares").click());
+    // Ctrl + U (en la PC, solo el admin): abre Celulares directo con el uso de la app (a pedido de Guillermo, 14/12)
+    document.addEventListener("keydown", (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== "u" || currentUser !== "ADMIN") return;
+      e.preventDefault();
+      if (!celularesOverlay.classList.contains("open")) document.getElementById("btnCelulares").click();
+      if (!verUsoOn()) document.getElementById("btnVerUso").click();
+    }, true);
     document.getElementById("closeCelulares").addEventListener("click", cerrarCelulares);
     celularesOverlay.addEventListener("click", (e) => { if (e.target === celularesOverlay) cerrarCelulares(); });
     // Inicio y Fin: saltan al comienzo o al final de la lista (no mientras se escribe ni con otra ventana abierta encima)

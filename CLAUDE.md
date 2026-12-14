@@ -282,6 +282,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Ticket** (Acordados → "🖨 Ticket", División y admin; `imprimirTicket`): imprime UN solo ticket chico (ticketera 80 mm)
   con el cambio y lugar para la firma de los dos empleados; cualquiera de ellos se lo presenta firmado a la División, que recién
   ahí lo pasa a lo oficial (la app no controla la firma). Sin copias para los empleados: les alcanza el aviso de la app.
+  **Cómo se ve Acordados** (a pedido de Guillermo, 14/12): cada persona con sus turnos en color y borde oscuro ("X → Y", `chipA`/`gridA`
+  en `renderAcuerdos`); arriba "Falta resolver" (borde fucsia, "Falta avalar") y abajo "Resueltos" (verde = en lo oficial o autorizado,
+  rojo = rechazado; `grupo`), plegados detrás de la flechita "▸ Resueltos (N)" (`acuVerResueltos`; con el buscador de Nº o abierto desde
+  una celda se ven siempre). Los turnos de "Programados" (vista de un día) también llevan el borde oscuro.
   **Rechazar** (Acordados, División y admin, solo si no está en lo oficial; `rechazarAcuerdo`): pide el motivo, el pedido queda
   `estado: "rechazado"` con `rechazo = {motivo, por, t, adm?}`, se sacan los propios de esas celdas y cada celular de los dos
   vuelve a lo oficial (`deshacerRechazados`). A los dos les llega el aviso con el motivo; al admin, si fue la División.

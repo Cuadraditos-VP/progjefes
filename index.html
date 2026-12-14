@@ -1095,7 +1095,7 @@
       background: #fff; padding: 6px 8px 8px; font-size: 0.85rem; box-sizing: border-box; }
     #diaResumen .dr-tit { font-weight: 700; font-size: 0.75rem; text-align: center; color: #475569; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .03em; }
     #diaResumen .dr-fila { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 3px 0; }
-    #diaResumen .dr-cod { min-width: 46px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); text-align: center; border-radius: 4px; padding: 2px 4px; font-weight: 600; font-size: 0.78rem; }
+    #diaResumen .dr-cod { min-width: 46px; border: 1.5px solid #1e293b; text-align: center; border-radius: 4px; padding: 2px 4px; font-weight: 600; font-size: 0.78rem; }
     #diaResumen .dr-fila b { min-width: 22px; text-align: right; }
     #diaResumen .dr-total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 5px; font-weight: 600; }
     #diaResumen .dr-no { margin-top: 8px; opacity: .6; }
@@ -1615,6 +1615,21 @@
     .ped-act.sec { background: #e2e8f0; color: #334155; }
     .acu-row { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-top: 6px; font-size: 0.82rem; color: #1e293b; }
     .acu-row.done { opacity: .5; }
+    /* Cambios acordados (a pedido de Guillermo, 14/12): turnos con su color y lo resuelto separado y en color */
+    .acu-row.acu-cambio { border-left: 4px solid #db2777; }
+    .acu-row.acu-cambio.acu-ok { border-left-color: #16a34a; background: #f0fdf4; }
+    .acu-row.acu-cambio.acu-rech { border-left-color: #dc2626; background: #fef2f2; }
+    .acu-grid { display: grid; grid-template-columns: max-content max-content; column-gap: 8px; row-gap: 3px; align-items: center; margin-top: 4px; }
+    .acu-chip { display: inline-block; min-width: 26px; text-align: center; padding: 0 4px; border-radius: 4px; font-weight: 700; border: 1.5px solid #1e293b; }
+    .acu-estado { display: inline-block; font-size: .7rem; font-weight: 800; padding: 1px 6px; border-radius: 10px; margin-left: 4px; vertical-align: 1px; }
+    .acu-estado.pend { background: #fce7f3; color: #be185d; }
+    .acu-estado.ok { background: #dcfce7; color: #15803d; }
+    .acu-estado.rech { background: #fee2e2; color: #b91c1c; }
+    .acu-row.acu-plegado { display: none; }
+    .acu-sec.acu-sec-res { cursor: pointer; user-select: none; padding: 6px 2px; margin-bottom: -4px; }
+    .acu-sec.acu-sec-res:hover { color: #334155; }
+    .acu-flecha { display: inline-block; width: 1em; font-size: .9rem; }
+    .acu-sec { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: #64748b; margin: 12px 2px 0; }
     .acu-row.uso-nuevo { background: #ecfdf5; border-color: #34d399; }
     #ticketPrint { display: none; }
     @media print {
@@ -8167,6 +8182,7 @@
       if (a && a.mes !== currentMes) { const mi = mesInfo(a.mes); return "El Nº " + n + " es de " + mi.nombre.toLowerCase() + " " + mi.y + ": elegí ese mes arriba."; }
       return "No hay ningún cambio con el Nº " + n + " en " + MES.nombre.toLowerCase() + ".";
     }
+    let acuVerResueltos = false;   // los resueltos van plegados detrás de la flechita (a pedido de Guillermo, 14/12)
     function renderAcuerdos() {
       if (acuFiltro && !acuerdosOverlay.classList.contains("open")) acuFiltro = null;
       // Abierto desde una celda: sin la explicación ni el buscador de Nº (a pedido de Guillermo, 8/12; vuelven con "Ver todos")
@@ -8175,11 +8191,17 @@
       if (acuFiltro) limpiarBuscarNum();
       const list = document.getElementById("acuerdosList");
       const busca = acuNumBuscado();
+      const chipA = c => { c = String(c || "").trim(); const bg = c && colorMap[c]; return bg ? '<span class="acu-chip" style="background:' + bg + ';color:' + fgFor(c, bg) + '">' + escH(c) + '</span>' : '<span class="acu-chip">' + (c ? escH(c) : "—") + '</span>'; };
+      const camb = (d, c) => chipA(d) + ' → ' + chipA(c);
+      const gridA = filas => '<div class="acu-grid">' + filas.map(f => '<span>' + escH(f[0]) + '</span><span>' + f[1] + '</span>').join("") + '</div>';
+      // 0 = falta resolver, 1 = en lo oficial / autorizado, 2 = rechazado
+      const grupo = a => a.estado === "rechazado" ? 2 : a.estado === "autorizado" || (a.pasado && acuerdoEnOficial(a)) ? 1 : 0;
+      const estadoA = g => g === 0 ? '<span class="acu-estado pend">Falta avalar</span>' : g === 1 ? '<span class="acu-estado ok">✓ En lo oficial</span>' : '<span class="acu-estado rech">✗ Rechazado</span>';
       const items = Object.keys(pedidosDocs).map(k => ({ k, a: pedidosDocs[k] }))
         .filter(x => x.a && (cerrado(x.a) || (x.a.estado === "rechazado" && x.a.con)) && x.a.mes === currentMes)
         .filter(x => !acuFiltro || acuFiltro.keys.indexOf(x.k) >= 0)
         .filter(x => !busca || String(x.a.num || "") === busca)
-        .sort((x, y) => (x.a.estado === "rechazado" ? 2 : x.a.pasado || x.a.estado === "autorizado" ? 1 : 0) - (y.a.estado === "rechazado" ? 2 : y.a.pasado || y.a.estado === "autorizado" ? 1 : 0) || x.a.dia - y.a.dia);
+        .sort((x, y) => (grupo(x.a) > 0) - (grupo(y.a) > 0) || x.a.dia - y.a.dia);
       list.innerHTML = items.length ? "" : busca ? '<div class="ped-note info acu-sin-num">' + escH(textoNumNoEncontrado(busca)) + '</div>'
         : '<div class="ped-note info">No hay cambios acordados en ' + MES.nombre.toLowerCase() + '.</div>';
       // Abierto desde una celda de la vista D: solo el cambio de esa celda (con "Ver todos")
@@ -8201,17 +8223,34 @@
         }
         list.prepend(f);
       }
+      let secAnt = null;
       items.forEach(({ k, a }) => {
+        const g = grupo(a);
+        // Separados: lo que falta resolver arriba y lo resuelto abajo, plegado (a pedido de Guillermo, 14/12)
+        if (!acuFiltro && (g > 0) !== secAnt) {
+          secAnt = g > 0;
+          const n = items.filter(x => (grupo(x.a) > 0) === secAnt).length;
+          const h = document.createElement("div");
+          h.className = "acu-sec";
+          h.textContent = (secAnt ? "Resueltos" : "Falta resolver") + " (" + n + ")";
+          if (secAnt && !busca) {
+            h.classList.add("acu-sec-res");
+            h.innerHTML = '<span class="acu-flecha">' + (acuVerResueltos ? "▾" : "▸") + '</span> ' + h.textContent;
+            h.addEventListener("click", () => { acuVerResueltos = !acuVerResueltos; renderAcuerdos(); });
+          }
+          list.appendChild(h);
+        }
         const row = document.createElement("div");
         const di = Number(a.dia) - 1;
+        const claseG = " acu-cambio" + (g === 1 ? " acu-ok" : g === 2 ? " acu-rech" : "") + (g > 0 && !acuFiltro && !busca && !acuVerResueltos ? " acu-plegado" : "");
         // Autorizado por la División (sin contraparte): ya está en lo oficial
         if (a.estado === "autorizado") {
-          row.className = "acu-row done";
-          row.innerHTML = '<div class="acu-top"><span>' + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + '</span></div>' +
+          row.className = "acu-row" + claseG;
+          row.innerHTML = '<div class="acu-top"><span>' + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + estadoA(g) + '</span></div>' +
             '<div style="color:#5b21b6;font-weight:700">' + escH(textoAutorizado(a)) + ' · sin contraparte' + (a.palabra ? ' · de palabra' : '') + '</div>' +
             (a.tipo === "franco"
-              ? '<div>' + escH(a.name) + ': ' + a.dia + ' ' + a.ofrece + ' → F · ' + a.dia2 + ' → ' + a.cubre + '</div>'
-              : '<div>' + escH(a.name) + ': ' + a.ofrece + ' → ' + a.quiere + '</div>');
+              ? gridA([[a.name, a.dia + ' ' + camb(a.ofrece, "F") + ' · ' + a.dia2 + ' ' + camb("F", a.cubre)]])
+              : gridA([[a.name, camb(a.ofrece, a.quiere)]]));
           const tb = document.createElement("span");
           tb.style.cssText = "display:flex;gap:6px";
           if (puedeAutorizar()) tb.appendChild(botonTicket(k, a));
@@ -8237,14 +8276,13 @@
           br.addEventListener("click", () => rechazarAcuerdo(k, a));
           return br;
         };
-        row.className = "acu-row" + (a.pasado || a.estado === "rechazado" ? " done" : "");
-        row.innerHTML = '<div class="acu-top"><span>' + (a.num ? '<b class="acu-num">Nº ' + a.num + '</b> · ' : '') + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + '</span></div>' +
+        row.className = "acu-row" + claseG;
+        row.innerHTML = '<div class="acu-top"><span>' + (a.num ? '<b class="acu-num">Nº ' + a.num + '</b> · ' : '') + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + (g === 1 ? "" : estadoA(g)) + '</span></div>' +
           (a.tipo === "franco"
             ? '<div>Cambio de franco · días ' + a.dia + ' y ' + a.dia2 + '</div>' +
-              '<div>' + a.name + ': ' + a.dia + ' ' + a.ofrece + ' → F · ' + a.dia2 + ' F → ' + a.cubre + '</div>' +
-              '<div>' + a.con.name + ': ' + a.dia + ' F → ' + a.ofrece + ' · ' + a.dia2 + ' ' + a.cubre + ' → F</div>'
-            : '<div>' + a.name + ': ' + a.ofrece + ' → ' + a.quiere + '</div>' +
-              '<div>' + a.con.name + ': ' + a.con.tiene + ' → ' + a.con.recibe + '</div>') +
+              gridA([[a.name, a.dia + ' ' + camb(a.ofrece, "F") + ' · ' + a.dia2 + ' ' + camb("F", a.cubre)],
+                [a.con.name, a.dia + ' ' + camb("F", a.ofrece) + ' · ' + a.dia2 + ' ' + camb(a.cubre, "F")]])
+            : gridA([[a.name, camb(a.ofrece, a.quiere)], [a.con.name, camb(a.con.tiene, a.con.recibe)]])) +
           (a.pasadoPor ? '<div style="font-size:0.72rem;color:#5b21b6">' + (a.palabra ? "De palabra · lo cargó " : "Lo pasó a lo oficial ") + (nomDivVisible(a.pasadoPor) ? escH(a.pasadoPor) + ' (División)' : 'la División') + '</div>'
             : a.palabra ? '<div style="font-size:0.72rem;color:#5b21b6">De palabra · lo cargó el admin</div>' : '') +
           noOficialesDeAcuerdo(a).map(x => '<div class="ped-note warn acu-nooficial" style="margin-top:4px">⚠ ' + escH(textoNoOficial(x)) + '</div>').join("") +

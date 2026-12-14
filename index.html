@@ -1161,6 +1161,9 @@
       font-size: 0.72rem;
       cursor: pointer;
     }
+    /* Cambios del día: solo en la PC, admin y División (a pedido de Guillermo, 14/12) */
+    #btnCambiosDia { display: none; }
+    @media (min-width: 760px) { body.ve-cambios-dia #btnCambiosDia { display: inline-block; } }
     header p { margin-top: 4px; }
     tbody td:not(.sticky-col):not(.sticky-col-2) {
       font-size: 0.68rem !important;
@@ -1933,6 +1936,7 @@
     <div id="dayFilterBar">
       <span id="dayFilterLabel">Sólo un día</span>
       <button type="button" id="btnDaySort" hidden>Por turno</button>
+      <button type="button" id="btnCambiosDia" title="Todos los cambios de turno de este día">📜 Cambios del día</button>
       <button type="button" id="btnClearDay">Ver mes</button>
     </div>
 
@@ -2285,6 +2289,15 @@
       </div>
       <div id="chatsLista"></div>
       <p class="msg-ayuda" style="margin:12px 0 0">Para escribirle a un compañero, abrí su almanaque y tocá ✉. Lo que se escriben entre ustedes lo leen solo los dos.</p>
+    </div>
+  </div>
+  <div class="palette-overlay" id="cambiosDiaOverlay">
+    <div class="palette-modal msg-modal">
+      <div class="palette-header">
+        <h3 id="cambiosDiaTitulo">📜 Cambios del día</h3>
+        <button class="close-btn" id="closeCambiosDia" title="Cerrar">×</button>
+      </div>
+      <div id="cambiosDiaLista"></div>
     </div>
   </div>
   <div class="palette-overlay" id="mensajeOverlay">
@@ -2851,6 +2864,7 @@
         bar.style.display = "block";
         const lab = document.getElementById("dayFilterLabel");
         if (lab) lab.textContent = "Sólo " + DAY_LABELS[selectedDay];
+        document.body.classList.toggle("ve-cambios-dia", currentUser === "ADMIN" || soyDivision());
         const sortBtn = document.getElementById("btnDaySort");
         if (sortBtn) sortBtn.textContent = daySortByShift ? "Orden lista" : "Por turno";
       }
@@ -5320,6 +5334,93 @@
         else irADia(selectedDay + (e.key === "ArrowRight" ? 1 : -1));
       });
     })();
+    // Cambios del día (a pedido de Guillermo, 12/12): en la vista de un día, en la PC, el admin y la División ven
+    // todos los cambios de turno de ese día, una persona por bloque (la más reciente arriba), con la historia del casillero.
+    function veCambiosDia() { return currentUser === "ADMIN" || soyDivision(); }
+    function abrirCambiosDia() {
+      const di = selectedDay;
+      if (di === null || !veCambiosDia()) return;
+      // Una fila por cambio (no por persona): un cambio entre dos va en un solo renglón
+      const fb = docMesOficial(currentMes) || {};
+      const piDe = id => people.findIndex(p => p && String(p.id) === String(id));
+      const nom = id => { const pi = piDe(id); return pi >= 0 ? people[pi].name || String(id) : String(id); };
+      const iniDe = id => { const pi = piDe(id); return pi >= 0 ? String((INITIAL_CODES[pi] || [])[di] || "").trim() : ""; };
+      const chip = c => { const bg = c && colorMap[c]; return bg ? '<b style="display:inline-block;min-width:26px;text-align:center;padding:0 4px;border-radius:4px;border:1.5px solid #1e293b;background:' + bg + ';color:' + fgFor(c, bg) + '">' + escHtmlIni(c) + "</b>" : "<b>" + (c ? escHtmlIni(c) : "—") + "</b>"; };
+      // Nombre y cambio en dos columnas: los cambios quedan uno encima del otro (a pedido de Guillermo, 13/12)
+      // El turno de antes en gris, "muerto"; el de ahora con su color (a pedido de Guillermo, 14/12)
+      const chipViejo = c => '<b style="display:inline-block;min-width:26px;text-align:center;padding:0 4px;border-radius:4px;border:1.5px solid #94a3b8;background:#e5e7eb;color:#94a3b8">' + (c ? escHtmlIni(c) : "—") + "</b>";
+      const parte = (id, d, c) => '<span class="cd-nom">' + escHtmlIni(nom(id)) + "</span><span>" + chipViejo(d) + " → " + chip(c) + "</span>";
+      const quien = x => x.adm ? "Administrador" : (String(x.n || "") || "División");
+      const filas = [];
+      Object.keys(pedidosDocs).forEach(pk => {
+        const a = pedidosDocs[pk];
+        if (!a || a.mes !== currentMes || !["acordado", "autorizado", "rechazado"].includes(a.estado)) return;
+        if (a.estado === "acordado" && !a.pasado && divSinCambios()) return;
+        const celdas = (a.estado === "rechazado" ? (cambiosDeAcuerdo(Object.assign({}, a, { estado: "acordado" })) || []) : celdasDeCerrado(a)).filter(c => c.di === di);
+        if (!celdas.length) return;
+        const partes = celdas.map(c => {
+          const otra = celdas.find(o => o !== c);
+          return parte(c.id, otra ? otra.code : (a.ofrece || iniDe(c.id)), c.code);
+        });
+        let tipo, por;
+        if (a.palabra) { tipo = "De palabra"; por = a.por ? (a.por.adm ? "Administrador" : a.por.name || "División") : (a.pasadoPor || "Administrador"); }
+        else if (a.estado === "autorizado") { tipo = "Autorizado"; por = a.por ? (a.por.adm ? "Administrador" : a.por.name || "División") : "División"; }
+        else { tipo = a.num ? "Nº " + a.num : "Acordado"; por = a.pasado ? (a.pasadoPor || "Administrador") : '<span style="color:#be185d;font-weight:700">falta avalar</span>'; }
+        if (a.estado === "rechazado") { const r = a.rechazo || {}; tipo += ' <span style="color:#b91c1c;font-weight:700">rechazado</span>'; por = r.adm ? "Administrador" : (r.por || "División"); }
+        filas.push({ t: Number(a.estado === "rechazado" && a.rechazo && a.rechazo.t) || Number(a.t) || 0, tipo, partes, por });
+      });
+      // Lo publicado a mano (y los intercambios con doble clic, de a dos)
+      const usados = new Set();
+      const pubs = [];
+      Object.keys(fb.histCeldas || {}).forEach(k => {
+        const [id, d] = k.split(":");
+        if (Number(d) !== di || !Array.isArray(fb.histCeldas[k])) return;
+        fb.histCeldas[k].forEach((x, i) => { if (!x.a) pubs.push(Object.assign({ id, key: k + "#" + i }, x)); });
+      });
+      Object.keys(fb.publicadoPor || {}).forEach(k => {
+        const [id, d] = k.split(":"), x = fb.publicadoPor[k];
+        if (Number(d) !== di || !x || x.a || (fb.histCeldas || {})[k]) return;
+        const pi = piDe(id); if (pi < 0) return;
+        pubs.push(Object.assign({ id, key: k, c: String((ORIGINAL_CODES[pi] || [])[di] || "").trim(), d: iniDe(id) }, x));
+      });
+      pubs.forEach(x => {
+        if (usados.has(x.key)) return;
+        usados.add(x.key);
+        const t = Number(x.t) || 0;
+        const par = x.con ? pubs.find(o => !usados.has(o.key) && String(o.id) === String(x.con) && String(o.con) === String(x.id) && Math.abs((Number(o.t) || 0) - t) < 60000) : null;
+        if (par) usados.add(par.key);
+        filas.push({ t, tipo: par || x.con ? "Cambio" : "A mano", partes: [parte(x.id, x.d, x.c)].concat(par ? [parte(par.id, par.d, par.c)] : []), por: quien(x) });
+      });
+      filas.sort((u, v) => v.t - u.t);
+      const fecha = t => t ? new Date(t).toLocaleString("es-AR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
+      document.getElementById("cambiosDiaTitulo").textContent = "📜 Cambios del " + (DAY_LABELS[di] || "día " + (di + 1));
+      document.getElementById("cambiosDiaLista").innerHTML = filas.length ? filas.map((f, i) =>
+        '<div class="cd-fila" style="padding:5px 8px;border-radius:5px;background:' + (i % 2 ? "#dbe3ec" : "#f8fafc") + '">' +
+        '<div style="font-size:12px;color:#64748b">' + fecha(f.t) + " · " + f.tipo + " · " + f.por + "</div>" +
+        '<div class="cd-grid" style="display:grid;grid-template-columns:max-content max-content;column-gap:8px;row-gap:2px;align-items:center;margin-top:2px">' +
+        f.partes.join("") + "</div></div>").join("")
+        : '<p style="color:#64748b;margin:6px 0">Ese día no hubo cambios de turno.</p>';
+      document.getElementById("cambiosDiaOverlay").classList.add("open");
+      // Todos los renglones con la columna de nombres del mismo ancho: los cambios quedan alineados en toda la lista
+      const lista = document.getElementById("cambiosDiaLista");
+      const ancho = Math.max(0, ...[...lista.querySelectorAll(".cd-nom")].map(x => x.getBoundingClientRect().width));
+      if (ancho) lista.querySelectorAll(".cd-grid").forEach(g => { g.style.gridTemplateColumns = Math.ceil(ancho) + "px max-content"; });
+    }
+    // Con "Cambios del día" abierto, ← → pasan al día anterior / siguiente (a pedido de Guillermo, 14/12)
+    document.addEventListener("keydown", e => {
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.ctrlKey || e.altKey || e.metaKey || selectedDay === null) return;
+      const ov = document.getElementById("cambiosDiaOverlay");
+      if (!ov.classList.contains("open")) return;
+      if ([...document.querySelectorAll('.palette-overlay.open, [id$="Overlay"].open, [id$="overlay"].open, .overlay.open')].some(x => x !== ov)) return;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      e.preventDefault();
+      ov.classList.remove("open");
+      irADia(selectedDay + (e.key === "ArrowRight" ? 1 : -1));
+      abrirCambiosDia();
+    }, true);
+    document.getElementById("btnCambiosDia").addEventListener("click", abrirCambiosDia);
+    document.getElementById("closeCambiosDia").addEventListener("click", () => document.getElementById("cambiosDiaOverlay").classList.remove("open"));
+    document.getElementById("cambiosDiaOverlay").addEventListener("click", e => { if (e.target.id === "cambiosDiaOverlay") e.currentTarget.classList.remove("open"); });
     document.getElementById("btnClearDay").addEventListener("click", () => {
       selectedDay = null;
       daySortByShift = false;

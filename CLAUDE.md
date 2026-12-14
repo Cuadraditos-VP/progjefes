@@ -213,6 +213,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Programados por turno** (a pedido de Guillermo, 12/12): a la derecha de las columnas, un cuadrito "Programados" con cuántos hay
   en cada turno ese día (con su color), "Trabajan" = el total, y en gris los que no trabajan (`ponerResumenDia`, `#diaResumen`, clase
   `con-resumen`; lo pone `repartirDia`). Solo en la PC (≥760px).
+  **📜 Cambios del día** (a pedido de Guillermo, 14/12, igual que en cajeros): en esa vista, en la PC y solo para el admin y la División, un botón
+  en la barra abre `cambiosDiaOverlay` (`abrirCambiosDia`) con un renglón por cambio de ese día, el más reciente arriba (acordados, autorizados,
+  de palabra, rechazados y lo publicado a mano, de `publicadoPor`: en jefes no hay `histCeldas`, así que de cada casillero sale solo la última
+  publicación). El turno de antes en gris y el de ahora con su color. Con el cuadro abierto, ← → pasan al día anterior / siguiente.
 - **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).
   **"Ver mes"** solo en el celular: en la PC (≥760px con mouse) no se ve y del día se sale con Escape.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"

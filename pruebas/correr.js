@@ -2001,6 +2001,10 @@ function chequear(nombre, cond, detalle) {
     chequear("los usos nuevos aparecen arriba y en verde (+1 uso)", !!filaC && filaC.v && /\+1 uso/.test(filaC.t) && primeroArriba, conNuevo);
     chequear("una vez vistos vuelven a su lugar (orden alfabético)", despues.every(f => !f.v), despues);
     chequear("al abrir Celulares el uso siempre arranca oculto", ![...conNuevo, ...despues].some(f => f.v === "mal"));
+    await AD.evaluate(() => document.querySelectorAll(".palette-overlay.open").forEach(o => o.classList.remove("open")));
+    await AD.keyboard.press("Control+u"); await wait(300);
+    const ctrlU = await AD.evaluate(() => { const ov = document.getElementById("celularesOverlay"); const r = { abierto: ov.classList.contains("open"), uso: ov.classList.contains("ver-uso") }; document.getElementById("closeCelulares").click(); return r; });
+    chequear("con Ctrl + U el admin abre Celulares con el uso a la vista", ctrlU.abierto && ctrlU.uso, ctrlU);
 
     console.log("\nCelular que perdió su registro: pide entrar y el admin se lo pasa");
     const LEGC = "legajos_" + APP;

@@ -8192,7 +8192,9 @@
       const list = document.getElementById("acuerdosList");
       const busca = acuNumBuscado();
       const chipA = c => { c = String(c || "").trim(); const bg = c && colorMap[c]; return bg ? '<span class="acu-chip" style="background:' + bg + ';color:' + fgFor(c, bg) + '">' + escH(c) + '</span>' : '<span class="acu-chip">' + (c ? escH(c) : "—") + '</span>'; };
-      const camb = (d, c) => chipA(d) + ' → ' + chipA(c);
+      // El turno de antes en gris, "muerto"; el de ahora con su color (a pedido de Guillermo, 14/12)
+      const chipViejo = c => { c = String(c || "").trim(); return '<span class="acu-chip" style="background:#e5e7eb;color:#94a3b8;border-color:#94a3b8">' + (c ? escH(c) : "—") + '</span>'; };
+      const camb = (d, c) => chipViejo(d) + ' → ' + chipA(c);
       const gridA = filas => '<div class="acu-grid">' + filas.map(f => '<span>' + escH(f[0]) + '</span><span>' + f[1] + '</span>').join("") + '</div>';
       // 0 = falta resolver, 1 = en lo oficial / autorizado, 2 = rechazado
       const grupo = a => a.estado === "rechazado" ? 2 : a.estado === "autorizado" || (a.pasado && acuerdoEnOficial(a)) ? 1 : 0;

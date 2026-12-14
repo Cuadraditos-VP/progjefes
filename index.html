@@ -5349,7 +5349,7 @@
       // Nombre y cambio en dos columnas: los cambios quedan uno encima del otro (a pedido de Guillermo, 13/12)
       // El turno de antes en gris, "muerto"; el de ahora con su color (a pedido de Guillermo, 14/12)
       const chipViejo = c => '<b style="display:inline-block;min-width:26px;text-align:center;padding:0 4px;border-radius:4px;border:1.5px solid #94a3b8;background:#e5e7eb;color:#94a3b8">' + (c ? escHtmlIni(c) : "—") + "</b>";
-      const parte = (id, d, c) => '<span class="cd-nom">' + escHtmlIni(nom(id)) + "</span><span>" + chipViejo(d) + " → " + chip(c) + "</span>";
+      const parte = (id, d, c) => '<span class="cd-nom">' + escHtmlIni(nom(id)) + '</span><span class="cd-camb" style="justify-self:end;white-space:nowrap">' + chipViejo(d) + " → " + chip(c) + "</span>";
       const quien = x => x.adm ? "Administrador" : (String(x.n || "") || "División");
       const filas = [];
       Object.keys(pedidosDocs).forEach(pk => {
@@ -5403,8 +5403,10 @@
       document.getElementById("cambiosDiaOverlay").classList.add("open");
       // Todos los renglones con la columna de nombres del mismo ancho: los cambios quedan alineados en toda la lista
       const lista = document.getElementById("cambiosDiaLista");
+      // y los cambios alineados por la derecha del último turno (a pedido de Guillermo, 14/12)
       const ancho = Math.max(0, ...[...lista.querySelectorAll(".cd-nom")].map(x => x.getBoundingClientRect().width));
-      if (ancho) lista.querySelectorAll(".cd-grid").forEach(g => { g.style.gridTemplateColumns = Math.ceil(ancho) + "px max-content"; });
+      const anchoC = Math.max(0, ...[...lista.querySelectorAll(".cd-camb")].map(x => x.getBoundingClientRect().width));
+      if (ancho) lista.querySelectorAll(".cd-grid").forEach(g => { g.style.gridTemplateColumns = Math.ceil(ancho) + "px " + (anchoC ? Math.ceil(anchoC) + "px" : "max-content"); });
     }
     // Con "Cambios del día" abierto, ← → pasan al día anterior / siguiente (a pedido de Guillermo, 14/12)
     document.addEventListener("keydown", e => {

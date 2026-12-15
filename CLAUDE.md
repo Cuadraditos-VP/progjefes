@@ -76,6 +76,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
 - **Legajos sin programación** (a pedido de Guillermo, para los de la División): en Celulares, "＋ Agregar legajo (sin programación)"
   (`btnAgregarLeg`, `extrasList`, `startExtras`/`renderExtras`) agrega legajo + nombre a `padron_*` con `extra: true`. Entran con legajo y
   clave como cualquiera (desde cualquier aparato o usuario de Windows), sin fila en la grilla, y el admin los hace División con 👑.
+  En Cambios no les aparece "¿Quién sos?" (antes sí, porque no los encontraba en la grilla; 15/12).
   "Quitar" borra el doc del padrón (si está en la programación, solo le saca `extra`). No necesita reglas nuevas.
   La lista muestra arriba solo los que **todavía no entraron**; los que ya entraron van escondidos detrás de "Ya entraron: N · ver"
   (`extrasVerEntraron`, a pedido de Guillermo: le parecían pendientes y los quitaba). Ojo: si se quita uno que ya entró, sus aparatos

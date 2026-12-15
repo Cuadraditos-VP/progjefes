@@ -6144,7 +6144,8 @@
         ? "Elegí quién sos para ver los pedidos"
         : n + (n === 1 ? " pedido" : " pedidos") + (me ? " · " + me.p.name : soyExterno() ? " · " + externoDe(miLegajo).name : "");
       const btnYo = document.getElementById("btnYo");
-      const elegido = me || soyExterno() || (!!miLegajo && !people.length);
+      // Ya entró con un legajo (con fila, invitado o "sin programación", como algunos de la División): no se le ofrece "¿Quién sos?"
+      const elegido = !!(me || soyExterno() || miLegajo);
       btnYo.textContent = elegido ? "Cambiar" : "¿Quién sos?";
       // Una vez elegido, solo el admin (logueado en ese celular) lo puede cambiar
       btnYo.style.display = elegido && currentUser !== "ADMIN" ? "none" : "";

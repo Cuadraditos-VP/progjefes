@@ -2270,6 +2270,8 @@ function chequear(nombre, cond, detalle) {
       const xb = await X1.evaluate(() => { const b = document.getElementById("btnMiAlmanaque"); return { vis: getComputedStyle(b).display !== "none", txt: b.textContent }; });
       chequear("arriba figura su nombre aunque no tenga programación", xb.vis && xb.txt.trim() === "PÉREZ", xb);
       chequear("ve la programación y no tiene fila en la grilla", x1.clave && !x1.fila && !x1.filas && (await veDatos(X1)), x1);
+      const xyo = await X1.evaluate(() => { updatePedidosBar(); return getComputedStyle(document.getElementById("btnYo")).display; });
+      chequear("en Cambios no le aparece \"¿Quién sos?\" (ya entró, aunque no tenga fila)", xyo === "none", xyo);
       await AD.evaluate(id => { window.confirm = () => true; document.getElementById("btnCelulares").click();
         const row = [...document.querySelectorAll("#celularesList .acu-row")].find(r => r.textContent.includes(id));
         row.querySelector(".btn-div").click(); document.getElementById("closeCelulares").click(); }, LEGX);

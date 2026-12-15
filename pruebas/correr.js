@@ -1560,8 +1560,7 @@ function chequear(nombre, cond, detalle) {
       }, [s]);
       chequear("en Acordados la División tiene \"🖨 Ticket\" y manda a imprimir", tk.boton && tk.impreso === 1, tk);
       chequear("el ticket sale en una sola copia, con la firma de los dos (no de la División)", tk.copias.length === 1 &&
-        tk.copias[0].indexOf("Firma " + tk.a) >= 0 && tk.copias[0].indexOf("Firma " + tk.b) >= 0 && !/Firma División/.test(tk.copias[0]) &&
-        /FIRMADO POR LOS DOS/.test(tk.copias[0]), tk.copias);
+        tk.copias[0].indexOf("Firma " + tk.a) >= 0 && tk.copias[0].indexOf("Firma " + tk.b) >= 0 && !/Firma División/.test(tk.copias[0]), tk.copias);
       // La División rechaza un acuerdo (con motivo): los dos vuelven a lo oficial y les llega el aviso
       const dR = await A.evaluate(([s]) => { for (let o = 22; o < 28; o++) { const d = (s.d + o) % 28;
         const x = actualDe(s.a, d), y = actualDe(s.b, d);

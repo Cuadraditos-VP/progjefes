@@ -1639,19 +1639,22 @@
       @page { size: 80mm auto; margin: 2mm 4mm; }
       body.imprimiendo-ticket { background: #fff !important; margin: 0 !important; padding: 0 !important; }
       body.imprimiendo-ticket > *:not(#ticketPrint) { display: none !important; }
-      body.imprimiendo-ticket #ticketPrint { display: block !important; }
+      body.imprimiendo-ticket { display: block !important; min-height: 0 !important; height: auto !important; }
+      body.imprimiendo-ticket #ticketPrint { display: block !important; height: auto !important; min-height: 0 !important; }
     }
     #ticketPrint { width: 72mm; color: #000; font-family: "Courier New", monospace; font-size: 11pt; line-height: 1.25; }
     #ticketPrint .tk { padding: 2mm 0; }
     #ticketPrint .tk-c { text-align: center; }
     #ticketPrint .tk-b { font-weight: 700; }
     #ticketPrint .tk-g { font-size: 13pt; }
+    #ticketPrint .tk-num { font-size: 30pt; line-height: 1.1; margin: 1mm 0; }
     #ticketPrint .tk-chico { font-size: 8.5pt; }
     #ticketPrint .tk-sep { border-top: 1px dashed #000; margin: 2mm 0; }
     #ticketPrint .tk-p { margin-top: 1.5mm; }
     #ticketPrint .tk-l { padding-left: 2mm; }
-    #ticketPrint .tk-firma { margin-top: 9mm; text-align: center; font-size: 9.5pt; }
-    #ticketPrint .tk-raya { border-top: 1px solid #000; margin: 0 4mm 0.5mm; }
+    #ticketPrint .tk-firma { margin-top: 14mm; text-align: center; font-size: 9.5pt; }
+    #ticketPrint .tk-firma:last-child { padding-bottom: 6mm; }
+    #ticketPrint .tk-raya { border-top: 1px solid #000; margin: 0 4mm 2mm; }
     .acu-row .acu-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; }
     /* ---- Banco de cambios: almanaque del mes con las propuestas de cada día ---- */
     #bancoCambios { overscroll-behavior: contain; }
@@ -8472,7 +8475,7 @@
 
     // ===== TICKET PARA FIRMAR (División y admin) =====
     // Imprime el cambio cerrado en formato de ticketera (80 mm): un ticket que firman los empleados y presentan a la División.
-    const TICKET_APP = "PROGRAMACIÓN JEFES";
+    const TICKET_APP = "Programación Jefes";
     function ticketHtml(k, a) {
       const di = Number(a.dia) - 1, d2 = Number(a.dia2) - 1;
       const f1 = DAY_LABELS[di] ? fechaTxt(di) : String(a.dia), f2 = DAY_LABELS[d2] ? fechaTxt(d2) : String(a.dia2 || "");
@@ -8485,35 +8488,33 @@
       } else if (a.manual) {
         det += quien(a.name, a.id) + linea(f1) + linea("Tenía: " + escH(a.ofrece) + " · Ahora: " + escH(a.quiere));
       } else {
-        det += quien(a.name, a.id) + linea(f1 + ": " + escH(a.ofrece) + " → " + escH(a.quiere));
-        if (a.con) det += quien(a.con.name, a.con.id) + linea(f1 + ": " + escH(a.con.tiene) + " → " + escH(a.con.recibe));
+        // Una línea por persona: "ARES N → T" (el día va arriba, a pedido de Guillermo, 14/12)
+        const fila = (n, x, y) => '<div class="tk-p tk-l"><b>' + escH(n) + '</b> ' + escH(x) + ' → ' + escH(y) + '</div>';
+        det += fila(a.name, a.ofrece, a.quiere);
+        if (a.con) det += fila(a.con.name, a.con.tiene, a.con.recibe);
       }
       const estado = a.manual ? "Cambio cargado a mano por " + (currentUser === "ADMIN" ? "el administrador" : "la División")
         : a.estado === "autorizado" ? textoAutorizado(a) + " (sin contraparte)"
         : a.pasado ? (a.pasadoPor ? "Pasado a lo oficial por " + (nomDivVisible(a.pasadoPor) ? a.pasadoPor + " (División)" : "la División") : "Pasado a lo oficial")
-        : "Acordado entre los dos · falta el aval de la División";
-      const dosD = (n) => String(n).padStart(2, "0");
-      const fh = (ms) => { const x = new Date(ms); return dosD(x.getDate()) + "/" + dosD(x.getMonth() + 1) + "/" + x.getFullYear() + " " + dosD(x.getHours()) + ":" + dosD(x.getMinutes()); };
+        : "";   // acordado sin avalar: sin leyenda (a pedido de Guillermo, 14/12)
+      const unDia = a.tipo !== "franco" && !a.manual && !!DAY_LABELS[di];
       const nro = a.num ? String(a.num) : (String(a.t || "").slice(-6) || String(k).slice(-6));
       // Un solo ticket: lo firman los empleados y cualquiera de ellos lo presenta a la División
       const empleados = [a.name].concat(a.con ? [a.con.name] : []);
       const firma = (n) => '<div class="tk-firma"><div class="tk-raya"></div><div>Firma ' + escH(n) + '</div></div>';
       return '<div class="tk">' +
           '<div class="tk-c tk-b">' + TICKET_APP + '</div>' +
-          '<div class="tk-c tk-b tk-g">CAMBIO DE TURNO</div>' +
-          (a.num ? '<div class="tk-c tk-b tk-g">CAMBIO Nº ' + escH(nro) + '</div><div class="tk-c">' + escH(MES.nombre) + ' ' + MES.y + '</div>'
-            : '<div class="tk-c">' + escH(MES.nombre) + ' ' + MES.y + ' · Nº ' + escH(nro) + '</div>') +
+          '<div class="tk-c tk-b tk-g">Cambio de turno</div>' +
+          (a.num ? '<div class="tk-c tk-b tk-num">Nº ' + escH(nro) + '</div>' : '') +
+          '<div class="tk-c">' + (unDia ? escH(DAY_LABELS[di].split(" ")[0] + " " + (di + 1) + " de " + MES.nombre.toLowerCase() + " " + MES.y)
+            : escH(MES.nombre) + ' ' + MES.y) + (a.num ? '' : ' · Nº ' + escH(nro)) + '</div>' +
           '<div class="tk-sep"></div>' +
           det +
           noOficialesDeAcuerdo(a).map(x => '<div class="tk-l tk-b">ATENCIÓN: ' + escH(textoNoOficial(x)) + '</div>').join("") +
-          '<div class="tk-sep"></div>' +
-          '<div class="tk-l">' + escH(estado) + (a.palabra ? ' · de palabra' : '') + '</div>' +
-          (a.t && !a.manual ? '<div class="tk-l">Cerrado: ' + fh(a.t) + '</div>' : '') +
+          // Sin "Cerrado" ni la fecha de impresión (a pedido de Guillermo, 14/12)
+          (estado ? '<div class="tk-sep"></div><div class="tk-l">' + escH(estado) + (a.palabra ? ' · de palabra' : '') + '</div>' : '') +
           '<div class="tk-sep"></div>' +
           empleados.map(firma).join("") +
-          '<div class="tk-sep"></div>' +
-          '<div class="tk-c tk-b">' + (a.con ? "PRESENTAR A LA DIVISIÓN FIRMADO POR LOS DOS" : "PRESENTAR FIRMADO A LA DIVISIÓN") + '</div>' +
-          '<div class="tk-c tk-chico">Impreso ' + fh(Date.now()) + ' por ' + escH(nombreAutorizante()) + '</div>' +
         '</div>';
     }
     function imprimirTicket(k, a) {

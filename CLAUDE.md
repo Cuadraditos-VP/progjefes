@@ -286,6 +286,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Ticket** (Acordados → "🖨 Ticket", División y admin; `imprimirTicket`): imprime UN solo ticket chico (ticketera 80 mm)
   con el cambio y lugar para la firma de los dos empleados; cualquiera de ellos se lo presenta firmado a la División, que recién
   ahí lo pasa a lo oficial (la app no controla la firma). Sin copias para los empleados: les alcanza el aviso de la app.
+  **Cómo se ve el ticket** (a pedido de Guillermo, 15/12, igual que en cajeros): "Programación Jefes", "Cambio de turno", el **Nº** bien grande (`tk-num`),
+  el día completo ("MA 22 de diciembre 2026") y una línea por persona ("ARES N → T", sin legajo); un acordado sin avalar no lleva leyenda; sin "Cerrado", sin la fecha de impresión y sin "Presentar a la División"; al imprimir, el papel corta después de la última firma (`body.imprimiendo-ticket` sin flex ni alto), con 14 mm para firmar arriba de cada raya y 6 mm de sobrante abajo.
   **Cómo se ve Acordados** (a pedido de Guillermo, 14/12): cada persona con "X → Y": el de antes en gris, el de ahora en su color y con borde oscuro (, `chipA`/`gridA`
   en `renderAcuerdos`); arriba "Falta resolver" (borde fucsia, "Falta avalar") y abajo "Resueltos" (verde = en lo oficial o autorizado,
   rojo = rechazado; `grupo`), plegados detrás de la flechita "▸ Resueltos (N)" (`acuVerResueltos`; con el buscador de Nº o abierto desde

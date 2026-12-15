@@ -5346,9 +5346,12 @@
     // Cambios del día (a pedido de Guillermo, 12/12): en la vista de un día, en la PC, el admin y la División ven
     // todos los cambios de turno de ese día, una persona por bloque (la más reciente arriba), con la historia del casillero.
     function veCambiosDia() { return currentUser === "ADMIN" || soyDivision(); }
-    function abrirCambiosDia() {
-      const di = selectedDay;
-      if (di === null || !veCambiosDia()) return;
+    // El día que muestra: el de la vista de un día, o el que se abrió con Ctrl + H desde la grilla del mes (cdDia)
+    let cdDia = null;
+    function abrirCambiosDia(dia) {
+      const di = Number.isInteger(dia) ? dia : selectedDay;
+      if (di === null || di < 0 || !veCambiosDia()) return;
+      cdDia = di;
       // Una fila por cambio (no por persona): un cambio entre dos va en un solo renglón
       const fb = docMesOficial(currentMes) || {};
       const piDe = id => people.findIndex(p => p && String(p.id) === String(id));
@@ -5423,15 +5426,16 @@
     }
     // Con "Cambios del día" abierto, ← → pasan al día anterior / siguiente (a pedido de Guillermo, 14/12)
     document.addEventListener("keydown", e => {
-      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.ctrlKey || e.altKey || e.metaKey || selectedDay === null) return;
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.ctrlKey || e.altKey || e.metaKey) return;
       const ov = document.getElementById("cambiosDiaOverlay");
       if (!ov.classList.contains("open")) return;
       if ([...document.querySelectorAll('.palette-overlay.open, [id$="Overlay"].open, [id$="overlay"].open, .overlay.open')].some(x => x !== ov)) return;
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       e.preventDefault();
       ov.classList.remove("open");
-      irADia(selectedDay + (e.key === "ArrowRight" ? 1 : -1));
-      abrirCambiosDia();
+      const paso = e.key === "ArrowRight" ? 1 : -1;
+      if (selectedDay !== null) { irADia(selectedDay + paso); abrirCambiosDia(); }
+      else abrirCambiosDia(Math.max(0, Math.min(DAYS - 1, (cdDia || 0) + paso)));   // abierto desde la grilla: no la cambia
     }, true);
     // Ctrl + H (en la PC, admin y División): abre "Cambios del día" del día elegido; si no hay ninguno, el de hoy (a pedido de Guillermo, 15/12)
     document.addEventListener("keydown", e => {
@@ -5440,14 +5444,11 @@
       const ov = document.getElementById("cambiosDiaOverlay");
       if (ov.classList.contains("open")) { ov.classList.remove("open"); return; }
       if ([...document.querySelectorAll('.palette-overlay.open, [id$="Overlay"].open, [id$="overlay"].open, .overlay.open')].length) return;
-      if (selectedDay === null) {
-        const h = diaHoy();
-        selectedDay = h >= 0 ? h : 0;
-        refreshAfterEdit();
-      }
-      abrirCambiosDia();
+      // Desde la grilla del mes se abre encima, sin pasar a la vista de un día (a pedido de Guillermo, 15/12)
+      const h = diaHoy();
+      abrirCambiosDia(selectedDay !== null ? selectedDay : (h >= 0 ? h : 0));
     }, true);
-    document.getElementById("btnCambiosDia").addEventListener("click", abrirCambiosDia);
+    document.getElementById("btnCambiosDia").addEventListener("click", () => abrirCambiosDia());
     document.getElementById("closeCambiosDia").addEventListener("click", () => document.getElementById("cambiosDiaOverlay").classList.remove("open"));
     document.getElementById("cambiosDiaOverlay").addEventListener("click", e => { if (e.target.id === "cambiosDiaOverlay") e.currentTarget.classList.remove("open"); });
     document.getElementById("btnClearDay").addEventListener("click", () => {

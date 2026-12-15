@@ -3692,6 +3692,12 @@
         currentUser = isAdmin ? "ADMIN" : "";
         if (!isAdmin) leaveInicialView();
         setAdminUI();
+        // El admin vuelve a la vista en la que estaba (A, I, CJ o D) al recargar la página (a pedido de Guillermo, 15/12)
+        if (isAdmin && !vistaAdmPuesta) {
+          vistaAdmPuesta = true;
+          let v = ""; try { v = localStorage.getItem(PROP_PREF + "VistaAdm") || ""; } catch (e) {}
+          if (v && v !== viewMode && VIEW_MODE_LABEL[v]) { ponerVista(v); refreshAfterEdit(); }
+        }
         updatePublishBtn();
         if (isAdmin) { startCjListener(); startCelularesListener(); } else { stopCjListener(); stopCelularesListener(); }
         if (isAdmin) stopDivision(); else setDivisionUI();
@@ -5452,6 +5458,7 @@
     // una celda de un cambio acordado abre ese cambio para avalarlo.
     // El admin ve A → I → CJ → D; la División solo D → I (a pedido de Guillermo, sin la A).
     function vistaActual() { return viewMode; }
+    let vistaAdmPuesta = false;
     function ponerVista(m) {
       vistaD = m === "division";
       viewMode = m;
@@ -5467,6 +5474,7 @@
       else return;
       const i = order.indexOf(vistaActual());
       ponerVista(order[(i + 1) % order.length]);
+      if (currentUser === "ADMIN") try { localStorage.setItem(PROP_PREF + "VistaAdm", viewMode); } catch (e) {}   // al recargar sigue en esta vista
       refreshAfterEdit();
     });
     // La División arranca en D; si deja de serlo, vuelve a la vista normal

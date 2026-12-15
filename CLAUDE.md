@@ -217,6 +217,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   en la barra abre `cambiosDiaOverlay` (`abrirCambiosDia`) con un renglón por cambio de ese día, en el orden en que pasaron (el primero arriba; antes del 15/12 iba el más reciente arriba) (acordados, autorizados,
   de palabra, rechazados y lo publicado a mano, de `publicadoPor`: en jefes no hay `histCeldas`, así que de cada casillero sale solo la última
   publicación). El turno de antes en gris y el de ahora con su color. Con el cuadro abierto, ← → pasan al día anterior / siguiente.
+  Desde el 15/12 (a pedido de Guillermo): sin fecha, hora ni tipo; quién lo publicó va a la derecha, alineado y a media altura del grupo
+  ("falta avalar" en fucsia, "rechazado · X" en rojo; `cd-por`), y el cuadro mide lo justo. **Ctrl + H** (admin y División) lo abre con el día
+  elegido o, si no hay, con hoy (el 1 si se mira otro mes); otro Ctrl + H lo cierra.
 - **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).
   **"Ver mes"** solo en el celular: en la PC (≥760px con mouse) no se ve y del día se sale con Escape.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"

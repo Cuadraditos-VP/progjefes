@@ -5397,12 +5397,14 @@
       filas.sort((u, v) => u.t - v.t);   // el primero arriba, en el orden en que pasaron (a pedido de Guillermo, 15/12)
       document.getElementById("cambiosDiaTitulo").textContent = "📜 Cambios del " + (DAY_LABELS[di] || "día " + (di + 1));
       document.getElementById("cambiosDiaLista").innerHTML = filas.length ? filas.map((f, i) =>
-        // Sin fecha, hora ni descripción: solo quién lo publicó, abajo a la derecha (a pedido de Guillermo, 15/12)
-        '<div class="cd-fila" style="padding:5px 8px;border-radius:5px;background:' + (i % 2 ? "#dbe3ec" : "#f8fafc") + '">' +
-        '<div class="cd-grid" style="display:grid;grid-template-columns:max-content max-content;column-gap:8px;row-gap:2px;align-items:center">' +
-        f.partes.join("") + "</div>" +
-        '<div style="width:0;min-width:100%;white-space:nowrap;direction:rtl;text-align:right;font-size:12px;color:#64748b;margin-top:1px"><span style="direction:ltr;unicode-bidi:isolate">' +
-        (/rechazado/.test(f.tipo) ? '<span style="color:#b91c1c;font-weight:700">rechazado</span> · ' : "") + f.por + "</span></div></div>").join("")
+        // Sin fecha, hora ni descripción: solo quién lo publicó, a la derecha del renglón del último (a pedido de Guillermo, 15/12)
+        '<div class="cd-fila" style="padding:9px 8px;border-radius:5px;background:' + (i % 2 ? "#dbe3ec" : "#f8fafc") + '">' +
+        '<div class="cd-grid" style="display:grid;grid-template-columns:max-content max-content max-content;column-gap:8px;row-gap:2px;align-items:center">' +
+        f.partes.join("") +
+        // quién lo publicó: a la derecha, a media altura del grupo (a pedido de Guillermo, 15/12)
+        '<span class="cd-por" style="grid-column:3;grid-row:1 / span ' + f.partes.length + ';align-self:center;font-size:12px;color:#64748b;white-space:nowrap;padding-left:10px;text-align:right">' +
+        (/rechazado/.test(f.tipo) ? '<span style="color:#b91c1c;font-weight:700">rechazado</span> · ' : "") + f.por + "</span>" +
+        "</div></div>").join("")
         : '<p style="color:#64748b;margin:6px 0">Ese día no hubo cambios de turno.</p>';
       document.getElementById("cambiosDiaOverlay").classList.add("open");
       // Todos los renglones con la columna de nombres del mismo ancho: los cambios quedan alineados en toda la lista
@@ -5410,7 +5412,8 @@
       // y los cambios alineados por la derecha del último turno (a pedido de Guillermo, 14/12)
       const ancho = Math.max(0, ...[...lista.querySelectorAll(".cd-nom")].map(x => x.getBoundingClientRect().width));
       const anchoC = Math.max(0, ...[...lista.querySelectorAll(".cd-camb")].map(x => x.getBoundingClientRect().width));
-      if (ancho) lista.querySelectorAll(".cd-grid").forEach(g => { g.style.gridTemplateColumns = Math.ceil(ancho) + "px " + (anchoC ? Math.ceil(anchoC) + "px" : "max-content"); });
+      const anchoP = Math.max(0, ...[...lista.querySelectorAll(".cd-por")].map(x => x.getBoundingClientRect().width));
+      if (ancho) lista.querySelectorAll(".cd-grid").forEach(g => { g.style.gridTemplateColumns = Math.ceil(ancho) + "px " + (anchoC ? Math.ceil(anchoC) + "px" : "max-content") + " " + Math.ceil(anchoP) + "px"; });
     }
     // Con "Cambios del día" abierto, ← → pasan al día anterior / siguiente (a pedido de Guillermo, 14/12)
     document.addEventListener("keydown", e => {
@@ -5422,6 +5425,20 @@
       e.preventDefault();
       ov.classList.remove("open");
       irADia(selectedDay + (e.key === "ArrowRight" ? 1 : -1));
+      abrirCambiosDia();
+    }, true);
+    // Ctrl + H (en la PC, admin y División): abre "Cambios del día" del día elegido; si no hay ninguno, el de hoy (a pedido de Guillermo, 15/12)
+    document.addEventListener("keydown", e => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== "h" || !veCambiosDia()) return;
+      e.preventDefault();
+      const ov = document.getElementById("cambiosDiaOverlay");
+      if (ov.classList.contains("open")) { ov.classList.remove("open"); return; }
+      if ([...document.querySelectorAll('.palette-overlay.open, [id$="Overlay"].open, [id$="overlay"].open, .overlay.open')].length) return;
+      if (selectedDay === null) {
+        const h = diaHoy();
+        selectedDay = h >= 0 ? h : 0;
+        refreshAfterEdit();
+      }
       abrirCambiosDia();
     }, true);
     document.getElementById("btnCambiosDia").addEventListener("click", abrirCambiosDia);

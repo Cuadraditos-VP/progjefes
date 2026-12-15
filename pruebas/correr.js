@@ -373,6 +373,14 @@ function chequear(nombre, cond, detalle) {
     const vistas = await AD.evaluate(() => { const b = document.getElementById("btnOriginalView"); const r = [b.textContent];
       for (let i = 0; i < 4; i++) { b.click(); r.push(b.textContent); } return r.join(" → "); });
     chequear("las vistas del admin son A → I → CJ → D (sin O)", vistas === "A → I → CJ → D → A", vistas);
+    if (html.includes("VistaAdm")) {
+      const vista = () => AD.evaluate(() => document.getElementById("btnOriginalView").textContent);
+      await AD.evaluate(() => { const b = document.getElementById("btnOriginalView"); for (let i = 0; i < 3; i++) b.click(); });
+      await AD.reload(); await wait(4000);
+      chequear("el admin en D recarga la página y sigue en D", (await vista()) === "D", await vista());
+      await AD.evaluate(() => document.getElementById("btnOriginalView").click());
+      chequear("y al tocar vuelve a la A", (await vista()) === "A", await vista());
+    }
     if (html.includes("vpFueAdmin")) {
       const visible = pg => pg.evaluate(() => getComputedStyle(document.getElementById("btnUser")).display !== "none");
       chequear("en el celular de un empleado no aparece el botón de admin", !(await visible(B)));

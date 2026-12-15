@@ -258,6 +258,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   (`localStorage` `vpFueAdmin`). En cualquier otro se entra manteniendo apretado **Cambios** 3 segundos y soltando.
 - Vistas del admin (botón arriba a la izquierda): **A** (lo que ven todos, editable) → **I** (la programación
   inicial del mes, solo lectura) → **CJ**. La vista "O" (oficial) se sacó a pedido de Guillermo.
+  Al recargar la página, el admin sigue en la vista en que estaba (A, I, CJ o D; `localStorage` `<PROP_PREF>VistaAdm`, a pedido de Guillermo, 15/12).
 - **Menú del admin (☰)**: Bajar, los JSON, Colores y ⬆ Publicar están en la ventana del botón ☰, en el celular y
   en la PC (`menuAdmin`; muestra el número de cosas por publicar). El botón "Copiar" se sacó a pedido de Guillermo.
 - **División** (rol intermedio entre el admin y los usuarios): el admin la marca en Celulares con la coronita 👑 al lado de Liberar (violeta = es División;

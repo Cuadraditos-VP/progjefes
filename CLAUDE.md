@@ -214,7 +214,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   en cada turno ese día (con su color), "Trabajan" = el total, y en gris los que no trabajan (`ponerResumenDia`, `#diaResumen`, clase
   `con-resumen`; lo pone `repartirDia`). Solo en la PC (≥760px).
   **📜 Cambios del día** (a pedido de Guillermo, 14/12, igual que en cajeros): en esa vista, en la PC y solo para el admin y la División, un botón
-  en la barra abre `cambiosDiaOverlay` (`abrirCambiosDia`) con un renglón por cambio de ese día, el más reciente arriba (acordados, autorizados,
+  en la barra abre `cambiosDiaOverlay` (`abrirCambiosDia`) con un renglón por cambio de ese día, en el orden en que pasaron (el primero arriba; antes del 15/12 iba el más reciente arriba) (acordados, autorizados,
   de palabra, rechazados y lo publicado a mano, de `publicadoPor`: en jefes no hay `histCeldas`, así que de cada casillero sale solo la última
   publicación). El turno de antes en gris y el de ahora con su color. Con el cuadro abierto, ← → pasan al día anterior / siguiente.
 - **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).

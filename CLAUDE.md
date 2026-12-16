@@ -218,6 +218,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   en la barra abre `cambiosDiaOverlay` (`abrirCambiosDia`) con un renglón por cambio de ese día, en el orden en que pasaron (el primero arriba; antes del 15/12 iba el más reciente arriba) (acordados, autorizados,
   de palabra, rechazados y lo publicado a mano, de `publicadoPor`: en jefes no hay `histCeldas`, así que de cada casillero sale solo la última
   publicación). El turno de antes en gris y el de ahora con su color. Con el cuadro abierto, ← → pasan al día anterior / siguiente.
+  Dos casilleros publicados a mano de a uno por la misma persona, con hasta 2 min de diferencia y los turnos cruzados (X → Y y Y → X),
+  van en un solo renglón como un cambio entre los dos (a pedido de Guillermo, 16/12; igual que en cajeros desde el 15/12).
   Desde el 15/12 (a pedido de Guillermo): sin fecha, hora ni tipo; quién lo publicó va a la derecha, alineado y a media altura del grupo
   ("falta avalar" en fucsia, "rechazado · X" en rojo; `cd-por`), y el cuadro mide lo justo. **Ctrl + H** (admin y División) lo abre con el día
   elegido o, si no hay, con hoy (el 1 si se mira otro mes), encima de la grilla del mes sin pasar a la vista de un día (`cdDia`; ← → cambian

@@ -5400,7 +5400,12 @@
         if (usados.has(x.key)) return;
         usados.add(x.key);
         const t = Number(x.t) || 0;
-        const par = x.con ? pubs.find(o => !usados.has(o.key) && String(o.id) === String(x.con) && String(o.con) === String(x.id) && Math.abs((Number(o.t) || 0) - t) < 60000) : null;
+        let par = x.con ? pubs.find(o => !usados.has(o.key) && String(o.id) === String(x.con) && String(o.con) === String(x.id) && Math.abs((Number(o.t) || 0) - t) < 60000) : null;
+        // Sin "con" (cargado a mano de a uno): si otro casillero lo publicó la misma persona, casi a la misma hora
+        // y con los turnos cruzados (X → Y y Y → X), es un cambio entre los dos (a pedido de Guillermo, 15/12 en cajeros; 16/12 acá)
+        if (!par && !x.con && x.d && x.c) par = pubs.find(o => !usados.has(o.key) && !o.con && String(o.id) !== String(x.id) &&
+          String(o.n || "") === String(x.n || "") && !!o.adm === !!x.adm && Math.abs((Number(o.t) || 0) - t) < 120000 &&
+          String(o.d || "") === String(x.c) && String(o.c || "") === String(x.d));
         if (par) usados.add(par.key);
         filas.push({ t, tipo: par || x.con ? "Cambio" : "A mano", partes: [parte(x.id, x.d, x.c)].concat(par ? [parte(par.id, par.d, par.c)] : []), por: quien(x) });
       });

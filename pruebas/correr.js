@@ -2356,6 +2356,24 @@ function chequear(nombre, cond, detalle) {
         await C.touchscreen.tap(bx.x + bx.width / 2, bx.y + bx.height / 2); await wait(500);
         chequear("con doble toque vuelve al mes (sin abrir nada)", (await sd()) === null &&
           !(await C.evaluate(() => document.querySelector(".palette-overlay.open"))));
+        // 📜 Cambios del día: dos casilleros publicados a mano de a uno, por la misma persona y con los turnos cruzados,
+        // van en un solo renglón (16/12; en cajeros desde el 15/12)
+        const cruz = await C.evaluate(() => {
+          if (typeof abrirCambiosDia !== "function" || !document.getElementById("cambiosDiaOverlay")) return "sin cuadro";
+          const fb = docMesOficial(currentMes);
+          if (!fb) return "sin mes";
+          const di = [...Array(DAYS).keys()].find(d => (INITIAL_CODES[0] || [])[d] && (INITIAL_CODES[1] || [])[d] && INITIAL_CODES[0][d] !== INITIAL_CODES[1][d]);
+          if (di == null) return "sin día";
+          const o0 = ORIGINAL_CODES[0][di], o1 = ORIGINAL_CODES[1][di], pp = fb.publicadoPor, t = Date.now();
+          ORIGINAL_CODES[0][di] = INITIAL_CODES[1][di]; ORIGINAL_CODES[1][di] = INITIAL_CODES[0][di];
+          fb.publicadoPor = Object.assign({}, pp, { [people[0].id + ":" + di]: { n: "VALE S", t }, [people[1].id + ":" + di]: { n: "VALE S", t: t + 5000 } });
+          abrirCambiosDia(di);
+          const filas = [...document.querySelectorAll("#cambiosDiaLista .cd-fila")].map(f => f.innerText);
+          document.getElementById("cambiosDiaOverlay").classList.remove("open");
+          ORIGINAL_CODES[0][di] = o0; ORIGINAL_CODES[1][di] = o1; fb.publicadoPor = pp;
+          return filas.some(f => f.indexOf(people[0].name) >= 0 && f.indexOf(people[1].name) >= 0) ? "junto" : filas;
+        });
+        if (cruz !== "sin cuadro") chequear("\"Cambios del día\" junta dos publicados a mano con los turnos cruzados", cruz === "junto", cruz);
       }
       await C.close();
     }

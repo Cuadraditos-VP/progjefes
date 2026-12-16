@@ -275,6 +275,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Cambio de palabra** (botón violeta "＋ Cambio de palabra el N" en el día del banco, `abrirPalabra`): elige empleado y
   con quién cambia (intercambian el turno de ese día; queda `estado: "acordado"`, `palabra: true`, `pasado`) o "Nadie"
   (sin contraparte: elige el turno; queda `estado: "autorizado"`, `palabra: true`). Va a lo oficial y les llega aviso.
+  En ese cuadro hay **🖨 Ticket** (a pedido de Guillermo, 16/12; la División desde la etapa 3, `ticketPalabra`): imprime el ticket **antes** de
+  pasarlo a lo oficial, sin leyenda, con la firma de los dos (o de uno, con "Nadie"). Ya pasado, el ticket está en Acordados.
   Todo eso usa `publicarCeldas` (transacción: solo cambia esas celdas sobre lo último de Firebase y anota
   `publicadoPor["legajo:día"] = {n, t, a}`, a: 1 autorizó / 2 acuerdo / 3 de palabra); al admin le llega aviso de lo que hizo (lo publicado junto va en un solo aviso: un acordado avalado = "Vale D pasó a lo oficial el cambio Nº N del X entre A y B", a pedido de Guillermo, 8/12; igual en el historial). No toca Celulares, invitaciones,
   colores ni meses. Reglas: `REGLAS-FIREBASE-DIVISION.md`. El admin también puede autorizar ("Autorizado por el administrador").

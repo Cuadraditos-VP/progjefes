@@ -1663,8 +1663,15 @@ function chequear(nombre, cond, detalle) {
         const b = document.getElementById("bancoPalabra"); if (!b) return "sin botón"; b.click();
         const sa = document.getElementById("palabraA"), sb = document.getElementById("palabraB");
         sa.value = String(s.a); sa.dispatchEvent(new Event("change")); sb.value = String(s.c); sb.dispatchEvent(new Event("change"));
+        // 🖨 Ticket antes de pasarlo a lo oficial (16/12)
+        window.print = () => {}; const bt = document.getElementById("ticketPalabra");
+        window.__tkPal = bt && !bt.disabled && bt.style.display !== "none" ? (bt.click(), (document.getElementById("ticketPrint") || {}).innerText || "") : "sin botón";
+        document.body.classList.remove("imprimiendo-ticket");
         const r = document.getElementById("palabraRes").innerText; document.getElementById("okPalabra").click(); return r; }, [s, d8]);
       await wait(3000);
+      const tkPal = await D.evaluate(() => window.__tkPal);
+      chequear("el cuadro del cambio de palabra imprime el ticket antes de pasarlo, con la firma de los dos",
+        (tkPal.match(/Firma/g) || []).length === 2 && !/oficial/i.test(tkPal), tkPal);
       chequear("la División carga un cambio de palabra entre dos (intercambian el turno)", antes8[0] !== antes8[1] ?
         codDe(s.ida, d8) === antes8[1] && codDe(s.idc, d8) === antes8[0] : true, { pal1, antes8, despues: [codDe(s.ida, d8), codDe(s.idc, d8)] });
       const antes9 = codDe(s.idc, d9);

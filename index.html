@@ -2075,6 +2075,7 @@
       <div id="palabraRes"></div>
       <div class="palette-actions">
         <button class="btn btn-clear" id="cancelPalabra">Cancelar</button>
+        <button class="btn btn-clear" id="ticketPalabra">🖨 Ticket</button>
         <button class="btn btn-done" id="okPalabra">Pasar a lo oficial</button>
       </div>
     </div>
@@ -6997,6 +6998,9 @@
           (r.b >= 0 ? "a los dos les" : "le") + " llega el aviso.</div>"
         : '<div class="ped-note info">' + escH(r.msg) + "</div>";
       document.getElementById("okPalabra").disabled = !r.cambios;
+      const bt = document.getElementById("ticketPalabra");
+      bt.style.display = divSinTicket() ? "none" : "";
+      bt.disabled = !r.cambios;
     }
     ["palabraA", "palabraB"].forEach(id => document.getElementById(id).addEventListener("change", () => { palCode = ""; renderPalabra(); }));
     const cerrarPalabra = () => palabraOverlay.classList.remove("open");
@@ -7004,6 +7008,17 @@
     document.getElementById("cancelPalabra").addEventListener("click", cerrarPalabra);
     palabraOverlay.addEventListener("click", e => { if (e.target === palabraOverlay) cerrarPalabra(); });
     document.getElementById("okPalabra").addEventListener("click", () => registrarPalabra());
+    // 🖨 Ticket antes de pasarlo a lo oficial (a pedido de Guillermo, 16/12): sin leyenda, con la firma de los dos
+    // (o de uno, si es sin contraparte). Ya pasado, el ticket está en Acordados.
+    document.getElementById("ticketPalabra").addEventListener("click", () => {
+      const r = cambiosPalabra(), di = palDi;
+      if (!r.cambios) return;
+      const A = people[r.a], B = r.b >= 0 ? people[r.b] : null;
+      const a = { mes: currentMes, dia: di + 1, tipo: "turno", t: Date.now(), id: String(A.id), name: A.name,
+        ofrece: r.ca || "vacío", quiere: (B ? r.cb : r.cambios[0].code) || "vacío" };
+      if (B) a.con = { id: String(B.id), name: B.name, tiene: r.cb || "vacío", recibe: r.ca || "vacío" };
+      imprimirTicket("palabra-" + A.id + "-" + (di + 1), a);
+    });
     async function registrarPalabra() {
       const r = cambiosPalabra(), di = palDi;
       if (!r.cambios || !puedeAutorizar()) return;

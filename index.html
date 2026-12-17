@@ -7608,7 +7608,9 @@
         const d = dirs[0].d;
         document.getElementById("avisoFijoTxt").innerHTML = "<span>" + (dirs.length === 1
           ? "<b>" + escH(d.name) + "</b> te pide un cambio el " + fechaAviso(d.mes, d.dia)
-          : "<b>" + dirs.length + " compañeros</b> te piden un cambio") + "<small>Tocá acá para responder</small></span>";
+          : (new Set(dirs.map(x => String(x.d.id))).size === 1
+            ? "<b>" + escH(d.name) + "</b> te pide " + dirs.length + " cambios"
+            : "Tenés <b>" + dirs.length + " pedidos de cambio</b>")) + "<small>Tocá acá para responder" + (dirs.length > 1 ? " (de a uno)" : "") + "</small></span>";
         el.dataset.k = ""; el.dataset.dir = dirs[0].k;
         el.classList.add("show");
         return;

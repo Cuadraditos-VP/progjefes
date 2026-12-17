@@ -1598,6 +1598,12 @@
     .dir-txt { font-size: 0.95rem; line-height: 1.5; margin-top: 4px; }
     .dir-txt .pill { font-size: 0.85rem; }
     #dirActions { gap: 8px; }
+    #dirActions .btn { font-size: 1.05rem; padding: 14px 10px; }
+    /* Más sencillo y grande (a pedido de Guillermo, 17/12): "Te pido tu TE / Te doy mi E" */
+    .dir-big { display: grid; gap: 10px; margin: 12px 0 4px; }
+    .dir-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px;
+      background: #f8fafc; border: 1px solid #e2e8f0; font-size: 1.4rem; font-weight: 800; color: #1e293b; }
+    .dir-fila .pill { font-size: 1.5rem; padding: 6px 16px; min-width: 70px; text-align: center; border-radius: 10px; }
     #dirActions .btn[disabled] { opacity: .45; cursor: default; }
     #bancoAcc { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
     #bancoAcc button.bc-acc { border: 0; border-radius: 6px; padding: 5px 8px; background: #ea580c; color: #fff; font-weight: 700; font-size: 0.72rem; cursor: pointer; }
@@ -8801,6 +8807,9 @@
       document.getElementById("dirActions").innerHTML = "";
       dirOverlay.classList.add("open");
     }
+    function dirFilas(l1, c1, l2, c2) {
+      return '<div class="dir-big"><div class="dir-fila"><span>' + l1 + "</span>" + pill(c1) + '</div><div class="dir-fila"><span>' + l2 + "</span>" + pill(c2) + "</div></div>";
+    }
     function primerNombre(n) { const s = String(n || ""), i = s.indexOf(","); return (i >= 0 ? s.slice(i + 1) : s).trim().split(/\s+/)[0] || s; }
     // Tocó el turno de un compañero (pi) el día di
     function openDirigido(pi, di) {
@@ -8821,8 +8830,8 @@
       const nom = escH(primerNombre(p.name));
       const sal = dirSaliente(pi, di);
       if (sal) {
-        dirArmar(titulo, '<div class="dir-txt">Le pediste a <b>' + escH(p.name) + "</b> su " + pill(sal.para.tiene) + " del " + (di + 1) +
-          " y le das tu " + pill(sal.ofrece) + '.</div><div class="ped-note info">Esperando que ' + nom + " responda. Solo lo ve " + nom + ".</div>");
+        dirArmar(titulo, dirFilas("Le pediste su", sal.para.tiene, "Le das tu", sal.ofrece) +
+          '<div class="ped-note info">Esperando que ' + nom + " responda.</div>");
         dirBoton("Quitar pedido", "btn-clear", () => quitarDirigido(dirDocId(currentMes, me.p.id, p.id, di)));
         dirBoton("Listo", "btn-done", closeDir);
         return;
@@ -8841,9 +8850,9 @@
       }
       const viejo = dirigidoEntre(me.p.id, p.id, di);
       const dijoNo = viejo && viejo.no && viejo.para && viejo.para.tiene === suyo && viejo.ofrece === mio;
-      dirArmar(titulo, '<div class="dir-txt">¿Pedirle a <b>' + escH(p.name) + "</b> su " + pill(suyo) + " del " + (di + 1) + "?<br>Vos le das tu " + pill(mio) + ".</div>" +
+      dirArmar(titulo, dirFilas("Te pido tu", suyo, "Te doy mi", mio) +
         (dijoNo ? '<div class="ped-note warn">Ya te dijo que no a este mismo cambio.</div>' : "") +
-        '<div class="ped-note info" id="dirNota">Solo lo ve ' + nom + ". Si acepta, queda acordado como los cambios del banco.</div>");
+        '<div class="ped-note info" id="dirNota" style="display:none"></div>');
       dirBoton("Cancelar", "btn-clear", closeDir);
       const b = dirBoton(dijoNo ? "⇄ Pedir de nuevo" : "⇄ Pedir cambio", "btn-done", () => pedirDirigido(pi, di));
       b.id = "dirPedir";
@@ -8853,7 +8862,7 @@
           if (snap.exists || !dirOverlay.classList.contains("open") || document.getElementById("dirPedir") !== b) return;
           b.disabled = true;
           const n = document.getElementById("dirNota");
-          if (n) { n.className = "ped-note warn"; n.textContent = p.name + " todavía no tiene la app: no le llegaría el pedido."; }
+          if (n) { n.style.display = ""; n.className = "ped-note warn"; n.textContent = p.name + " todavía no tiene la app: no le llegaría el pedido."; }
         }).catch(() => {});
       } catch (e) {}
     }
@@ -8897,10 +8906,7 @@
       const d = pedidosDocs[k], me = miPersona();
       if (!d || !dirPendiente(d) || !me || String(d.para.id) !== String(me.p.id)) { showShareToast("Ese pedido ya no está."); actualizarAvisoFijo(); return; }
       const f = d.mes === currentMes ? fechaTxt(Number(d.dia) - 1) : fechaAviso(d.mes, d.dia);
-      dirArmar(d.name + " · " + f, '<div class="dir-txt"><b>' + escH(d.name) + "</b> te pide tu " + pill(d.para.tiene) + " del " + d.dia +
-        " y te da su " + pill(d.ofrece) + ".</div>" +
-        '<div class="ped-note info">Si aceptás, vos pasás a ' + pill(d.ofrece) + " y " + escH(primerNombre(d.name)) + " a " + pill(d.para.tiene) +
-        ". Queda como un cambio acordado: después lo avala la División.</div>");
+      dirArmar(d.name + " · " + f, dirFilas("Te pide tu", d.para.tiene, "Te da su", d.ofrece));
       dirBoton("No, gracias", "btn-clear", () => noDirigido(k));
       dirBoton("Acepto", "btn-done", () => aceptarDirigido(k));
     }

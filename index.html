@@ -1593,7 +1593,18 @@
     .mi-btn svg { width: 14px; height: 14px; flex-shrink: 0; fill: currentColor; }
     .ped-btn { background: #ea580c; width: auto !important; height: 32px !important; padding: 0 12px !important; border-radius: 8px !important; font-size: 0.8rem !important; letter-spacing: 0; display: inline-flex; align-items: center; }
     body.pedidos-on .ped-btn { background: #9a3412; box-shadow: 0 0 0 2px #fdba74; }
-    #pedidoOverlay, #yoOverlay, #avisosOverlay, #infoOverlay { z-index: 1200; }
+    #pedidoOverlay, #yoOverlay, #avisosOverlay, #infoOverlay, #dirOverlay { z-index: 1200; }
+    /* Pedido a un compañero (17/12) */
+    .dir-txt { font-size: 0.95rem; line-height: 1.5; margin-top: 4px; }
+    .dir-txt .pill { font-size: 0.85rem; }
+    #dirActions { gap: 8px; }
+    #dirActions .btn { font-size: 1.05rem; padding: 14px 10px; }
+    /* Más sencillo y grande (a pedido de Guillermo, 17/12): "Te pido tu TE / Te doy mi E" */
+    .dir-big { display: grid; gap: 10px; margin: 12px 0 4px; }
+    .dir-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px;
+      background: #f8fafc; border: 1px solid #e2e8f0; font-size: 1.4rem; font-weight: 800; color: #1e293b; }
+    .dir-fila .pill { font-size: 1.5rem; padding: 6px 16px; min-width: 70px; text-align: center; border-radius: 10px; }
+    #dirActions .btn[disabled] { opacity: .45; cursor: default; }
     #bancoAcc { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
     #bancoAcc button.bc-acc { border: 0; border-radius: 6px; padding: 5px 8px; background: #ea580c; color: #fff; font-weight: 700; font-size: 0.72rem; cursor: pointer; }
     #bancoCambios h3 small { display: block; font-size: 0.72rem; font-weight: 600; color: #9a3412; margin-top: 2px; }
@@ -1766,6 +1777,8 @@
     /* Interesados en tu pedido: más grande y con botón bien visible */
     .aviso-row.aviso-r { border: 2px solid #f97316; background: #fff7ed; font-size: 0.95rem; padding: 12px; }
     .aviso-row.aviso-r .ped-act { background: #ea580c; color: #fff; border: 0; font-weight: 800; padding: 9px 12px; border-radius: 8px; white-space: nowrap; }
+    .aviso-row.aviso-q { border: 2px solid #f97316; background: #fff7ed; font-size: 0.95rem; padding: 12px; }
+    .aviso-row.aviso-q .ped-act { background: #ea580c; color: #fff; border: 0; font-weight: 800; padding: 9px 12px; border-radius: 8px; white-space: nowrap; }
     /* Cartel fijo abajo: alguien respondió "Me sirve" a tu pedido y falta que confirmes */
     #avisoFijo { display: none; position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
       z-index: 900; width: min(92vw, 440px); box-sizing: border-box; padding: 14px 16px; border: 0; border-radius: 14px;
@@ -2058,6 +2071,16 @@
         <button class="btn btn-clear" id="quitarPedido">Quitar pedido</button>
         <button class="btn btn-done" id="donePedido">Listo</button>
       </div>
+    </div>
+  </div>
+  <div class="palette-overlay" id="dirOverlay">
+    <div class="palette-modal">
+      <div class="palette-header">
+        <h3 id="dirTitle">—</h3>
+        <button class="close-btn" id="closeDir" title="Cerrar">×</button>
+      </div>
+      <div id="dirBody"></div>
+      <div class="palette-actions" id="dirActions"></div>
     </div>
   </div>
   <div class="palette-overlay" id="palabraOverlay">
@@ -4214,6 +4237,7 @@
       divUnsub = fbDb.collection(DIV_COLLECTION).doc(divLeg).onSnapshot(d => {
         divisionDoc = d.exists ? d.data() : null;
         setDivisionUI();
+        if (!divisionDoc) soltarEditsAjenos();
       }, err => { console.warn("División:", err); divUnsub = null; });
     }
     function stopDivision() {
@@ -4929,6 +4953,8 @@
     function openShiftPicker(pi, di) {
       if (pedidosMode) { openPedido(pi, di); return; }
       if (viewMode !== "actual" && viewMode !== "division") return;
+      // Un usuario común ya no cambia la fila de otro: le pide el cambio (a pedido de Guillermo, 17/12)
+      if (miLegajo && filaAjenaBloqueada(pi)) { openDirigido(pi, di); return; }
       if (!puedeEditar(pi, di)) return;
       // Admin y División: un casillero con un cambio acordado sin avalar no se cambia a mano; primero hay que rechazarlo
       // (a pedido de Guillermo, 4/12). Se abre el acuerdo para avalarlo o rechazarlo.
@@ -5240,6 +5266,7 @@
       if (viewMode === "division") { abrirCeldaD(Number(td.dataset.pi), Number(td.dataset.di)); return; }
       // En A, la celda de una propuesta de otro abre el pedido (desde ahí también se puede cambiar a mano)
       const cpi = Number(td.dataset.pi), cdi = Number(td.dataset.di);
+      if (miLegajo && filaAjenaBloqueada(cpi) && dirEntrante(cpi, cdi)) { openDirigido(cpi, cdi); return; }
       if (td.classList.contains("prop") || td.classList.contains("prop-sirve")) { openPedido(cpi, cdi); return; }
       openShiftPicker(cpi, cdi);
     });
@@ -5934,7 +5961,12 @@
     // y el celular del dueño o el admin lo borra de Firebase (limpiarColgados).
     function pedidoColgado(d) {
       if (!d || !d.quiere || cerrado(d) || d.estado === "rechazado" || !d.dia) return false;
-      if (acuerdoTapaPedido(d)) return true;
+      if (ladoColgado(d, d)) return true;
+      // Pedido a un compañero (17/12): también se cae si el otro ya no tiene el turno que se le pedía
+      return esDirigido(d) && ladoColgado(Object.assign({}, d, { id: String(d.para.id), ofrece: d.para.tiene || "" }), d);
+    }
+    function ladoColgado(d, orig) {
+      if (acuerdoTapaPedido(d, orig)) return true;
       if (oficialCambioDespues(d)) return true;
       const pr = propDe(d.mes, d.id), k = "d" + (Number(d.dia) - 1);
       if (!pr || !pr.edits || !Object.prototype.hasOwnProperty.call(pr.edits, k)) return false;
@@ -5957,10 +5989,10 @@
     // Caso Sanchez Toti: el dueño del pedido cerró DESPUÉS otro cambio de ese mismo día (respondió "Me sirve"
     // al pedido de otro y se confirmó, o la División le hizo uno de palabra o se lo autorizó). Su pedido ya no
     // vale (ya no tiene lo que ofrecía): cuenta como colgado y se borra igual.
-    function acuerdoTapaPedido(d) {
+    function acuerdoTapaPedido(d, orig) {
       const id = String(d.id), dia = Number(d.dia), tp = Number(d.t || 0);
       return Object.values(pedidosDocs).some(a => {
-        if (!a || a === d || !cerrado(a) || a.mes !== d.mes || Number(a.t || 0) <= tp) return false;
+        if (!a || a === d || a === orig || !cerrado(a) || a.mes !== d.mes || Number(a.t || 0) <= tp) return false;
         const ids = [String(a.id), a.con ? String(a.con.id) : ""];
         if (ids.indexOf(id) < 0) return false;
         const dias = [Number(a.dia)];
@@ -5988,9 +6020,10 @@
         const d = pedidosDocs[id];
         if (colgadosBorrados[id] || !pedidoColgado(d)) return;
         const esDueno = !!miLegajo && currentUser !== "ADMIN" && String(d.id) === String(miLegajo);
-        if (!(currentUser === "ADMIN" || esDueno)) return;
+        const esPara = esDirigido(d) && !!miLegajo && currentUser !== "ADMIN" && String(d.para.id) === String(miLegajo);
+        if (!(currentUser === "ADMIN" || esDueno || esPara)) return;
         // Caso Rivero: lo borra solo su celular, que antes le deja el aviso (si lo borrara el admin, no se enteraría)
-        const porOficial = oficialCambioDespues(d);
+        const porOficial = !esDirigido(d) && oficialCambioDespues(d);
         if (porOficial && !esDueno) return;
         if (porOficial) anotarPedidoQuitado(d);
         colgadosBorrados[id] = true;
@@ -6136,7 +6169,7 @@
       actualizarMiBoton();
       if (typeof actualizarBtnChats === "function") actualizarBtnChats();
       const me = miPersona();
-      const n = Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.quiere && !cerrado(d) && d.estado !== "rechazado" && !pedidoVencido(d)).length;
+      const n = Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.quiere && !esDirigido(d) && !cerrado(d) && d.estado !== "rechazado" && !pedidoVencido(d)).length;
       const nAcu = Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.estado === "acordado" && !d.pasado).length;
       document.getElementById("btnAcuerdos").textContent = "Acordados" + (nAcu ? " (" + nAcu + ")" : "");
       // Admin y División: globito en Cambios con los acordados que faltan resolver (pasar a lo oficial o rechazar)
@@ -6241,6 +6274,8 @@
     // En la grilla (A y D): "prop-sirve" (verde), "prop" (gris) o "prop-mio" (★ en tu pedido). Hoy y lo pasado, nada.
     function propClase(pi, di) {
       if ((viewMode !== "actual" && viewMode !== "division") || !veCambiosAjenos() || diaPasado(di)) return "";
+      const dm = viewMode === "actual" ? dirClase(pi, di) : "";
+      if (dm) return dm;
       const x = propuestaEn(pi, di, viewMode === "actual" ? miPersona() : null);
       return !x ? "" : x.mio ? "prop-mio" : x.sirve ? "prop-sirve" : "prop";
     }
@@ -6905,6 +6940,7 @@
         const mano = document.createElement("button");
         mano.type = "button"; mano.className = "ped-act sec ped-mano"; mano.textContent = "✎ Cambiar a mano";
         mano.style.marginTop = "8px";
+        if (miLegajo && filaAjenaBloqueada(pi)) mano.textContent = "⇄ Pedirle su " + (actualDe(pi, diTocado) || "turno") + " del " + (diTocado + 1);
         mano.addEventListener("click", () => { closePedido(); openShiftPicker(pi, diTocado); });
         body.appendChild(mano);
       }
@@ -7275,7 +7311,7 @@
         const f = snap.exists ? snap.data() : null;
         const e = new Error("ya-no-esta"); e.code = "ya-no-esta"; e.f = f;
         if (!f || !f.quiere || cerrado(f)) throw e;
-        if (!f.respuestas || !f.respuestas[r.id]) { e.code = "sin-interes"; throw e; }
+        if (r.dirigido ? (!f.para || String(f.para.id) !== String(r.id) || f.no) : (!f.respuestas || !f.respuestas[r.id])) { e.code = "sin-interes"; throw e; }
         // Número de cambio (a pedido de Guillermo, 5/12): correlativo, para presentarlo en la División
         const num = siguienteNumero(ns);
         tx.set(fbDb.collection(PED_COLLECTION).doc(acuId), Object.assign({}, acu, { num }));
@@ -7290,7 +7326,7 @@
         if (err && err.code === "sin-interes") {
           pedidosDocs[id] = err.f;
           aplicarAcuerdos(); resetPeopleFromOfficial(); refreshAfterEdit(); updatePedidosBar();
-          showShareToast(r.name + " ya no está interesado: no se hizo el cambio.");
+          showShareToast(r.dirigido ? "Ese pedido ya no está: no se hizo el cambio." : r.name + " ya no está interesado: no se hizo el cambio.");
         } else if (err && (err.code === "ya-no-esta" || err.code === "not-found")) {
           pedidoYaNoEsta(id, err.f || null, d.name);
         } else {
@@ -7363,6 +7399,15 @@
             out.push({ k: "o:" + k, tipo: "o", t: d.t || 0, txt: "El pedido de <b>" + escH(d.name) + "</b> del " + f + " lo resolvió la División (ya no hace falta tu cambio)." });
           return;
         }
+        if (esDirigido(d) && d.estado !== "acordado") {
+          // Pedido a un compañero (17/12): al otro le llega para responder; al que pidió, si le dijeron que no
+          const f = fechaAviso(d.mes, d.dia);
+          if (String(d.para.id) === yo && dirPendiente(d)) out.push({ k: "q:" + k + ":" + (d.t || 0), doc: k, dk: k, tipo: "q", t: d.t || 0,
+            txt: "<b>" + escH(d.name) + "</b> te pide tu " + escH(d.para.tiene || "turno") + " del " + f + " y te da su " + escH(d.ofrece || "turno") + "." });
+          if (String(d.id) === yo && d.no) out.push({ k: "qn:" + k + ":" + (d.no.t || 0), tipo: "o", t: d.no.t || 0,
+            txt: "<b>" + escH(d.para.name) + "</b> no aceptó tu pedido del " + f + " (su " + escH(d.para.tiene || "turno") + " por tu " + escH(d.ofrece || "turno") + ")." });
+          return;
+        }
         if (d.estado !== "acordado") {
           if (String(d.id) !== yo || !d.respuestas || pedidoVencido(d)) return;
           Object.values(d.respuestas).forEach(r => {
@@ -7383,7 +7428,9 @@
               " con <b>" + escH(soyPide ? d.con.name : d.name) + "</b>: pasás a " + escH(soyPide ? d.quiere : d.con.recibe) + ". Ya está en la programación oficial." });
           return;
         }
-        if (soyCon) out.push({ k: "c:" + k, tipo: "c", t: d.t || 0,
+        if (d.dirigido && soyPide) out.push({ k: "c:" + k, tipo: "c", t: d.t || 0,
+          txt: "<b>" + escH(d.con.name) + "</b> aceptó tu pedido del " + f + ": pasás a " + escH(d.quiere) + "." });
+        if (soyCon && !d.dirigido) out.push({ k: "c:" + k, tipo: "c", t: d.t || 0,
           txt: "<b>" + d.name + "</b> confirmó el cambio" + (d.tipo === "franco"
             ? " de franco: el " + f + " trabajás " + d.ofrece + " y el " + d.dia2 + " tenés franco."
             : " del " + f + ": pasás a " + d.con.recibe + ".") });
@@ -7424,6 +7471,8 @@
               (c ? "tenés <b>" + escH(c) + "</b>" : "ese día quedó vacío") + ". Ya está en la programación oficial." });
         });
       });
+      // Pedidos que te hicieron a vos y ya no están (el otro lo quitó o cerró otro cambio ese día)
+      if (miLegajo && currentUser !== "ADMIN") dirAvisosIdos().forEach(a => out.push(a));
       // Se quitó tu pedido: la División o el admin cambiaron tu turno en lo oficial (caso Rivero, a pedido de Guillermo, 8/12)
       if (miLegajo && currentUser !== "ADMIN") pedQuitados().forEach(x => {
         out.push({ k: "pq:" + x.k, tipo: "o", t: x.t || 0,
@@ -7551,7 +7600,22 @@
       const el = document.getElementById("avisoFijo");
       if (!el) return;
       const pend = respuestasPendientes();
-      const tapado = pedidoOverlay.classList.contains("open") || document.getElementById("avisosOverlay").classList.contains("open");
+      const tapado = pedidoOverlay.classList.contains("open") || document.getElementById("avisosOverlay").classList.contains("open") ||
+        document.getElementById("dirOverlay").classList.contains("open");
+      // Un compañero te pidió un cambio a vos y falta que respondas (17/12)
+      const dirs = tapado ? [] : dirParaMi();
+      if (dirs.length) {
+        const d = dirs[0].d;
+        document.getElementById("avisoFijoTxt").innerHTML = "<span>" + (dirs.length === 1
+          ? "<b>" + escH(d.name) + "</b> te pide un cambio el " + fechaAviso(d.mes, d.dia)
+          : (new Set(dirs.map(x => String(x.d.id))).size === 1
+            ? "<b>" + escH(d.name) + "</b> te pide " + dirs.length + " cambios"
+            : "Tenés <b>" + dirs.length + " pedidos de cambio</b>")) + "<small>Tocá acá para responder" + (dirs.length > 1 ? " (de a uno)" : "") + "</small></span>";
+        el.dataset.k = ""; el.dataset.dir = dirs[0].k;
+        el.classList.add("show");
+        return;
+      }
+      el.dataset.dir = "";
       if (!pend.length || tapado) { el.classList.remove("show"); return; }
       const x = pend[0], docs = new Set(pend.map(y => y.k));
       const txt = pend.length === 1
@@ -7575,6 +7639,8 @@
       openPedido(pi, dia - 1);
     }
     document.getElementById("avisoFijo").addEventListener("click", () => {
+      const dk = document.getElementById("avisoFijo").dataset.dir;
+      if (dk) { abrirDirDoc(dk); return; }
       const d = pedidosDocs[document.getElementById("avisoFijo").dataset.k];
       if (d) abrirMiPedido(d.mes, d.id, d.dia);
     });
@@ -7582,6 +7648,7 @@
     try {
       const mo = new MutationObserver(() => actualizarAvisoFijo());
       mo.observe(pedidoOverlay, { attributes: true, attributeFilter: ["class"] });
+      mo.observe(document.getElementById("dirOverlay"), { attributes: true, attributeFilter: ["class"] });
       mo.observe(document.getElementById("avisosOverlay"), { attributes: true, attributeFilter: ["class"] });
     } catch (e) {}
     const avisosVibrados = {};
@@ -7598,7 +7665,7 @@
       if (!avisosVistos) {
         // Primera vez en este celular: lo viejo no se avisa (los interesados pendientes sí)
         avisosVistos = {};
-        todos.forEach(a => { if (a.tipo !== "r") avisosVistos[a.k] = 1; });
+        todos.forEach(a => { if (a.tipo !== "r" && a.tipo !== "q") avisosVistos[a.k] = 1; });
         guardarVistos();
       }
       const abierto = pedidoOverlay.classList.contains("open") && pedPi !== null && people[pedPi] &&
@@ -7622,6 +7689,11 @@
           const b = document.createElement("button");
           b.type = "button"; b.className = "ped-act"; b.textContent = "Ver y confirmar";
           b.addEventListener("click", () => { cerrarAvisos(); abrirMiPedido(a.mes, a.id, a.dia); });
+          row.appendChild(b);
+        } else if (a.tipo === "q") {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "ped-act"; b.textContent = "Responder";
+          b.addEventListener("click", () => { cerrarAvisos(); abrirDirDoc(a.dk); });
           row.appendChild(b);
         } else if (a.abrir) {
           const b = document.createElement("button");
@@ -8621,6 +8693,7 @@
       const p = people[pi];
       if (!p || !esMiFila(p)) return;
       if (String(antes || "") === String(p.codes[di] || "")) return;
+      quitarDirigidosDe(p.id, di);
       const id = pedDocId(currentMes, p.id, di);
       const d = pedidosDocs[id];
       if (!d || !d.quiere || cerrado(d) || d.estado === "rechazado") return;
@@ -8656,6 +8729,243 @@
         alert("No se pudo quitar el pedido.");
       });
     });
+    // ===== PEDIDO A UN COMPAÑERO (a pedido de Guillermo, 17/12) =====
+    // Un usuario común ya no cambia la fila de otro. Al tocar el turno de un compañero le pide el cambio:
+    // le pide el turno que figura ese día y le da el suyo. Va a pedidos_* con id "<mes>_<legajo>_<día>_a<legajo del otro>",
+    // como un pedido más con para = {id, name, tiene}. Lo ve solo el otro (no va al banco ni a la grilla de los demás).
+    // Si acepta, queda un acordado igual que los del banco (con Nº, Acordados, ticket, vista D); si no, queda no = {t}.
+    // Puede convivir con un pedido del banco del mismo día: el primero que se cierra gana y el otro se cae solo
+    // (acuerdoTapaPedido). También se cae si cualquiera de los dos ya no tiene ese turno (pedidoColgado).
+    // El admin y la División siguen cambiando cualquier fila a mano.
+    const dirOverlay = document.getElementById("dirOverlay");
+    function filaAjenaBloqueada(pi) {
+      if (currentUser === "ADMIN" || soyDivision()) return false;
+      const me = miPersona();
+      return !(me && me.pi === pi);
+    }
+    function dirDocId(mes, deId, paraId, di) { return pedDocId(mes, deId, di) + "_a" + paraId; }
+    function esDirigido(d) { return !!d && !!d.para && d.para.id != null && d.para.id !== ""; }
+    function dirPendiente(d) { return esDirigido(d) && !!d.quiere && !cerrado(d) && d.estado !== "rechazado" && !d.no && !pedidoVencido(d); }
+    function dirigidoEntre(deId, paraId, di) { return pedidosDocs[dirDocId(currentMes, deId, paraId, di)] || null; }
+    // Pedido que ESTE celular le hizo al de esa fila (★) o que el de esa fila le hizo a este celular (verde), ese día
+    function dirSaliente(pi, di) { const me = miPersona(), p = people[pi]; const d = me && p && me.pi !== pi ? dirigidoEntre(me.p.id, p.id, di) : null; return dirPendiente(d) ? d : null; }
+    function dirEntrante(pi, di) { const me = miPersona(), p = people[pi]; const d = me && p && me.pi !== pi ? dirigidoEntre(p.id, me.p.id, di) : null; return dirPendiente(d) ? d : null; }
+    function dirClase(pi, di) {
+      if (currentUser === "ADMIN" || !miLegajo) return "";
+      if (dirEntrante(pi, di)) return "prop-sirve";
+      if (dirSaliente(pi, di)) return "prop-mio";
+      return "";
+    }
+    // Pedidos que te hicieron a vos y falta que respondas (el más próximo primero)
+    function dirParaMi() {
+      const yo = String(miLegajo || "");
+      if (!yo || currentUser === "ADMIN") return [];
+      return Object.keys(pedidosDocs).filter(k => { const d = pedidosDocs[k]; return dirPendiente(d) && String(d.para.id) === yo; })
+        .map(k => ({ k, d: pedidosDocs[k] }))
+        .sort((a, b) => (String(a.d.mes) + String(a.d.dia).padStart(2, "0")).localeCompare(String(b.d.mes) + String(b.d.dia).padStart(2, "0")));
+    }
+    // Los que te pidieron y ya no están (el otro lo quitó o cerró otro cambio): se anotan en este celular para avisarte
+    function dirVistosKey() { return PROP_PREF + "DirVistos:" + miLegajo; }
+    function dirVistos() { try { return JSON.parse(localStorage.getItem(dirVistosKey()) || "{}"); } catch (e) { return {}; } }
+    function dirGuardarVistos(m) { try { localStorage.setItem(dirVistosKey(), JSON.stringify(m)); } catch (e) {} }
+    function dirOlvidar(k) { const m = dirVistos(); if (m[k]) { delete m[k]; dirGuardarVistos(m); } }
+    function dirAvisosIdos() {
+      const m = dirVistos(), out = [], now = Date.now();
+      let cambio = false;
+      dirParaMi().forEach(x => {
+        if (!m[x.k] || m[x.k].t !== (x.d.t || 0)) { m[x.k] = { t: x.d.t || 0, name: x.d.name, mes: x.d.mes, dia: x.d.dia }; cambio = true; }
+      });
+      Object.keys(m).forEach(k => {
+        const v = m[k], d = pedidosDocs[k];
+        if (d && dirPendiente(d)) return;
+        if (!pedMesesListos || pedMesesListos.indexOf(v.mes) < 0) return;   // todavía no se leyó ese mes
+        if (!v.ido) {
+          // Se fue: si es porque ya pasó el día, no se avisa
+          const mm = /^(\d{4})-(\d{2})$/.exec(String(v.mes || "")), h = hoyFecha();
+          const paso = mm && new Date(+mm[1], +mm[2] - 1, +v.dia) <= new Date(h.getFullYear(), h.getMonth(), h.getDate());
+          if (paso || (d && d.no)) { delete m[k]; cambio = true; return; }
+          v.ido = now; cambio = true;
+        }
+        if (now - v.ido > 7 * 864e5) { delete m[k]; cambio = true; return; }
+        out.push({ k: "qx:" + k + ":" + v.t, tipo: "o", t: v.ido,
+          txt: "Ya no está el pedido de <b>" + escH(v.name) + "</b> del " + fechaAviso(v.mes, v.dia) + " (lo quitó o cerró otro cambio ese día)." });
+      });
+      if (cambio) dirGuardarVistos(m);
+      return out;
+    }
+    function closeDir() { dirOverlay.classList.remove("open"); }
+    document.getElementById("closeDir").addEventListener("click", closeDir);
+    dirOverlay.addEventListener("click", e => { if (e.target === dirOverlay) closeDir(); });
+    function dirBoton(txt, cls, fn) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn " + cls; b.textContent = txt;
+      if (fn) b.addEventListener("click", fn);
+      document.getElementById("dirActions").appendChild(b);
+      return b;
+    }
+    function dirArmar(titulo, html) {
+      document.getElementById("dirTitle").textContent = titulo;
+      document.getElementById("dirBody").innerHTML = html;
+      document.getElementById("dirActions").innerHTML = "";
+      dirOverlay.classList.add("open");
+    }
+    function dirFilas(l1, c1, l2, c2) {
+      return '<div class="dir-big"><div class="dir-fila"><span>' + l1 + "</span>" + pill(c1) + '</div><div class="dir-fila"><span>' + l2 + "</span>" + pill(c2) + "</div></div>";
+    }
+    function primerNombre(n) { const s = String(n || ""), i = s.indexOf(","); return (i >= 0 ? s.slice(i + 1) : s).trim().split(/\s+/)[0] || s; }
+    // Tocó el turno de un compañero (pi) el día di
+    function openDirigido(pi, di) {
+      const p = people[pi];
+      if (!p) return;
+      const entra = dirEntrante(pi, di);
+      if (entra) { abrirDirDoc(dirDocId(currentMes, p.id, miPersona().p.id, di)); return; }
+      const me = miPersona();
+      const titulo = p.name + " · " + fechaTxt(di);
+      if (!me) {
+        dirArmar(titulo, '<div class="ped-note info">' + (soyExterno() || miLegajo
+          ? "No tenés fila en la programación: no podés cambiar turnos ni pedir cambios."
+          : "Primero decí quién sos.") + "</div>");
+        dirBoton("Cerrar", "btn-done", closeDir);
+        return;
+      }
+      const mio = actualDe(me.pi, di), suyo = actualDe(pi, di);
+      const nom = escH(primerNombre(p.name));
+      const sal = dirSaliente(pi, di);
+      if (sal) {
+        dirArmar(titulo, dirFilas("Le pediste su", sal.para.tiene, "Le das tu", sal.ofrece) +
+          '<div class="ped-note info">Esperando que ' + nom + " responda.</div>");
+        dirBoton("Quitar pedido", "btn-clear", () => quitarDirigido(dirDocId(currentMes, me.p.id, p.id, di)));
+        dirBoton("Listo", "btn-done", closeDir);
+        return;
+      }
+      let traba = "";
+      if (esDiaCerrado(di)) traba = "Ese día no hay turnos.";
+      else if (diaPasado(di)) traba = "Ese día ya pasó (o es hoy): los cambios se piden hasta el día anterior.";
+      else if (esLicencia(me.pi, di) || esLicencia(pi, di)) traba = (esLicencia(me.pi, di) ? "Tenés " + pill(mio) : nom + " tiene " + pill(suyo)) + " ese día: no se puede cambiar.";
+      else if (mio === suyo) traba = "Los dos tienen " + (mio ? pill(mio) : "nada") + " ese día: no hay nada que cambiar.";
+      else if (acuerdosPendientesEn(me.pi, di).length || acuerdosPendientesEn(pi, di).length)
+        traba = (acuerdosPendientesEn(me.pi, di).length ? "Ya tenés" : nom + " ya tiene") + " un cambio acordado ese día que falta que avale la División.";
+      if (traba) {
+        dirArmar(titulo, '<div class="dir-txt">' + escH(p.name) + " tiene " + pill(suyo) + " el " + (di + 1) + '.</div><div class="ped-note warn">' + traba + "</div>");
+        dirBoton("Cerrar", "btn-done", closeDir);
+        return;
+      }
+      const viejo = dirigidoEntre(me.p.id, p.id, di);
+      const dijoNo = viejo && viejo.no && viejo.para && viejo.para.tiene === suyo && viejo.ofrece === mio;
+      dirArmar(titulo, dirFilas("Te pido tu", suyo, "Te doy mi", mio) +
+        (dijoNo ? '<div class="ped-note warn">Ya te dijo que no a este mismo cambio.</div>' : "") +
+        '<div class="ped-note info" id="dirNota" style="display:none"></div>');
+      dirBoton("Cancelar", "btn-clear", closeDir);
+      const b = dirBoton(dijoNo ? "⇄ Pedir de nuevo" : "⇄ Pedir cambio", "btn-done", () => pedirDirigido(pi, di));
+      b.id = "dirPedir";
+      // ¿Tiene la app? (su legajo está reservado a un celular). Si no, no le llegaría
+      try {
+        fbDb.collection(LEG_COLLECTION).doc(String(p.id)).get().then(snap => {
+          if (snap.exists || !dirOverlay.classList.contains("open") || document.getElementById("dirPedir") !== b) return;
+          b.disabled = true;
+          const n = document.getElementById("dirNota");
+          if (n) { n.style.display = ""; n.className = "ped-note warn"; n.textContent = p.name + " todavía no tiene la app: no le llegaría el pedido."; }
+        }).catch(() => {});
+      } catch (e) {}
+    }
+    function pedirDirigido(pi, di) {
+      const me = miPersona(), p = people[pi];
+      if (!me || !p || !fbDb) return;
+      const k = dirDocId(currentMes, me.p.id, p.id, di), u = fbAuth && fbAuth.currentUser;
+      const mio = actualDe(me.pi, di), suyo = actualDe(pi, di);
+      const data = { mes: currentMes, id: String(me.p.id), name: me.p.name, dia: di + 1, quiere: suyo, acepta: [suyo], tipo: "turno", francos: null,
+        ofrece: mio, para: { id: String(p.id), name: p.name, tiene: suyo }, uid: u ? u.uid : "", t: Date.now() };
+      const prev = pedidosDocs[k];
+      pedidosDocs[k] = data;
+      closeDir();
+      refreshAfterEdit();
+      showShareToast("Listo: le pediste el cambio a " + primerNombre(p.name) + ".");
+      fbDb.collection(PED_COLLECTION).doc(k).set(data).catch(err => {
+        if (prev) pedidosDocs[k] = prev; else delete pedidosDocs[k];
+        refreshAfterEdit();
+        errPed(err);
+      });
+    }
+    function quitarDirigido(k) {
+      const prev = pedidosDocs[k];
+      delete pedidosDocs[k];
+      closeDir();
+      refreshAfterEdit();
+      fbDb.collection(PED_COLLECTION).doc(k).delete().catch(err => { if (prev) pedidosDocs[k] = prev; refreshAfterEdit(); errPed(err); });
+    }
+    // El dueño cambió a mano su turno de ese día: sus pedidos a compañeros de ese día ya no valen
+    function quitarDirigidosDe(id, di) {
+      const pre = pedDocId(currentMes, id, di) + "_a";
+      Object.keys(pedidosDocs).forEach(k => {
+        if (k.indexOf(pre) !== 0 || !dirPendiente(pedidosDocs[k])) return;
+        const prev = pedidosDocs[k];
+        delete pedidosDocs[k];
+        if (fbDb) fbDb.collection(PED_COLLECTION).doc(k).delete().catch(() => { pedidosDocs[k] = prev; refreshAfterEdit(); });
+      });
+    }
+    // El que recibe el pedido: Acepto / No, gracias
+    function abrirDirDoc(k) {
+      const d = pedidosDocs[k], me = miPersona();
+      if (!d || !dirPendiente(d) || !me || String(d.para.id) !== String(me.p.id)) { showShareToast("Ese pedido ya no está."); actualizarAvisoFijo(); return; }
+      const f = d.mes === currentMes ? fechaTxt(Number(d.dia) - 1) : fechaAviso(d.mes, d.dia);
+      dirArmar(d.name + " · " + f, dirFilas("Te pide tu", d.para.tiene, "Te da su", d.ofrece));
+      dirBoton("No, gracias", "btn-clear", () => noDirigido(k));
+      dirBoton("Acepto", "btn-done", () => aceptarDirigido(k));
+    }
+    function noDirigido(k) {
+      const d = pedidosDocs[k];
+      if (!d) return;
+      const no = { t: Date.now() };
+      dirOlvidar(k);
+      pedidosDocs[k] = Object.assign({}, d, { no });
+      closeDir();
+      refreshAfterEdit(); revisarAvisos();
+      fbDb.collection(PED_COLLECTION).doc(k).update({ no }).catch(err => {
+        if (err && err.code === "not-found") { delete pedidosDocs[k]; refreshAfterEdit(); return; }
+        pedidosDocs[k] = d; refreshAfterEdit(); errPed(err);
+      });
+    }
+    function aceptarDirigido(k) {
+      const d = pedidosDocs[k], me = miPersona();
+      if (!d || !me || !dirPendiente(d) || String(d.para.id) !== String(me.p.id)) { closeDir(); showShareToast("Ese pedido ya no está."); return; }
+      // Si en este celular ya no tenés ese turno (lo cambiaste), no se puede
+      if (d.mes === currentMes && actualDe(me.pi, Number(d.dia) - 1) !== String(d.para.tiene || "").toUpperCase()) {
+        closeDir(); showShareToast("Ese día ya no tenés " + (d.para.tiene || "ese turno") + ": no se puede hacer el cambio."); return;
+      }
+      const t = Date.now(), acuId = "acuerdo_" + k + "_" + t;
+      const recibe = d.para.tiene || "", ofrece = d.ofrece || "";
+      const acu = { mes: d.mes, dia: Number(d.dia), estado: "acordado", t, descartados: [], dirigido: true,
+        id: String(d.id), name: d.name, quiere: recibe, ofrece,
+        con: { id: String(me.p.id), name: me.p.name, tiene: recibe, recibe: ofrece } };
+      dirOlvidar(k);
+      delete pedidosDocs[k];
+      pedidosDocs[acuId] = acu;
+      closeDir();
+      aplicarAcuerdos();
+      refreshAfterEdit();
+      guardarAcuerdo(k, d, acuId, acu, { id: String(me.p.id), name: d.name, dirigido: true }, "Cambio aceptado con " + d.name);
+    }
+    // Los cambios que un usuario común tenía cargados en filas ajenas (de antes del 17/12) se sueltan:
+    // ya no los puede tocar y le mostraban algo que no es lo real. Solo cuando ya se sabe que no es de la División.
+    function soltarEditsAjenos() {
+      if (currentUser === "ADMIN" || soyDivision() || !miLegajo) return;
+      let tocoActual = false;
+      (AVAILABLE_MESES || []).forEach(mes => {
+        let m;
+        try { m = JSON.parse(localStorage.getItem(editsKey(mes)) || "null"); } catch (e) { m = null; }
+        if (!m || !Object.keys(m).length) return;
+        const lista = mes === currentMes ? people : officialPeopleFor(mes);
+        if (!lista || !lista.length) return;
+        const yoPi = lista.findIndex(x => String(x.id) === String(miLegajo));
+        let cambio = false;
+        Object.keys(m).forEach(key => { if (Number(key.split(":")[0]) !== yoPi) { delete m[key]; cambio = true; } });
+        if (!cambio) return;
+        try { localStorage.setItem(editsKey(mes), JSON.stringify(m)); } catch (e) {}
+        if (mes === currentMes) { editsMap = m; tocoActual = true; }
+        try { scheduleCjSync(mes); } catch (e) {}
+      });
+      if (tocoActual) { resetPeopleFromOfficial(); refreshAfterEdit(); }
+    }
     function closePedido() {
       // Si se vino desde "Pedir cambio", el almanaque se redibuja (para marcar el día pedido)
       if (calModoPedir && personOverlay.classList.contains("open") && currentCalPi != null) setTimeout(() => openPersonCalendar(currentCalPi), 0);

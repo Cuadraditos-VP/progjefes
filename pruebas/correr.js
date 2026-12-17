@@ -132,7 +132,8 @@ function chequear(nombre, cond, detalle) {
         const antes = filas.map(([p, d]) => [people[p].codes[d], ORIGINAL_CODES[p][d]]);
         filas.forEach(([p, d]) => { people[p].codes[d] = "LIC"; ORIGINAL_CODES[p][d] = "LIC"; });
         const ov = document.getElementById("shiftOverlay");
-        const abre = filas.map(([p, d]) => { openShiftPicker(p, d); const o = ov.classList.contains("open"); ov.classList.remove("open"); return o; });
+        const dov = document.getElementById("dirOverlay");   // fila ajena: se abre "pedirle el cambio" (17/12)
+        const abre = filas.map(([p, d]) => { openShiftPicker(p, d); const o = ov.classList.contains("open"); ov.classList.remove("open"); if (dov) dov.classList.remove("open"); return o; });
         filas.forEach(([p, d], i) => { people[p].codes[d] = antes[i][0]; ORIGINAL_CODES[p][d] = antes[i][1]; });
         return abre;
       });
@@ -256,9 +257,9 @@ function chequear(nombre, cond, detalle) {
       await wait(2000);
       chequear("en su propia fila no sale el cartel de \"Tu fila: lo ven todos\"", await A.evaluate(([s, t]) => { openShiftPicker(s.a, t.d);
         const v = getComputedStyle(document.getElementById("shiftAlcance")).display === "none"; document.getElementById("closeShift").click(); return v; }, [s, t]));
-      chequear("en la fila de otro tampoco sale el cartel de \"lo ves solo vos\"", await A.evaluate(([s, t]) => { openShiftPicker(s.c, t.d);
-        const ov = document.getElementById("shiftOverlay").classList.contains("open"), v = getComputedStyle(document.getElementById("shiftAlcance")).display === "none";
-        document.getElementById("closeShift").click(); return !ov || v; }, [s, t]));
+      chequear("en la fila de otro no se abre el cuadro del turno (se le pide el cambio)", await A.evaluate(([s, t]) => { openShiftPicker(s.c, t.d);
+        const ov = document.getElementById("shiftOverlay").classList.contains("open"), dir = document.getElementById("dirOverlay").classList.contains("open");
+        closeDir(); return !ov && dir; }, [s, t]));
       const iniV = await A.evaluate(([s, t]) => { openShiftPicker(s.a, t.d); const el = document.getElementById("shiftIni"), ini = (INITIAL_CODES[s.a] || [])[t.d] || "";
         const r = { ini, ahora: codesFor(s.a)[t.d], ve: el.style.display !== "none", txt: el.innerText }; document.getElementById("closeShift").click(); return r; }, [s, t]);
       chequear("en el cuadro del turno cambiado dice cuál era el turno inicial", iniV.ini !== iniV.ahora && iniV.ve && iniV.txt.includes("Turno inicial: " + (iniV.ini || "sin turno")), iniV);
@@ -345,8 +346,8 @@ function chequear(nombre, cond, detalle) {
         closePedido();
         const otro = people.findIndex((p, i) => i !== me.pi && puedeEditar(i, d));
         openShiftPicker(otro, d);
-        r.ajeno = getComputedStyle(b).display === "none";
-        closeShiftPicker();
+        r.ajeno = !shiftOverlay.classList.contains("open");
+        closeDir();
         return r;
       }, s);
       chequear("en el cuadro de un turno propio aparece \"Pedir cambio\" y abre el pedido de ese día", pc.ve && /Pedir cambio el/.test(pc.txt) && pc.pedido && pc.cerro, pc);
@@ -356,12 +357,97 @@ function chequear(nombre, cond, detalle) {
     console.log("\nFila propia (publicada) y filas ajenas (solo en tu celular)");
     const d2 = (s.d + 3) % 28;
     await A.evaluate(([s, d2]) => { openShiftPicker(s.a, d2); applyShift("X"); document.getElementById("closeShift").click(); }, [s, d2]);
-    await A.evaluate(([s, d2]) => { openShiftPicker(s.c, d2); applyShift("MD"); document.getElementById("closeShift").click(); }, [s, d2]);
+    if (html.includes("function openDirigido")) {
+      // Desde el 17/12 un usuario común no cambia la fila de otro: al tocarla le pide el cambio
+      const aj = await A.evaluate(([s, d2]) => { const antes = people[s.c].codes[d2]; openShiftPicker(s.c, d2);
+        const r = { cuadro: shiftOverlay.classList.contains("open"), dir: document.getElementById("dirOverlay").classList.contains("open"), antes };
+        closeDir(); r.igual = people[s.c].codes[d2] === antes; return r; }, [s, d2]);
+      chequear("A no puede cambiar la fila de C: se abre \"pedirle el cambio\"", !aj.cuadro && aj.dir && aj.igual, aj);
+      chequear("los cambios viejos que A tenía en filas ajenas se sueltan", await A.evaluate(([s, d2]) => {
+        editsMap[s.c + ":" + d2] = "MD"; localStorage.setItem(editsKey(currentMes), JSON.stringify(editsMap)); soltarEditsAjenos();
+        return !(s.c + ":" + d2 in editsMap) && JSON.parse(localStorage.getItem(editsKey(currentMes)) || "{}")[s.c + ":" + d2] === undefined; }, [s, d2]));
+    } else {
+      await A.evaluate(([s, d2]) => { openShiftPicker(s.c, d2); applyShift("MD"); document.getElementById("closeShift").click(); }, [s, d2]);
+    }
     await wait(2500);
     chequear("B ve el cambio de A en la fila de A", (await B.evaluate(([s, d2]) => people[s.a].codes[d2], [s, d2])) === "X");
-    chequear("B NO ve lo que A cambió en la fila de C", (await B.evaluate(([s, d2]) => people[s.c].codes[d2], [s, d2])) !== "MD" ||
-      (await B.evaluate(([s, d2]) => ORIGINAL_CODES[s.c][d2], [s, d2])) === "MD");
-    chequear("A sí ve lo que cambió en la fila de C", (await A.evaluate(([s, d2]) => people[s.c].codes[d2], [s, d2])) === "MD");
+    if (!html.includes("function openDirigido")) {
+      chequear("B NO ve lo que A cambió en la fila de C", (await B.evaluate(([s, d2]) => people[s.c].codes[d2], [s, d2])) !== "MD" ||
+        (await B.evaluate(([s, d2]) => ORIGINAL_CODES[s.c][d2], [s, d2])) === "MD");
+      chequear("A sí ve lo que cambió en la fila de C", (await A.evaluate(([s, d2]) => people[s.c].codes[d2], [s, d2])) === "MD");
+    }
+    if (html.includes("function openDirigido")) {
+      console.log("\nPedirle el cambio a un compañero (tocando su turno)");
+      // Días libres de pedidos y acuerdos donde los dos tienen turnos distintos
+      const diasDir = await A.evaluate(([s, d2]) => {
+        const libre = (x, d) => !diaPasado(d) && !esDiaCerrado(d) && actualDe(s.a, d) !== actualDe(x, d) && trabaja(actualDe(s.a, d)) && trabaja(actualDe(x, d)) &&
+          !Object.values(pedidosDocs).some(p => p && p.mes === currentMes && Number(p.dia) === d + 1) && !acuerdosPendientesEn(s.a, d).length && !acuerdosPendientesEn(x, d).length;
+        const out = [];
+        for (let d = DAYS - 1; d >= 0 && out.length < 3; d--) if (d !== d2 && libre(s.b, d) && libre(s.c, d)) out.push(d);
+        return out;
+      }, [s, d2]);
+      chequear("hay días para probar", diasDir.length === 3, diasDir);
+      const [dDA, dDN, dDT] = diasDir;
+      const docDir = (d, para) => (be.st["pedidos_" + APP] || {})[s.mes + "_" + s.ida + "_" + (d + 1) + "_a" + para];
+      const cods = await A.evaluate(([s, d]) => ({ a: actualDe(s.a, d), b: actualDe(s.b, d) }), [s, dDA]);
+      const ped1 = await A.evaluate(async ([s, d]) => { openShiftPicker(s.b, d); await new Promise(r => setTimeout(r, 600));
+        const b = document.getElementById("dirPedir"), r = { txt: document.getElementById("dirBody").innerText, hab: !!b && !b.disabled };
+        if (b) b.click(); return r; }, [s, dDA]);
+      chequear("tocando el turno de B, A le pide su turno y le da el suyo", ped1.hab && ped1.txt.includes(cods.b) && ped1.txt.includes(cods.a), ped1);
+      await wait(1200);
+      const dd = docDir(dDA, s.idb);
+      chequear("se guarda como pedido a B (con lo que da y lo que pide)", !!dd && dd.para.id === s.idb && dd.ofrece === cods.a && dd.para.tiene === cods.b, dd);
+      chequear("en la grilla de A, el turno de B lleva su ★", (await A.evaluate(([s, d]) => propClase(s.b, d), [s, dDA])) === "prop-mio");
+      chequear("C no lo ve (ni en la grilla ni en el banco)", await C.evaluate(([s, d]) => !propClase(s.a, d) && !propClase(s.b, d) && !propuestasDelDia(d).some(x => x.d && x.d.para), [s, dDA]));
+      const avB = await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosOverlay").classList.contains("open") ? document.getElementById("avisosList").innerText : ""; });
+      chequear("a B le llega el aviso para responder", /te pide tu/.test(avB) && /Responder/.test(avB), avB);
+      await B.evaluate(() => cerrarAvisos());
+      const fijoB = await B.evaluate(() => { const el = document.getElementById("avisoFijo"); return el.classList.contains("show") ? el.innerText : ""; });
+      chequear("a B le queda el cartel fijo \"te pide un cambio\"", /te pide un cambio/.test(fijoB), fijoB);
+      chequear("en la grilla de B, el turno de A se marca en verde", (await B.evaluate(([s, d]) => propClase(s.a, d), [s, dDA])) === "prop-sirve");
+      const acB = await B.evaluate(() => { document.getElementById("avisoFijo").click();
+        const r = { abre: document.getElementById("dirOverlay").classList.contains("open"), txt: document.getElementById("dirBody").innerText };
+        const b = [...document.querySelectorAll("#dirActions button")].find(x => x.textContent === "Acepto"); if (b) b.click(); r.boton = !!b; return r; });
+      chequear("B lo abre desde el cartel y acepta", acB.abre && acB.boton, acB);
+      await wait(2500);
+      const peds = be.st["pedidos_" + APP] || {};
+      const acu = Object.values(peds).find(x => x.dirigido && x.id === s.ida && x.dia === dDA + 1 && x.con && x.con.id === s.idb);
+      chequear("queda un acordado con Nº, como los del banco", !!acu && acu.estado === "acordado" && acu.num > 0 && !docDir(dDA, s.idb), acu);
+      chequear("los dos ven el cambio en su fila", (await A.evaluate(([s, d]) => [people[s.a].codes[d], people[s.b].codes[d]], [s, dDA])).join() === [cods.b, cods.a].join());
+      chequear("C también lo ve", (await C.evaluate(([s, d]) => [people[s.a].codes[d], people[s.b].codes[d]], [s, dDA])).join() === [cods.b, cods.a].join());
+      const avA2 = await A.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
+      chequear("a A le llega que B aceptó (con el Nº)", /aceptó tu pedido/.test(avA2) && /Nº/.test(avA2), avA2);
+      await A.evaluate(() => cerrarAvisos());
+      chequear("B ya no tiene el cartel fijo", !(await B.evaluate(() => document.getElementById("avisoFijo").classList.contains("show"))));
+      // "No, gracias"
+      const codN = await A.evaluate(([s, d]) => ({ a: actualDe(s.a, d), c: actualDe(s.c, d) }), [s, dDN]);
+      await A.evaluate(([s, d]) => { openShiftPicker(s.c, d); document.getElementById("dirPedir").click(); }, [s, dDN]);
+      await wait(1200);
+      await C.evaluate(([s, d]) => { revisarAvisos(); cerrarAvisos(); openShiftPicker(s.a, d);
+        [...document.querySelectorAll("#dirActions button")].find(x => x.textContent === "No, gracias").click(); }, [s, dDN]);
+      await wait(1500);
+      const avNo = await A.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });
+      chequear("si C dice que no, a A le llega el aviso", /no aceptó tu pedido/.test(avNo), avNo);
+      await A.evaluate(() => cerrarAvisos());
+      chequear("y los turnos no cambian", (await A.evaluate(([s, d]) => [actualDe(s.a, d), actualDe(s.c, d)], [s, dDN])).join() === [codN.a, codN.c].join());
+      chequear("A puede volver a pedírselo", await A.evaluate(([s, d]) => { openShiftPicker(s.c, d); const r = /de nuevo/.test(document.getElementById("dirPedir").textContent); closeDir(); return r; }, [s, dDN]));
+      // Los dos a la vez: pedido en el banco y pedido a C el mismo día. Se cierra el del banco con B: el de C se cae solo
+      await A.evaluate(([s, d]) => { openShiftPicker(s.c, d); document.getElementById("dirPedir").click(); }, [s, dDT]);
+      const bT = await B.evaluate(([s, d]) => actualDe(s.b, d), [s, dDT]);
+      await A.evaluate(([s, d, y]) => { pedTengoSel = actualDe(s.a, d); guardarPedido(s.a, d, [y]); closePedido(); }, [s, dDT, bT]);
+      await wait(1200);
+      chequear("A puede tener a la vez un pedido en el banco y uno a C el mismo día", !!docDir(dDT, s.idc) && !!(be.st["pedidos_" + APP] || {})[s.mes + "_" + s.ida + "_" + (dDT + 1)]);
+      await C.evaluate(() => { revisarAvisos(); cerrarAvisos(); });
+      await B.evaluate(([s, d]) => { responderPedido(s.a, d, true); closePedido(); }, [s, dDT]);
+      await wait(1200);
+      await A.evaluate(([s, d]) => { window.confirm = () => true; const r = pedidoDe(people[s.a].id, d).respuestas[s.idb]; confirmarAcuerdo(s.a, d, r); }, [s, dDT]);
+      await wait(3000);
+      await C.evaluate(() => refreshAfterEdit()); await wait(1500);
+      chequear("al cerrarse el del banco, el pedido a C se cae solo", !docDir(dDT, s.idc), docDir(dDT, s.idc));
+      const avC = await C.evaluate(() => { revisarAvisos(); const r = { fijo: document.getElementById("avisoFijo").classList.contains("show"),
+        txt: document.getElementById("avisosOverlay").classList.contains("open") ? document.getElementById("avisosList").innerText : "" }; cerrarAvisos(); return r; });
+      chequear("a C se le va el cartel y le avisa que ya no está", !avC.fijo && /Ya no está el pedido/.test(avC.txt), avC);
+    }
     const N = await cel("uN");
     chequear("sin nombre NO ve la fila de A (ni lo que publicó)", !(await veDatos(N)));
     await N.evaluate(([k, v]) => localStorage.setItem(k, v), [YOKEY, libre]); await N.reload(); await wait(3000);
@@ -573,9 +659,14 @@ function chequear(nombre, cond, detalle) {
       chequear("el invitado ve la programación protegida", await veDatos(I1));
       const d4 = (s.d + 7) % 28;
       const antesI = Object.keys(be.st["propios_" + APP] || {}).length;
-      await I1.evaluate(([s, d4]) => { openShiftPicker(s.b, d4); applyShift("MD"); document.getElementById("closeShift").click(); }, [s, d4]);
-      await wait(2500);
-      chequear("el invitado ve su cambio", (await I1.evaluate(([s, d4]) => people[s.b].codes[d4], [s, d4])) === "MD");
+      if (html.includes("function openDirigido")) {
+        chequear("el invitado no cambia turnos (no tiene fila)", await I1.evaluate(([s, d4]) => { openShiftPicker(s.b, d4);
+          const r = !shiftOverlay.classList.contains("open") && /No tenés fila/.test(document.getElementById("dirBody").innerText); closeDir(); return r; }, [s, d4]));
+      } else {
+        await I1.evaluate(([s, d4]) => { openShiftPicker(s.b, d4); applyShift("MD"); document.getElementById("closeShift").click(); }, [s, d4]);
+        await wait(2500);
+        chequear("el invitado ve su cambio", (await I1.evaluate(([s, d4]) => people[s.b].codes[d4], [s, d4])) === "MD");
+      }
       chequear("el invitado no publica nada", Object.keys(be.st["propios_" + APP] || {}).length === antesI);
       const yo = (be.st["yo_" + APP] || {}).uI1;
       chequear("el admin lo ve en Celulares", !!yo && yo.name === "Invitada", yo);

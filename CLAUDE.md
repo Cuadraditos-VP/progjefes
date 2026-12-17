@@ -85,14 +85,30 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   `invitados_jefes`). No reservan legajo, no tienen fila propia (no publican ni piden cambios).
   El código de la invitación es de 3 cifras (`codigoInvitacionLibre`, no repite uno existente; a pedido de Guillermo).
   `EXTERNOS` en `index.html` quedó vacío (Valeria pasó a invitación).
-- **Fila propia vs. ajena**: cualquiera puede cambiar cualquier fila en su celular, pero solo
+- **Fila propia vs. ajena**: cada uno cambia solo **su propia fila** (desde el 17/12; el admin y la División, cualquiera). Solo
   lo de **su propia fila** se publica para todos (colección `propios_jefes`, doc
-  `<mes>_<legajo>`, días como `d0`, `d1`…). Lo de filas ajenas queda solo en ese celular.
+  `<mes>_<legajo>`, días como `d0`, `d1`…). (Antes del 17/12 lo de filas ajenas quedaba solo en ese celular.)
   Lo publicado por el usuario manda sobre lo oficial (incluso sobre lo que publique el admin);
   el admin puede descartarlo y al usuario le llega un aviso.
   El admin y la División no tienen botón Descartar ni cartel al tocar (a pedido de Guillermo, 4/12): cambian a mano y con ⬆ Publicar lo suyo
   reemplaza lo del dueño (`choquesConPropios` → `descartarPropio`, le llega el aviso). Volverlo al turno oficial (elegirlo o Restaurar)
   también cuenta como cambio si el dueño publicó otra cosa (`turnosAPublicar`, `restoreShift`).
+- **Pedirle el cambio a un compañero** (a pedido de Guillermo, 17/12): un usuario común ya no cambia la fila de otro. Al tocar el turno
+  de un compañero (`openShiftPicker` → `openDirigido`, si `filaAjenaBloqueada`) le pide ese turno y le da el suyo ("¿Pedirle a X su N del 20?
+  Vos le das tu T" → `pedirDirigido`). Va a `pedidos_*` con id `<mes>_<legajo>_<día>_a<legajo del otro>`, como un pedido con
+  `para = {id, name, tiene}` (`esDirigido`, `dirPendiente`). **Lo ve solo el otro**: no va al banco ni se cuenta; en la grilla el que pidió ve ★
+  en el turno del otro (`dirSaliente`) y el otro ve en verde el del que pidió (`dirEntrante`, `dirClase` en `propClase`). Al otro le llega el aviso
+  (tipo `q`, "Responder") y el cartel naranja fijo ("te pide un cambio", `dirParaMi`); el cuadro (`dirOverlay`, `abrirDirDoc`) tiene **Acepto**
+  (`aceptarDirigido`: queda un acordado como los del banco, con `dirigido: true`, Nº, Acordados, ticket y vista D; `guardarAcuerdo` con
+  `r.dirigido` revisa que siga en pie) y **No, gracias** (`noDirigido`: queda `no = {t}` y al que pidió le llega "no aceptó"; puede pedir de nuevo).
+  Al que pidió le llega "X aceptó tu pedido". Puede tener a la vez un pedido en el banco y pedidos a compañeros el mismo día: el primero que se
+  cierra gana y los otros se caen solos (`acuerdoTapaPedido`; `pedidoColgado` mira también el lado del otro con `ladoColgado`, y lo borra el
+  celular de cualquiera de los dos o el admin). Al otro que se le cayó le llega "Ya no está el pedido de X" (`dirAvisosIdos`, `localStorage`
+  `<PROP_PREF>DirVistos:<legajo>`). No deja pedir: día pasado o gris, licencia (o lo que no se cambia), mismo turno, acordado sin avalar ese
+  día, o si el otro no tiene la app (su legajo no está reservado en `legajos_*`). Si el que pide cambia a mano su turno de ese día, sus pedidos
+  a compañeros se quitan (`quitarDirigidosDe`). Lo que cada uno tenía cargado de antes en filas ajenas se suelta al saber que no es de la
+  División (`soltarEditsAjenos`, desde `startDivision`). Invitados y legajos sin programación (no División) no cambian nada.
+  No necesita reglas nuevas (`pedidos_*` ya lo escriben los registrados).
 - **Cambios** (pedidos de cambio de turno, `pedidos_jefes`): quien pide da su turno de ese
   día y marca lo que **acepta** (`acepta`: uno o varios turnos, `"*"` = cualquiera, o `F`
   ofreciendo sus francos en `francos`). Otros responden "Me sirve"; quien pidió confirma y

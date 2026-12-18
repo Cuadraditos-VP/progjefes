@@ -376,6 +376,7 @@ function chequear(nombre, cond, detalle) {
         (await B.evaluate(([s, d2]) => ORIGINAL_CODES[s.c][d2], [s, d2])) === "MD");
       chequear("A sí ve lo que cambió en la fila de C", (await A.evaluate(([s, d2]) => people[s.c].codes[d2], [s, d2])) === "MD");
     }
+    let dirAdmDia = null; // (para probar después lo que ve el admin)
     if (html.includes("function openDirigido")) {
       console.log("\nPedirle el cambio a un compañero (tocando su turno)");
       // Días libres de pedidos y acuerdos donde los dos tienen turnos distintos
@@ -388,6 +389,7 @@ function chequear(nombre, cond, detalle) {
       }, [s, d2]);
       chequear("hay días para probar", diasDir.length === 3, diasDir);
       const [dDA, dDN, dDT] = diasDir;
+      dirAdmDia = dDN;
       const docDir = (d, para) => (be.st["pedidos_" + APP] || {})[s.mes + "_" + s.ida + "_" + (d + 1) + "_a" + para];
       const cods = await A.evaluate(([s, d]) => ({ a: actualDe(s.a, d), b: actualDe(s.b, d) }), [s, dDA]);
       const ped1 = await A.evaluate(async ([s, d]) => { openShiftPicker(s.b, d); await new Promise(r => setTimeout(r, 600));
@@ -477,6 +479,22 @@ function chequear(nombre, cond, detalle) {
       chequear("el admin en D recarga la página y sigue en D", (await vista()) === "D", await vista());
       await AD.evaluate(() => document.getElementById("btnOriginalView").click());
       chequear("y al tocar vuelve a la A", (await vista()) === "A", await vista());
+    }
+    if (dirAdmDia !== null && html.includes("function verDirAdm")) {
+      // El admin ve en la grilla los pedidos entre compañeros que esperan respuesta (borde violeta ⇄); nadie más
+      await A.evaluate(([s, d]) => { openShiftPicker(s.c, d); document.getElementById("dirPedir").click(); }, [s, dirAdmDia]);
+      await wait(1500);
+      const vAd = await AD.evaluate(([s, d]) => { const r = { a: propClase(s.a, d), c: propClase(s.c, d) };
+        r.abre = verDirAdm(s.c, d) && document.getElementById("dirOverlay").classList.contains("open");
+        r.txt = document.getElementById("dirBody").innerText; closeDir(); return r; }, [s, dirAdmDia]);
+      chequear("el admin ve en la grilla el pedido de A a C (en los dos turnos)", vAd.a === "dir-adm" && vAd.c === "dir-adm", vAd);
+      chequear("al tocarlo ve quién le pide qué a quién", vAd.abre && /le pide a/.test(vAd.txt) && /Esperando que/.test(vAd.txt), vAd);
+      chequear("B no lo ve", !(await B.evaluate(([s, d]) => /dir-adm/.test(propClase(s.a, d) + propClase(s.c, d)), [s, dirAdmDia])));
+      await C.evaluate(([s, d]) => { revisarAvisos(); cerrarAvisos(); openShiftPicker(s.a, d);
+        [...document.querySelectorAll("#dirActions button")].find(x => x.textContent === "No, gracias").click(); }, [s, dirAdmDia]);
+      await wait(1500);
+      await A.evaluate(() => { revisarAvisos(); cerrarAvisos(); });
+      chequear("cuando C responde, al admin se le va la marca", (await AD.evaluate(([s, d]) => propClase(s.a, d) + propClase(s.c, d), [s, dirAdmDia])) !== "dir-admdir-adm");
     }
     if (html.includes("vpFueAdmin")) {
       const visible = pg => pg.evaluate(() => getComputedStyle(document.getElementById("btnUser")).display !== "none");

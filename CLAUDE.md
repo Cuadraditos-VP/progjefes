@@ -110,7 +110,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   División (`soltarEditsAjenos`, desde `startDivision`). Invitados y legajos sin programación (no División) no cambian nada.
   No necesita reglas nuevas (`pedidos_*` ya lo escriben los registrados).
   **El admin los ve mientras esperan respuesta** (a pedido de Guillermo, 18/12): en la vista A y en la D (no en CJ), los dos turnos de un pedido
-  a un compañero sin responder llevan borde violeta punteado con ⇄ (`dirAdmEn` → clase `dir-adm` en `propClase`). Al tocarlo, "Ana le pide a Bruno:
+  a un compañero sin responder llevan borde violeta punteado, sin flechitas (`dirAdmEn` → clase `dir-adm` en `propClase`). Al tocarlo, "Ana le pide a Bruno:
   Le pide su TE / Le da su E · Esperando que Bruno responda", con Cerrar y ✎ Cambiar a mano (`verDirAdm`, reusa `dirOverlay`). Solo el admin (ni la División).
 - **Cambios** (pedidos de cambio de turno, `pedidos_jefes`): quien pide da su turno de ese
   día y marca lo que **acepta** (`acepta`: uno o varios turnos, `"*"` = cualquiera, o `F`

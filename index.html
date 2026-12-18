@@ -1325,6 +1325,12 @@
     }
     td.prop-sirve { outline: 3px solid #15803d; outline-offset: -3px; box-shadow: inset 0 0 0 4px #fff; }
     td.prop-sirve::after { background: #15803d; }
+    /* Admin: pedido entre compañeros esperando respuesta (a pedido de Guillermo, 18/12) */
+    td.dir-adm { position: relative; outline: 2px dashed #7c3aed; outline-offset: -3px; }
+    td.dir-adm::after {
+      content: "⇄"; position: absolute; right: 1px; bottom: 0; font-size: 0.72rem; line-height: 1; color: #7c3aed; font-weight: 900;
+      text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff; pointer-events: none; z-index: 4;
+    }
     td.prop-mio::after {
       content: "★"; position: absolute; left: 2px; bottom: 0; font-size: 0.75rem; line-height: 1; color: #ea580c;
       text-shadow: 0 0 2px #fff, 0 0 2px #fff; pointer-events: none; z-index: 4;
@@ -5267,6 +5273,7 @@
       // En A, la celda de una propuesta de otro abre el pedido (desde ahí también se puede cambiar a mano)
       const cpi = Number(td.dataset.pi), cdi = Number(td.dataset.di);
       if (miLegajo && filaAjenaBloqueada(cpi) && dirEntrante(cpi, cdi)) { openDirigido(cpi, cdi); return; }
+      if (td.classList.contains("dir-adm") && verDirAdm(cpi, cdi)) return;
       if (td.classList.contains("prop") || td.classList.contains("prop-sirve")) { openPedido(cpi, cdi); return; }
       openShiftPicker(cpi, cdi);
     });
@@ -6276,6 +6283,7 @@
       if ((viewMode !== "actual" && viewMode !== "division") || !veCambiosAjenos() || diaPasado(di)) return "";
       const dm = viewMode === "actual" ? dirClase(pi, di) : "";
       if (dm) return dm;
+      if (dirAdmEn(pi, di).length) return "dir-adm";
       const x = propuestaEn(pi, di, viewMode === "actual" ? miPersona() : null);
       return !x ? "" : x.mio ? "prop-mio" : x.sirve ? "prop-sirve" : "prop";
     }
@@ -8264,6 +8272,7 @@
     let acuFiltro = null;
     function abrirCeldaD(pi, di) {
       const ks = D_KEYS[pi + ":" + di];
+      if ((!ks || !ks.length) && dirAdmEn(pi, di).length && verDirAdm(pi, di)) return;
       if (!ks || !ks.length || divSinCambios()) {
         // Un pedido sin acordar abre el pedido (para verlo o autorizarlo); si no, se cambia a mano
         if (people[pi] && propClase(pi, di)) openPedido(pi, di); else openShiftPicker(pi, di);
@@ -8771,6 +8780,31 @@
     // Pedido que ESTE celular le hizo al de esa fila (★) o que el de esa fila le hizo a este celular (verde), ese día
     function dirSaliente(pi, di) { const me = miPersona(), p = people[pi]; const d = me && p && me.pi !== pi ? dirigidoEntre(me.p.id, p.id, di) : null; return dirPendiente(d) ? d : null; }
     function dirEntrante(pi, di) { const me = miPersona(), p = people[pi]; const d = me && p && me.pi !== pi ? dirigidoEntre(p.id, me.p.id, di) : null; return dirPendiente(d) ? d : null; }
+    // Admin: pedidos entre compañeros de esa celda que esperan respuesta (los ve solo el admin; a pedido de Guillermo, 18/12)
+    function dirAdmEn(pi, di) {
+      const p = people[pi];
+      if (currentUser !== "ADMIN" || !p) return [];
+      const id = String(p.id);
+      return Object.keys(pedidosDocs).filter(k => { const d = pedidosDocs[k];
+        return dirPendiente(d) && d.mes === currentMes && Number(d.dia) === di + 1 && (String(d.id) === id || String(d.para.id) === id); });
+    }
+    function verDirAdm(pi, di) {
+      const ks = dirAdmEn(pi, di);
+      if (!ks.length) return false;
+      const d = pedidosDocs[ks[0]];
+      document.getElementById("dirTitle").textContent = "Pedido entre compañeros · " + fechaTxt(di);
+      document.getElementById("dirBody").innerHTML =
+        '<div class="dir-txt"><b>' + escH(d.name) + "</b> le pide a <b>" + escH(d.para.name) + "</b>:</div>" +
+        dirFilas("Le pide su", d.para.tiene, "Le da su", d.ofrece) +
+        '<div class="dir-txt" style="color:#64748b">Esperando que ' + escH(primerNombre(d.para.name)) + " responda. Lo pidió el " +
+          (x => x.getDate() + "/" + (x.getMonth() + 1) + " a las " + String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"))(new Date(d.t || 0)) + ".</div>" +
+        (ks.length > 1 ? '<div class="dir-txt">Hay ' + ks.length + " pedidos en este casillero.</div>" : "");
+      document.getElementById("dirActions").innerHTML = "";
+      dirBoton("Cerrar", "btn-clear", closeDir);
+      dirBoton("✎ Cambiar a mano", "btn-done", () => { closeDir(); openShiftPicker(pi, di); });
+      dirOverlay.classList.add("open");
+      return true;
+    }
     function dirClase(pi, di) {
       if (currentUser === "ADMIN" || !miLegajo) return "";
       if (dirEntrante(pi, di)) return "prop-sirve";

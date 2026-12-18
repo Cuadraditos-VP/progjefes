@@ -82,25 +82,3 @@ self.addEventListener("fetch", (e) => {
     );
   }
 });
-
-// ===== Avisos en el celular (notificaciones push, 18/12) =====
-// Los manda Firebase Cloud Messaging (el programa de functions/). Llegan acá aunque la app esté cerrada.
-// Siempre se muestra el aviso (el iPhone deja de mandarlos si no se muestra).
-self.addEventListener("push", (e) => {
-  let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { data: { body: e.data ? e.data.text() : "" } }; }
-  const m = Object.assign({}, d.notification || {}, d.data || {});
-  const op = { body: m.body || "", icon: "icon-192.png", data: { url: m.url || "./" }, vibrate: [200, 100, 200] };
-  if (m.tag) { op.tag = m.tag; op.renotify = true; }
-  e.waitUntil(self.registration.showNotification(m.title || "Programación Jefes", op));
-});
-// Al tocar el aviso: se abre la app (o se trae al frente si ya estaba abierta)
-self.addEventListener("notificationclick", (e) => {
-  e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
-    const c = cs.find((x) => x.url.indexOf(self.registration.scope) === 0);
-    if (c) return c.focus();
-    return self.clients.openWindow(url);
-  }));
-});

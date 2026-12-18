@@ -56,7 +56,6 @@ module.exports = function crearBackend(app, turnosColl) {
       if (id != null) { const m = (st[coll] || {})[id]; return !m || String(m.id) === String(yo.id); }
       return !!filtro && filtro.campo === "id" && filtro.op === "==" && String(filtro.val) === String(yo.id);
     }
-    if (coll === "push_" + app) return false;          // direcciones de los avisos (push): nadie las lee
     if (coll === "padron_" + app) return id != null;  // de a un legajo, nunca la lista
     if (coll === "historial_" + app) return false; // el historial de la División: solo el admin
     if (coll === "claves_" + app) return esDivision(uid); // las claves que eligió cada usuario de la PC de la División
@@ -105,13 +104,6 @@ module.exports = function crearBackend(app, turnosColl) {
       if (!prev || prev.uid === w.uid) return true;
       const pase = (st["pases_" + app] || {})[next.pase];
       return !!pase && pase.id === w.id && pase.uid === prev.uid && Date.now() < pase.hasta;
-    }
-    // push_<app>: cada celular guarda su dirección de avisos ({uid}_{n}), a nombre de su propio legajo; borra solo las suyas
-    if (w.coll === "push_" + app) {
-      if (w.op === "delete") return String(w.id).indexOf(w.uid + "_") === 0;
-      const yo = (st["yo_" + app] || {})[w.uid];
-      return registrado(w.uid) && new RegExp("^" + w.uid + "_[a-z0-9]+$").test(w.id) && !!next && next.uid === w.uid &&
-        String(next.id) === String(yo.id) && typeof next.token === "string" && Object.keys(next).every(k => ["id", "uid", "token", "t", "disp"].includes(k));
     }
     // yo_<app>: borrar, el admin o quien tiene ahora el legajo de ese registro viejo
     if (w.coll === "yo_" + app && w.op === "delete") {

@@ -830,28 +830,6 @@ function chequear(nombre, cond, detalle) {
     await wait(3500);
     const desp = await GR.evaluate(() => { const w = document.getElementById("scheduleWrap"); return { top: w.scrollTop, left: w.scrollLeft }; });
     chequear("después de la recarga automática queda donde estaba", desp.top === antes.top && Math.abs(desp.left - antes.left) < 3, { antes, desp });
-    console.log("\nAvisos en el celular (push)");
-    {
-      const pu = await GR.evaluate(async () => {
-        window.__PUSH_FALSO = { vapid: "prueba", getToken: async () => "tok-prueba-1" };
-        let pide = 0;
-        Object.defineProperty(Notification, "permission", { configurable: true, get: () => (pide ? "granted" : "default") });
-        Notification.requestPermission = async () => { pide++; return "granted"; };
-        actualizarBotonPush();
-        const b = document.getElementById("btnPush"), vis = b.style.display !== "none";
-        b.click();
-        await new Promise(r => setTimeout(r, 1200));
-        const otra = await fbDb.collection(PUSH_COLLECTION).doc(fbAuth.currentUser.uid + "_abc")
-          .set({ id: "999999", uid: fbAuth.currentUser.uid, token: "x", t: 1 }).then(() => "ok", e => e.code || String(e));
-        const ajena = await fbDb.collection(PUSH_COLLECTION).doc("otroUid_abc")
-          .set({ id: String(miLegajo), uid: fbAuth.currentUser.uid, token: "x", t: 1 }).then(() => "ok", e => e.code || String(e));
-        return { vis, pide, oculto: b.style.display === "none", g: pushGuardado(), otra, ajena };
-      });
-      const docPush = pu.g && (be.st["push_" + APP] || {})[pu.g.doc];
-      chequear("con 🔔 Activar avisos pide permiso y guarda la dirección del celular a nombre de su legajo",
-        pu.vis && pu.pide === 1 && pu.oculto && !!docPush && docPush.token === "tok-prueba-1" && String(docPush.id) === String(DE_PRUEBA[14]), { pu, docPush });
-      chequear("Firebase no deja guardar avisos a nombre de otro legajo ni de otro celular", pu.otra === "permission-denied" && pu.ajena === "permission-denied", pu);
-    }
     // Ya no recarga "por las dudas": solo cuando la página de GitHub cambió (no gasta lecturas de Firebase)
     if (await GR.evaluate(() => typeof revisarVersion === "function")) {
       const igual = await GR.evaluate(async () => {

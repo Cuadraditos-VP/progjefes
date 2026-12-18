@@ -180,7 +180,18 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   48 h y otra vez 24 h antes del día del cambio, "⏰ Tu cambio Nº N del X con Y todavía no está avalado por la División. Comunicate a la brevedad."
   (`faltaAvalar`, avisos `s48:`/`s24:` en `calcAvisos`; los avisos se revisan cada 10 min para que aparezca aunque no cambie nada en Firebase).
   Si alguien respondió "Me sirve" a tu pedido y falta confirmar, queda un cartel naranja fijo abajo (`avisoFijo`,
-  `actualizarAvisoFijo`) que abre el pedido (`abrirMiPedido`); en Android vibra. Notificaciones push: Guillermo no las quiere.
+  `actualizarAvisoFijo`) que abre el pedido (`abrirMiPedido`); en Android vibra. Notificaciones push: **ahora sí** (a pedido de Guillermo, 18/12; antes no las quería), ver "Avisos en el celular".
+- **Avisos en el celular (notificaciones push)** (a pedido de Guillermo, 18/12; cajeros y jefes, **máquinas no**): suenan aunque la app esté
+  cerrada cuando un compañero te pide un cambio, te aceptan el pedido (o alguien responde "Me sirve" al tuyo, o te confirman el cambio)
+  y cuando falta avalar un cambio (48 y 24 h antes). La persona los activa con un toque: cartel "Avisos en el celular" una vez al abrir
+  (`revisarPush`, `pushOverlay`, `localStorage` `jefPropNovedadPush`; el cartel no menciona el aviso del aval de la División, a pedido de Guillermo, pero se manda igual) o Cambios → "🔔 Activar avisos" (`btnPush`, `activarPush`). El celular guarda su token de
+  Firebase Cloud Messaging en `push_jefes/{uid}_{n}` con su legajo (`pushRegistrar`, se renueva cada semana; el SDK de messaging se carga
+  solo al usarlo). Sin `PUSH_VAPID` (la clave web de Cloud Messaging) no aparece nada. iPhone: solo con la app instalada (iOS 16.4+).
+  El aviso lo muestra `sw.js` (`push`, `notificationclick` abre la app). Los manda `functions/` (Cloud Functions, plan Blaze, proyecto programacionjefes):
+  `avisosPedidos` (al cambiar un `pedidos_*`; textos en `functions/avisos.js`, se prueban con `node functions/probar.js`) y `recordatorioAvalar`
+  (cada hora; marca lo mandado en `push_enviados_*`). Antes de mandar mira que el `yo_*` de ese uid siga siendo de ese legajo (si no, borra el token).
+  Se sube con `bash functions/subir.sh` en Cloud Shell (pone la región de la base en `functions/region.json`). Reglas: `REGLAS-FIREBASE-AVISOS.md`.
+  Si se cambia un texto de Novedades de esos avisos, cambiarlo también en `functions/avisos.js` y volver a subir.
 - **CJ** (vista del admin): los cambios que manda cada celular (colección `cj`), incluidos
   los de filas ajenas. También suma lo publicado en `propios_*` (aunque ese celular no haya
   mandado nada). Un celular no manda a CJ hasta tener los turnos del mes (si no, lo borraría).

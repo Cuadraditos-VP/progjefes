@@ -401,9 +401,11 @@ function chequear(nombre, cond, detalle) {
       chequear("se guarda como pedido a B (con lo que da y lo que pide)", !!dd && dd.para.id === s.idb && dd.ofrece === cods.a && dd.para.tiene === cods.b, dd);
       chequear("en la grilla de A, el turno de B lleva su ★", (await A.evaluate(([s, d]) => propClase(s.b, d), [s, dDA])) === "prop-mio");
       chequear("C no lo ve (ni en la grilla ni en el banco)", await C.evaluate(([s, d]) => !propClase(s.a, d) && !propClase(s.b, d) && !propuestasDelDia(d).some(x => x.d && x.d.para), [s, dDA]));
-      const avB = await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosOverlay").classList.contains("open") ? document.getElementById("avisosList").innerText : ""; });
-      chequear("a B le llega el aviso para responder", /te pide tu/.test(avB) && /Responder/.test(avB), avB);
-      await B.evaluate(() => cerrarAvisos());
+      const avB = await B.evaluate(() => { revisarAvisos(); return { lista: document.getElementById("avisosOverlay").classList.contains("open"),
+        dir: document.getElementById("dirOverlay").classList.contains("open") ? document.getElementById("dirBody").innerText : "" }; });
+      chequear("a B se le abre directo el cuadro para responder (sin la lista de novedades)", !avB.lista && /Te pide tu/.test(avB.dir) && /Te da su/.test(avB.dir), avB);
+      await B.evaluate(() => closeDir()); await wait(600);
+      chequear("si lo cierra sin responder, no se le vuelve a abrir solo", await B.evaluate(() => { revisarAvisos(); return !document.getElementById("dirOverlay").classList.contains("open"); }));
       const fijoB = await B.evaluate(() => { const el = document.getElementById("avisoFijo"); return el.classList.contains("show") ? el.innerText : ""; });
       chequear("a B le queda el cartel fijo \"te pide un cambio\"", /te pide un cambio/.test(fijoB), fijoB);
       chequear("en la grilla de B, el turno de A se marca en verde", (await B.evaluate(([s, d]) => propClase(s.a, d), [s, dDA])) === "prop-sirve");

@@ -184,7 +184,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
 - **Avisos en el celular (notificaciones push)** (a pedido de Guillermo, 18/12; cajeros y jefes, **máquinas no**): suenan aunque la app esté
   cerrada cuando un compañero te pide un cambio, te aceptan el pedido (o alguien responde "Me sirve" al tuyo, o te confirman el cambio)
   y cuando falta avalar un cambio (48 y 24 h antes). La persona los activa con un toque: cartel "Avisos en el celular" una vez al abrir
-  (`revisarPush`, `pushOverlay`, `localStorage` `jefPropNovedadPush`) o Cambios → "🔔 Activar avisos" (`btnPush`, `activarPush`). El celular guarda su token de
+  (`revisarPush`, `pushOverlay`, `localStorage` `jefPropNovedadPush`; el cartel no menciona el aviso del aval de la División, a pedido de Guillermo, pero se manda igual) o Cambios → "🔔 Activar avisos" (`btnPush`, `activarPush`). El celular guarda su token de
   Firebase Cloud Messaging en `push_jefes/{uid}_{n}` con su legajo (`pushRegistrar`, se renueva cada semana; el SDK de messaging se carga
   solo al usarlo). Sin `PUSH_VAPID` (la clave web de Cloud Messaging) no aparece nada. iPhone: solo con la app instalada (iOS 16.4+).
   El aviso lo muestra `sw.js` (`push`, `notificationclick` abre la app). Los manda `functions/` (Cloud Functions, plan Blaze, proyecto programacionjefes):

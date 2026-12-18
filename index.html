@@ -2076,7 +2076,7 @@
       </div>
     </div>
   </div>
-  <div class="palette-overlay" id="pushOverlay"><div class="palette-modal"><span class="nov-tag">NOVEDAD</span><h3>🔔 Avisos en el celular</h3><div id="pushBody"><p>El celular te puede avisar, <b>aunque la app esté cerrada</b>, cuando:</p><ul><li>un compañero te pide un cambio,</li><li>te aceptan un pedido (o alguien se interesa en el tuyo),</li><li>a un cambio tuyo le falta el aval de la División (48 y 24 h antes).</li></ul><p>Al tocar <b>Activar avisos</b> el celular te pregunta si permitís las notificaciones: decí que <b>sí</b>.</p></div><div class="palette-actions"><button class="btn btn-clear" id="pushNo">Ahora no</button><button class="btn btn-done" id="pushSi">🔔 Activar avisos</button></div></div></div>
+  <div class="palette-overlay" id="pushOverlay"><div class="palette-modal"><span class="nov-tag">NOVEDAD</span><h3>🔔 Avisos en el celular</h3><div id="pushBody"><p>El celular te puede avisar, <b>aunque la app esté cerrada</b>, cuando:</p><ul><li>un compañero te pide un cambio,</li><li>te aceptan un pedido (o alguien se interesa en el tuyo).</li></ul><p>Al tocar <b>Activar avisos</b> el celular te pregunta si permitís las notificaciones: decí que <b>sí</b>.</p></div><div class="palette-actions"><button class="btn btn-clear" id="pushNo">Ahora no</button><button class="btn btn-done" id="pushSi">🔔 Activar avisos</button></div></div></div>
   <div class="palette-overlay" id="dirOverlay">
     <div class="palette-modal">
       <div class="palette-header">
@@ -4245,7 +4245,8 @@
     const PUSH_NOV_KEY = "jefPropNovedadPush";
     const PUSH_SDK = "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js";
     // Las pruebas ponen window.__PUSH_FALSO = {vapid, getToken} (no hay Firebase Cloud Messaging de verdad)
-    function pushVapid() { return (window.__PUSH_FALSO && window.__PUSH_FALSO.vapid) || PUSH_VAPID; }
+    // Con el Firebase falso de las pruebas (__fbState) no hay avisos de verdad: solo los de __PUSH_FALSO
+    function pushVapid() { return window.__PUSH_FALSO ? window.__PUSH_FALSO.vapid : (window.__fbState ? "" : PUSH_VAPID); }
     function pushSoportado() {
       return !!pushVapid() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
     }

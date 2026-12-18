@@ -7376,6 +7376,20 @@
         ppMemo = { mes: currentMes, t: now, pp: ((docMesOficial(currentMes) || {}).publicadoPor) || {} };
       return ppMemo.pp;
     }
+    // ¿Faltan 48 h o 24 h (o menos) para el día de un cambio acordado sin avalar? Devuelve {h, t} (t = cuándo se cumplió) o null
+    function faltaAvalar(d) {
+      const m = /^(\d{4})-(\d{2})$/.exec(String(d && d.mes || ""));
+      if (!m || !d.dia || d.estado !== "acordado" || d.pasado) return null;
+      const dias = [Number(d.dia)].concat(d.dia2 ? [Number(d.dia2)] : []).filter(x => x > 0);
+      const dia0 = new Date(+m[1], +m[2] - 1, Math.min.apply(null, dias)).getTime();
+      const ahora = hoyFecha().getTime(), H = 3600000;
+      if (ahora >= dia0) return null;
+      if (ahora >= dia0 - 24 * H) return { h: 24, t: dia0 - 24 * H };
+      if (ahora >= dia0 - 48 * H) return { h: 48, t: dia0 - 48 * H };
+      return null;
+    }
+    // Para que el recordatorio aparezca aunque no cambie nada en Firebase: cada 10 min se revisan los avisos
+    setInterval(() => { if (!document.hidden && typeof revisarAvisos === "function") try { revisarAvisos(); } catch (e) {} }, 10 * 60 * 1000);
     function calcAvisos() {
       const yo = String(miLegajo), out = [];
       Object.keys(pedidosDocs).forEach(k => {
@@ -7437,6 +7451,13 @@
         if ((soyPide || soyCon) && d.num && !d.pasado) out.push({ k: "nro:" + k, tipo: "c", t: (d.t || 0) + 1,
           txt: "🔢 Tu cambio del " + f + " con <b>" + escH(soyPide ? d.con.name : d.name) + "</b> es el <b>Nº " + d.num +
             "</b>. Presentá ese número en la División para que lo pase a lo oficial." });
+        // Recordatorio (a pedido de Guillermo, 18/12): 48 h y 24 h antes del día del cambio, si la División todavía no lo avaló
+        if ((soyPide || soyCon) && !d.pasado) {
+          const fa = faltaAvalar(d);
+          if (fa) out.push({ k: "s" + fa.h + ":" + k, tipo: "o", t: fa.t,
+            txt: "⏰ Tu cambio" + (d.num ? " <b>Nº " + d.num + "</b>" : "") + " del " + f + " con <b>" + escH(soyPide ? d.con.name : d.name) +
+              "</b> todavía no está avalado por la División. Comunicate a la brevedad." });
+        }
         if ((soyPide || soyCon) && d.pasado) out.push({ k: "p:" + k, tipo: "p", t: (d.t || 0) + 2,
           txt: (d.pasadoPor ? escH(laDivision(d.pasadoPor)) : "El admin") + " pasó a la programación oficial tu cambio del " + f + " con <b>" + (soyPide ? d.con.name : d.name) + "</b>." });
         if (!soyPide && !soyCon && Array.isArray(d.descartados) && d.descartados.map(String).indexOf(yo) >= 0)

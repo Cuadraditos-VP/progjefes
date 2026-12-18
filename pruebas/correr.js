@@ -419,6 +419,17 @@ function chequear(nombre, cond, detalle) {
       chequear("a A le llega que B aceptó (con el Nº)", /aceptó tu pedido/.test(avA2) && /Nº/.test(avA2), avA2);
       await A.evaluate(() => cerrarAvisos());
       chequear("B ya no tiene el cartel fijo", !(await B.evaluate(() => document.getElementById("avisoFijo").classList.contains("show"))));
+      // Recordatorio 48 h y 24 h antes si la División no lo avaló
+      const rec = await A.evaluate(([d]) => {
+        const viejo = window.__HOY, m = currentMes.split("-"), dia0 = new Date(+m[0], +m[1] - 1, d + 1).getTime(), H = 3600000;
+        const ver = h => { window.__HOY = dia0 - h * H; return calcAvisos().filter(a => /^s(48|24):/.test(a.k)).map(a => a.k.slice(0, 3) + "|" + a.txt); };
+        const r = { antes: ver(60), a48: ver(30), a24: ver(10), dia: ver(-2) };
+        window.__HOY = viejo; return r;
+      }, [dDA]);
+      chequear("sin avalar: no avisa antes de las 48 h", rec.antes.length === 0, rec);
+      chequear("sin avalar: avisa a las 48 h (\"todavía no está avalado… Comunicate a la brevedad\")", rec.a48.length === 1 && /^s48\|/.test(rec.a48[0]) && /todavía no está avalado por la División\. Comunicate a la brevedad/.test(rec.a48[0]) && /Nº/.test(rec.a48[0]), rec);
+      chequear("y otra vez a las 24 h", rec.a24.length === 1 && /^s24\|/.test(rec.a24[0]), rec);
+      chequear("el día del cambio ya no", rec.dia.length === 0, rec);
       // "No, gracias"
       const codN = await A.evaluate(([s, d]) => ({ a: actualDe(s.a, d), c: actualDe(s.c, d) }), [s, dDN]);
       await A.evaluate(([s, d]) => { openShiftPicker(s.c, d); document.getElementById("dirPedir").click(); }, [s, dDN]);

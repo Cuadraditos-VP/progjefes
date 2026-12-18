@@ -7699,6 +7699,18 @@
       if (nuevos.length) bp.dataset.n = nuevos.length; else delete bp.dataset.n;
       const ov = document.getElementById("avisosOverlay");
       if (!nuevos.length) { if (ov.classList.contains("open")) ov.classList.remove("open"); return; }
+      // Un compañero te pide un cambio: se abre directo el cuadro para responder (Te pide tu… / Te da su…),
+      // sin pasar por la lista de novedades (a pedido de Guillermo, 18/12). Si hay varios, de a uno; lo demás, después.
+      const q = nuevos.find(a => a.tipo === "q");
+      if (q && !document.querySelector(".palette-overlay.open:not(#avisosOverlay), #novDirOverlay.open, #festejo.open")) {
+        avisosVistos[q.k] = 1; guardarVistos();
+        if (!avisosVibrados[q.k]) { avisosVibrados[q.k] = 1; try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {} }
+        ov.classList.remove("open");
+        const quedan = nuevos.length - 1;
+        if (quedan) bp.dataset.n = quedan; else delete bp.dataset.n;
+        abrirDirDoc(q.dk);
+        return;
+      }
       avisosMostrados = nuevos;
       if (nuevos.some(a => !avisosVibrados[a.k])) {
         nuevos.forEach(a => { avisosVibrados[a.k] = 1; });
@@ -8844,7 +8856,7 @@
       if (cambio) dirGuardarVistos(m);
       return out;
     }
-    function closeDir() { dirOverlay.classList.remove("open"); }
+    function closeDir() { dirOverlay.classList.remove("open"); setTimeout(() => { try { revisarAvisos(); } catch (e) {} }, 400); }
     document.getElementById("closeDir").addEventListener("click", closeDir);
     dirOverlay.addEventListener("click", e => { if (e.target === dirOverlay) closeDir(); });
     function dirBoton(txt, cls, fn) {

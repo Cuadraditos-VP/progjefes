@@ -101,6 +101,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   (tipo `q`, "Responder") y el cartel naranja fijo ("te pide un cambio", `dirParaMi`); el cuadro (`dirOverlay`, `abrirDirDoc`) tiene **Acepto**
   (`aceptarDirigido`: queda un acordado como los del banco, con `dirigido: true`, Nº, Acordados, ticket y vista D; `guardarAcuerdo` con
   `r.dirigido` revisa que siga en pie) y **No, gracias** (`noDirigido`: queda `no = {t}` y al que pidió le llega "no aceptó"; puede pedir de nuevo).
+  **Se le abre directo** (a pedido de Guillermo, 18/12): al que le piden, al abrir la app se le abre directo el cuadro "Te pide tu… / Te da su…"
+  (en `revisarAvisosVentana`, si hay un aviso `q` nuevo y no hay otra ventana abierta), sin pasar por Novedades con "Responder". Si hay varios,
+  de a uno (al cerrar uno, `closeDir` vuelve a revisar). Si lo cierra sin responder no se le vuelve a abrir solo: le queda el cartel naranja.
   Al que pidió le llega "X aceptó tu pedido". Puede tener a la vez un pedido en el banco y pedidos a compañeros el mismo día: el primero que se
   cierra gana y los otros se caen solos (`acuerdoTapaPedido`; `pedidoColgado` mira también el lado del otro con `ladoColgado`, y lo borra el
   celular de cualquiera de los dos o el admin). Al otro que se le cayó le llega "Ya no está el pedido de X" (`dirAvisosIdos`, `localStorage`

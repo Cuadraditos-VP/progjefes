@@ -1940,6 +1940,7 @@
         <div id="bancoAcc">
           <button type="button" id="btnYo" class="bc-acc">¿Quién sos?</button>
           <button type="button" id="btnPasarApp" class="bc-acc" style="display:none">📲 Pasar a la app</button>
+          <button type="button" id="btnPush" class="bc-acc" style="display:none">🔔 Activar avisos</button>
           <button type="button" id="btnAcuerdos" class="bc-acc admin-only">Acordados</button>
           <button type="button" id="btnCelulares" class="bc-acc admin-only">Celulares</button>
           <button class="close-btn" id="closeBanco" title="Cerrar">×</button>
@@ -2075,6 +2076,7 @@
       </div>
     </div>
   </div>
+  <div class="palette-overlay" id="pushOverlay"><div class="palette-modal"><span class="nov-tag">NOVEDAD</span><h3>🔔 Avisos en el celular</h3><div id="pushBody"><p>El celular te puede avisar, <b>aunque la app esté cerrada</b>, cuando:</p><ul><li>un compañero te pide un cambio,</li><li>te aceptan un pedido (o alguien se interesa en el tuyo),</li><li>a un cambio tuyo le falta el aval de la División (48 y 24 h antes).</li></ul><p>Al tocar <b>Activar avisos</b> el celular te pregunta si permitís las notificaciones: decí que <b>sí</b>.</p></div><div class="palette-actions"><button class="btn btn-clear" id="pushNo">Ahora no</button><button class="btn btn-done" id="pushSi">🔔 Activar avisos</button></div></div></div>
   <div class="palette-overlay" id="dirOverlay">
     <div class="palette-modal">
       <div class="palette-header">
@@ -4231,6 +4233,105 @@
       if (me) return me.p.name;
       return (divisionDoc && divisionDoc.name) || (soyExterno() ? externoDe(miLegajo).name : "la División");
     }
+    // ===== AVISOS EN EL CELULAR (notificaciones push, a pedido de Guillermo, 18/12) =====
+    // Suenan aunque la app esté cerrada: un compañero te pide un cambio, te aceptan un pedido (o alguien responde
+    // "Me sirve" al tuyo), te confirman un cambio y falta avalar un cambio (48 y 24 h antes).
+    // Cada celular guarda su "dirección" de avisos (token de Firebase Cloud Messaging) en PUSH_COLLECTION/{uid}_{n}
+    // con su legajo; los manda el programa de functions/ (Cloud Functions). Sin PUSH_VAPID no aparece nada.
+    // iPhone: solo con la app instalada en el inicio (en Safari no hay PushManager). Reglas: REGLAS-FIREBASE-AVISOS.md.
+    const PUSH_VAPID = "";
+    const PUSH_COLLECTION = "push_jefes";
+    const PUSH_KEY = "jefPropPush";                   // {tok, leg, doc, t}: lo último guardado en Firebase desde este celular
+    const PUSH_NOV_KEY = "jefPropNovedadPush";
+    const PUSH_SDK = "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js";
+    // Las pruebas ponen window.__PUSH_FALSO = {vapid, getToken} (no hay Firebase Cloud Messaging de verdad)
+    function pushVapid() { return (window.__PUSH_FALSO && window.__PUSH_FALSO.vapid) || PUSH_VAPID; }
+    function pushSoportado() {
+      return !!pushVapid() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    }
+    function pushPuedeUsar() {
+      return pushSoportado() && currentUser !== "ADMIN" && !!miLegajo && !soyExterno() && !!fbDb && !!(fbAuth && fbAuth.currentUser);
+    }
+    function pushGuardado() { try { return JSON.parse(localStorage.getItem(PUSH_KEY) || "null"); } catch (e) { return null; } }
+    function pushActivo() {
+      const g = pushGuardado();
+      return pushSoportado() && Notification.permission === "granted" && !!g && g.leg === String(miLegajo);
+    }
+    let pushSdk = null;
+    function cargarPushSdk() {
+      if (firebase.messaging) return Promise.resolve();
+      if (!pushSdk) pushSdk = new Promise((ok, mal) => {
+        const s = document.createElement("script");
+        s.src = PUSH_SDK; s.onload = ok; s.onerror = () => { pushSdk = null; mal(new Error("sdk")); };
+        document.head.appendChild(s);
+      });
+      return pushSdk;
+    }
+    async function pushToken() {
+      if (window.__PUSH_FALSO) return window.__PUSH_FALSO.getToken();
+      const reg = await navigator.serviceWorker.register("sw.js");
+      await cargarPushSdk();
+      return firebase.messaging().getToken({ vapidKey: PUSH_VAPID, serviceWorkerRegistration: reg });
+    }
+    function pushDocId(tok) {
+      let h = 5381;
+      for (let i = 0; i < tok.length; i++) h = ((h * 33) ^ tok.charCodeAt(i)) >>> 0;
+      return fbAuth.currentUser.uid + "_" + h.toString(36);
+    }
+    // Guarda (o renueva, una vez por semana) la dirección de avisos de este celular a nombre de su legajo
+    async function pushRegistrar(forzar) {
+      const tok = await pushToken();
+      if (!tok) throw new Error("sin-token");
+      const g = pushGuardado(), leg = String(miLegajo), doc = pushDocId(tok);
+      if (!forzar && g && g.tok === tok && g.leg === leg && g.doc === doc && Date.now() - (g.t || 0) < 7 * 864e5) return;
+      if (g && g.doc && g.doc !== doc) fbDb.collection(PUSH_COLLECTION).doc(g.doc).delete().catch(() => {});
+      await fbDb.collection(PUSH_COLLECTION).doc(doc).set({ id: leg, uid: fbAuth.currentUser.uid, token: tok, t: Date.now(), disp: dispositivo() });
+      try { localStorage.setItem(PUSH_KEY, JSON.stringify({ tok, leg, doc, t: Date.now() })); } catch (e) {}
+    }
+    // Lo toca la persona (el celular solo pregunta el permiso después de un toque)
+    function activarPush() {
+      if (!pushPuedeUsar()) return;
+      if (Notification.permission === "denied") {
+        showShareToast("Los avisos están bloqueados para esta app. Habilitalos en los ajustes del celular (Notificaciones) y volvé a tocar 🔔.", 9000);
+        return;
+      }
+      Promise.resolve(Notification.requestPermission()).then(p => {
+        if (p !== "granted") { showShareToast("No se activaron los avisos."); actualizarBotonPush(); return; }
+        return pushRegistrar(true).then(() => {
+          showShareToast("Listo: el celular te va a avisar aunque la app esté cerrada.", 6000);
+          actualizarBotonPush();
+        });
+      }).catch(() => { showShareToast("No se pudieron activar los avisos. Probá de nuevo con internet."); actualizarBotonPush(); });
+    }
+    function actualizarBotonPush() {
+      const b = document.getElementById("btnPush");
+      if (b) b.style.display = pushPuedeUsar() && !pushActivo() ? "" : "none";
+    }
+    // Al abrir: si ya los activó, renueva la dirección (cambia sola de vez en cuando); si nunca dijo nada, el cartel una vez
+    var pushNovT = null;
+    function revisarPush() {
+      actualizarBotonPush();
+      if (!pushPuedeUsar()) return;
+      if (Notification.permission === "granted") { pushRegistrar(false).then(actualizarBotonPush).catch(() => {}); return; }
+      if (Notification.permission !== "default" || pushNovT) return;
+      try { if (localStorage.getItem(PUSH_NOV_KEY)) return; } catch (e) { return; }
+      const intentar = () => {
+        pushNovT = null;
+        if (!pushPuedeUsar() || Notification.permission !== "default") return;
+        if (document.querySelector(".open") || document.getElementById("logoNovedad") || document.hidden) { pushNovT = setTimeout(intentar, 3000); return; }
+        document.getElementById("pushOverlay").classList.add("open");
+      };
+      pushNovT = setTimeout(intentar, 4000);
+    }
+    function cerrarNovedadPush(activar) {
+      try { localStorage.setItem(PUSH_NOV_KEY, "1"); } catch (e) {}
+      document.getElementById("pushOverlay").classList.remove("open");
+      if (activar) activarPush();
+      else showShareToast("Si después los querés: Cambios → 🔔 Activar avisos.", 6000);
+    }
+    document.getElementById("pushSi").addEventListener("click", () => cerrarNovedadPush(true));
+    document.getElementById("pushNo").addEventListener("click", () => cerrarNovedadPush(false));
+    document.getElementById("btnPush").addEventListener("click", activarPush);
     function startDivision() {
       if (!fbReady || currentUser === "ADMIN" || !miLegajo || !habilitado()) { stopDivision(); return; }
       if (divUnsub && divLeg === String(miLegajo)) return;
@@ -4240,6 +4341,7 @@
         divisionDoc = d.exists ? d.data() : null;
         setDivisionUI();
         if (!divisionDoc) soltarEditsAjenos();
+        try { revisarPush(); } catch (e) { console.warn(e); }
       }, err => { console.warn("División:", err); divUnsub = null; });
     }
     function stopDivision() {
@@ -11154,6 +11256,11 @@
     #firmaAutor .fa-sub { font-size: clamp(1rem, 3.5vw, 1.5rem); color: #94a3b8; margin-bottom: 12px; }
     #firmaAutor .fa-nom { font-size: clamp(2.6rem, 12vw, 7rem); font-weight: 800; line-height: 1.05; }
     #firmaAutor .fa-pie { margin-top: 18px; font-size: clamp(.9rem, 3vw, 1.2rem); color: #cbd5e1; }
+    #pushOverlay .palette-modal { max-width: 420px; display: flex; flex-direction: column; }
+    #pushOverlay .nov-tag { align-self: flex-start; background: #ea580c; color: #fff; font-weight: 800; letter-spacing: .08em; font-size: .95rem; padding: 6px 14px; border-radius: 999px; }
+    #pushOverlay h3 { font-size: 1.5rem; line-height: 1.2; margin: 12px 0 4px; color: #0f172a; }
+    #pushOverlay ul { margin: 6px 0 10px 1.2em; padding: 0; }
+    #pushOverlay li { margin: 5px 0; }
   </style>
   <div id="firmaCod"><div class="fc-box"><input type="text" inputmode="numeric" autocomplete="off" aria-label="Código"><button type="button">OK</button></div></div>
   <div id="firmaAutor" role="dialog" aria-modal="true"><div class="fa-sub">Aplicación creada por</div><div class="fa-nom">Guillermo<br>Nemaric</div><div class="fa-pie">© 2026 · Todos los derechos reservados</div></div>

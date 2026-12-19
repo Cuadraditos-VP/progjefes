@@ -239,8 +239,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   ("Filtrar nombre 1" y "Filtrar nombre 2", `#filtrador`, `filtroNom1`/`filtroNom2`): se eligen una o dos personas y la grilla del mes muestra
   solo sus filas, juntas en un solo recuadro sin "GRUPO N" (`juntar`; al sacarlo se redibuja con `refreshAfterEdit`). ✕ violeta (`filtroNomX`) o
   Escape vuelve a todos. Su borde derecho coincide con el final de la grilla (`ubicarFiltro`). Con dos filtrados, **doble clic** en un turno
-  intercambia los de ese día entre los dos (`intercambiar`, como un cambio a mano: ámbar). En jefes no se anota "con quién cambió" ni ofrece
-  publicar al toque (en cajeros sí). Jefes no tiene el buscador de nombres de la izquierda.
+  intercambia los de ese día entre los dos (`intercambiar`, como un cambio a mano: ámbar). Al admin y a la División (etapa 2+) se les abre
+  "⇄ Cambio del …" (`intercOverlay`, `ofrecerPublicarInterc`) con 🖨 Ticket (uno con los dos y las dos firmas), ⬆ Publicar (esas dos celdas, con
+  `publicarCeldas`) y Más tarde. En jefes no se anota "con quién cambió" en el casillero (en cajeros sí: jefes no tiene historial por casillero). Jefes no tiene el buscador de nombres de la izquierda.
 - **Turno inicial en el cuadro del turno** (a pedido de Guillermo, 3/12): si el día tocado está cambiado respecto de la programación
   inicial, arriba dice "Turno inicial: X · ahora: Y" (`shiftIni`, compara `INITIAL_CODES` con `codesFor`).
   En la vista D, si la celda está en verde (publicada), abajo agrega "Avalado por …" (`avaladoPor`, de `publicadoPor`; a pedido de

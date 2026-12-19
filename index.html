@@ -2044,6 +2044,20 @@
       </div>
     </div>
   </div>
+  <div class="palette-overlay" id="intercOverlay">
+    <div class="palette-modal msg-modal" style="max-width:380px">
+      <div class="palette-header">
+        <h3 id="intercTitulo">⇄ Cambio</h3>
+        <button class="close-btn" id="closeInterc" title="Cerrar">×</button>
+      </div>
+      <div id="intercLista"></div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button type="button" class="ped-act sec" id="intercTicket" style="flex:1">🖨 Ticket</button>
+        <button type="button" class="ped-act" id="intercPublicar" style="flex:1;background:#16a34a;color:#fff">⬆ Publicar</button>
+        <button type="button" class="ped-act sec" id="intercLuego" style="flex:1">Más tarde</button>
+      </div>
+    </div>
+  </div>
   <div class="palette-overlay" id="dlOverlay">
     <div class="palette-modal dl-modal">
       <div class="palette-header">
@@ -5407,6 +5421,67 @@
         ofrece: (ORIGINAL_CODES[pi] || [])[di] || "sin turno", quiere: (editsMap[pi + ":" + di] || (people[pi].codes || [])[di] || "") || "sin turno" };
       imprimirTicket("m-" + p.id + "-" + di, a);
     }
+    // Después de un intercambio con doble clic (filtro de dos nombres): ventanita con los dos, 🖨 Ticket y ⬆ Publicar
+    // (admin y División; a pedido de Guillermo, 19/12, como en cajeros). Devuelve false si no hay nada para publicar.
+    let intercPend = null;
+    function ofrecerPublicarInterc(a, b, di, ca, cb) {
+      const pis = [a, b].filter(pi => celdaParaPublicar(pi, di));
+      if (!pis.length) return false;
+      intercPend = { pis, di, a, b, ca, cb };
+      document.getElementById("intercTicket").style.display = divSinTicket() ? "none" : "";
+      const chip = c => { const bg = c && colorMap[c]; return bg ? '<b style="display:inline-block;min-width:26px;text-align:center;padding:0 4px;border-radius:4px;border:1.5px solid #1e293b;background:' + bg + ';color:' + fgFor(c, bg) + '">' + escHtmlIni(c) + "</b>" : "<b>" + (c ? escHtmlIni(c) : "—") + "</b>"; };
+      const chipViejo = c => '<b style="display:inline-block;min-width:26px;text-align:center;padding:0 4px;border-radius:4px;border:1.5px solid #94a3b8;background:#e5e7eb;color:#94a3b8">' + (c ? escHtmlIni(c) : "—") + "</b>";
+      const fila = (pi, d, c) => '<span style="font-size:15px">' + escHtmlIni(people[pi].name) + '</span><span style="justify-self:end;white-space:nowrap">' + chipViejo(d) + " → " + chip(c) + "</span>";
+      document.getElementById("intercTitulo").textContent = "⇄ Cambio del " + (DAY_LABELS[di] || "día " + (di + 1));
+      document.getElementById("intercLista").innerHTML = '<div style="padding:6px 8px;border-radius:5px;background:#f8fafc;display:grid;grid-template-columns:1fr max-content;column-gap:12px;row-gap:4px;align-items:center">' +
+        fila(a, ca, cb) + fila(b, cb, ca) + "</div>";
+      const btn = document.getElementById("intercPublicar");
+      btn.disabled = false; btn.textContent = "⬆ Publicar";
+      document.getElementById("intercOverlay").classList.add("open");
+      return true;
+    }
+    function cerrarInterc() { document.getElementById("intercOverlay").classList.remove("open"); intercPend = null; }
+    document.getElementById("closeInterc").addEventListener("click", cerrarInterc);
+    document.getElementById("intercLuego").addEventListener("click", cerrarInterc);
+    document.getElementById("intercOverlay").addEventListener("click", e => { if (e.target.id === "intercOverlay") cerrarInterc(); });
+    document.getElementById("intercPublicar").addEventListener("click", async () => {
+      const btn = document.getElementById("intercPublicar");
+      if (!intercPend || btn.disabled) return;
+      const { di, a, b } = intercPend;
+      const pis = intercPend.pis.filter(pi => celdaParaPublicar(pi, di));
+      if (!pis.length) { cerrarInterc(); return; }
+      const cambios = pis.map(pi => ({ id: people[pi].id, di, pi, code: editsMap[pi + ":" + di] || "", antes: (ORIGINAL_CODES[pi] || [])[di] || "" }));
+      const codes = people.map((x, i) => (ORIGINAL_CODES[i] || []).slice());
+      cambios.forEach(c => { codes[c.pi][di] = c.code; });
+      const choques = choquesConPropios({ codes, cambiados: cambios.map(c => c.id + ":" + di) });
+      if (choques.length && !confirm("¿Publicar?" + textoChoques(choques))) return;
+      btn.disabled = true; btn.textContent = "Publicando…";
+      try {
+        await publicarCeldas(cambios.map(c => ({ id: c.id, di, code: c.code })), false);
+        if (soyDivision()) {
+          borrSacar(currentMes, cambios, false);
+          regDiv("publica", "Cambio del " + (di + 1) + " entre " + people[a].name + " y " + people[b].name + ": " +
+            cambios.map(c => people[c.pi].name + " " + (c.antes || "vacío") + " → " + (c.code || "vacío")).join("; "));
+        }
+        choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
+        btn.textContent = "✓ Publicado";
+        if (typeof updateDivPublishBtn === "function") updateDivPublishBtn();
+        setTimeout(() => { cerrarInterc(); refreshAfterEdit(); }, 700);
+      } catch (err) {
+        btn.disabled = false; btn.textContent = "⬆ Publicar";
+        errDivision(err, "publicar");
+      }
+    });
+    // Ticket del intercambio: uno solo, con los dos y la firma de los dos. ca / cb: lo que tenía cada uno antes.
+    document.getElementById("intercTicket").addEventListener("click", () => {
+      if (!intercPend) return;
+      const { a, b, di, ca, cb } = intercPend;
+      const p = people[a], q = people[b];
+      if (!p || !q) return;
+      imprimirTicket("i-" + p.id + "-" + q.id + "-" + di, { id: p.id, name: p.name, dia: di + 1, tipo: "turno", manual: true, t: Date.now(),
+        ofrece: ca || "sin turno", quiere: cb || "sin turno",
+        con: { id: q.id, name: q.name, tiene: cb || "sin turno", recibe: ca || "sin turno" } });
+    });
     function closeShiftPicker() {
       persistComment();
       document.body.classList.remove("shift-open");
@@ -8800,7 +8875,7 @@
       if (a.tipo === "franco") {
         det += quien(a.name, a.id) + linea(f1 + ": " + escH(a.ofrece) + " → F") + linea(f2 + ": F → " + escH(a.cubre));
         if (a.con) det += quien(a.con.name, a.con.id) + linea(f1 + ": F → " + escH(a.ofrece)) + linea(f2 + ": " + escH(a.cubre) + " → F");
-      } else if (a.manual) {
+      } else if (a.manual && !a.con) {
         det += quien(a.name, a.id) + linea(f1) + linea("Tenía: " + escH(a.ofrece) + " · Ahora: " + escH(a.quiere));
       } else {
         // Una línea por persona: "ARES N → T" (el día va arriba, a pedido de Guillermo, 14/12)
@@ -8812,7 +8887,7 @@
         : a.estado === "autorizado" ? textoAutorizado(a) + " (sin contraparte)"
         : a.pasado ? (a.pasadoPor ? "Pasado a lo oficial por " + (nomDivVisible(a.pasadoPor) ? a.pasadoPor + " (División)" : "la División") : "Pasado a lo oficial")
         : "";   // acordado sin avalar: sin leyenda (a pedido de Guillermo, 14/12)
-      const unDia = a.tipo !== "franco" && !a.manual && !!DAY_LABELS[di];
+      const unDia = a.tipo !== "franco" && (!a.manual || !!a.con) && !!DAY_LABELS[di];
       const nro = a.num ? String(a.num) : (String(a.t || "").slice(-6) || String(k).slice(-6));
       // Un solo ticket: lo firman los empleados y cualquiera de ellos lo presenta a la División
       const empleados = [a.name].concat(a.con ? [a.con.name] : []);
@@ -11373,7 +11448,8 @@
         if (ca === cb) { showShareToast("Los dos tienen " + (ca || "nada") + " ese día: no hay nada que cambiar."); return; }
         poner(a, di, ca, cb); poner(b, di, cb, ca);
         refreshAfterEdit();
-        showShareToast("Día " + (di + 1) + ": " + people[a].name + " ahora " + (cb || "nada") + " · " + people[b].name + " ahora " + (ca || "nada"));
+        if (!ofrecerPublicarInterc(a, b, di, ca, cb))
+          showShareToast("Día " + (di + 1) + ": " + people[a].name + " ahora " + (cb || "nada") + " · " + people[b].name + " ahora " + (ca || "nada"));
       }
       // Lo que mostraba la celda antes de cambiarla en este aparato: si el intercambio la deja igual a eso, no queda como cambio
       // (caso Itatí, 12/12: había publicado E en su fila; al intercambiar ida y vuelta quedaba "E" por publicar y pisaba lo oficial)

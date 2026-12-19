@@ -34,7 +34,12 @@ async function enviar(leg, a) {
       await getMessaging().send({
         token: t.token,
         data: { title: a.title || TITULO, body: a.body || "", tag: a.tag || "", url: "./" },
-        webpush: { headers: { Urgency: "high", TTL: "86400" } }
+        // Con "notification" el iPhone lo muestra aunque la app esté cerrada (sin eso, a veces llegaba recién al abrirla)
+        webpush: {
+          headers: { Urgency: "high", TTL: "86400" },
+          notification: Object.assign({ title: a.title || TITULO, body: a.body || "", icon: "icon-192.png" },
+            a.tag ? { tag: a.tag, renotify: true } : {})
+        }
       });
     } catch (e) {
       const c = e && (e.code || (e.errorInfo && e.errorInfo.code));

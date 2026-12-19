@@ -2,8 +2,9 @@
 // Corre en Firebase (Cloud Functions). Se sube con:  bash functions/subir.sh  (en Cloud Shell, ver functions/LEEME.md)
 //  - avisosPedidos: cada vez que cambia un pedido (pedidos_jefes) avisa al que corresponde.
 //  - recordatorioAvalar: cada hora mira los cambios acordados sin avalar (48 y 24 h antes).
+//  - avisosChats / avisosMensajes: mensajes nuevos de un compañero, de la División o del administrador (19/12).
 // Las direcciones de cada celular están en push_jefes (las guarda la app al tocar "🔔 Activar avisos").
-const { onDocumentWritten } = require("firebase-functions/v2/firestore");
+const { onDocumentWritten, onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const { initializeApp } = require("firebase-admin/app");
@@ -20,7 +21,7 @@ setGlobalOptions({ region: REGION, maxInstances: 2 });
 
 initializeApp();
 const db = getFirestore();
-const PUSH = "push_" + APP, YO = "yo_" + APP, PED = "pedidos_" + APP, ENVIADOS = "push_enviados_" + APP;
+const PUSH = "push_" + APP, YO = "yo_" + APP, PED = "pedidos_" + APP, CHATS = "chats_" + APP, MSJ = "mensajes_" + APP, DIV = "division_" + APP, ENVIADOS = "push_enviados_" + APP;
 
 // Manda el aviso a todos los celulares de ese legajo (los que activaron los avisos)
 async function enviar(leg, a) {
@@ -66,4 +67,21 @@ exports.recordatorioAvalar = onSchedule({ schedule: "every 60 minutes", timeZone
     try { await db.collection(ENVIADOS).doc(doc.id + "_s" + r.h).create({ t: ahora }); } catch (e) { continue; }
     await Promise.all(r.avisos.map(a => enviar(a.leg, Object.assign({ tag: doc.id + "_s" }, a))));
   }
+});
+
+exports.avisosChats = onDocumentCreated(CHATS + "/{id}", async ev => {
+  const d = ev.data ? ev.data.data() : null;
+  for (const a of A.alChat(ev.params.id, d)) {
+    if (!a.division) { await enviar(a.leg, a); continue; }
+    // A todos los de la División con legajo que ya ven los mensajes (desde la etapa 2)
+    const div = await db.collection(DIV).get();
+    await Promise.all(div.docs.filter(x => /^\d+$/.test(x.id) && Number((x.data() || {}).etapa) !== 1 && x.id !== String(d.de))
+      .map(x => enviar(x.id, a)));
+  }
+});
+
+exports.avisosMensajes = onDocumentWritten(MSJ + "/{id}", async ev => {
+  const antes = ev.data.before.exists ? ev.data.before.data() : null;
+  const d = ev.data.after.exists ? ev.data.after.data() : null;
+  await Promise.all(A.alMensaje(ev.params.id, antes, d).map(a => enviar(a.leg, a)));
 });

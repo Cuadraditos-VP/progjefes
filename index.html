@@ -4333,7 +4333,8 @@
     document.getElementById("pushSi").addEventListener("click", () => cerrarNovedadPush(true));
     document.getElementById("pushNo").addEventListener("click", () => cerrarNovedadPush(false));
     document.getElementById("btnPush").addEventListener("click", activarPush);
-    // Numerito en el ícono de la app (a pedido de Guillermo, 19/12): las novedades sin ver (el globito rojo de Cambios).
+    // Numerito en el ícono de la app (a pedido de Guillermo, 19/12): las novedades sin ver (el globito rojo de Cambios)
+    // más los mensajes sin leer de las charlas (los del administrador ya van en las novedades).
     // En iPhone sale el número (app instalada y con los avisos permitidos); en Android, según el celular, un puntito.
     // Lo guarda también para el sw.js, que le suma 1 por cada aviso que llega con la app cerrada.
     (function () {
@@ -4348,11 +4349,14 @@
       const poner = () => {
         // Con la app guardada lo maneja el sw.js; todavía sin saber cuántas hay, no se toca
         if (document.hidden || !avisosClave() || !avisosVistos) return;
-        const n = parseInt(bp.dataset.n, 10) || 0;
+        const bc = document.getElementById("btnChats");
+        const n = (parseInt(bp.dataset.n, 10) || 0) + ((bc && parseInt(bc.dataset.ni, 10)) || 0);
         (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
         numDB().then(db => numPoner(db, n)).catch(() => {});
       };
       new MutationObserver(poner).observe(bp, { attributes: true, attributeFilter: ["data-n"] });
+      const bc0 = document.getElementById("btnChats");
+      if (bc0) new MutationObserver(poner).observe(bc0, { attributes: true, attributeFilter: ["data-ni"] });
       setInterval(poner, 5000);
     })();
     function startDivision() {
@@ -10990,9 +10994,11 @@
     function actualizarBadgeChats() {
       const b = document.getElementById("btnChats");
       if (!b || !chatDocs || !msgDocs) return; // (al arrancar la página todavía no están)
-      if (!puedoChatear()) { delete b.dataset.n; const lg = document.getElementById("logoChats"); if (lg) delete lg.dataset.n; return; }
+      if (!puedoChatear()) { delete b.dataset.n; delete b.dataset.ni; const lg = document.getElementById("logoChats"); if (lg) delete lg.dataset.n; return; }
       const n = noLeidosCon("admin") + misCharlas().reduce((s, c) => s + noLeidosCon(c.id), 0);
       if (n) b.dataset.n = n; else delete b.dataset.n;
+      // Para el numerito del ícono: sin los del administrador, que ya cuentan en las novedades
+      b.dataset.ni = Math.max(0, n - noLeidosCon("admin"));
       const lg = document.getElementById("logoChats");
       if (lg && LOGO_CHATS) { if (n && lg.classList.contains("puede")) lg.dataset.n = n; else delete lg.dataset.n; }
     }

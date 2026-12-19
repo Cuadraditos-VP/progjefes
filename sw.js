@@ -92,8 +92,20 @@ self.addEventListener("push", (e) => {
   const m = Object.assign({}, d.notification || {}, d.data || {});
   const op = { body: m.body || "", icon: "icon-192.png", data: { url: m.url || "./" }, vibrate: [200, 100, 200] };
   if (m.tag) { op.tag = m.tag; op.renotify = true; }
-  e.waitUntil(self.registration.showNotification(m.title || "Programación Jefes", op));
+  e.waitUntil(Promise.all([self.registration.showNotification(m.title || "Programación Jefes", op), sumarNumero()]));
 });
+// Numerito en el ícono de la app (a pedido de Guillermo, 19/12): cada aviso que llega con la app cerrada suma 1.
+// Al abrir la app, ella pone el número de verdad (las novedades sin ver) y lo guarda acá mismo.
+function numDB() {
+  return new Promise((ok, no) => { const r = indexedDB.open("avisoNum-jefes", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("n"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+}
+function numLeer(db) { return new Promise(ok => { const q = db.transaction("n").objectStore("n").get("n"); q.onsuccess = () => ok(q.result || 0); q.onerror = () => ok(0); }); }
+function numPoner(db, n) { return new Promise(ok => { const t = db.transaction("n", "readwrite"); t.objectStore("n").put(n, "n"); t.oncomplete = ok; t.onerror = ok; }); }
+function sumarNumero() {
+  if (!self.navigator || !("setAppBadge" in self.navigator)) return Promise.resolve();
+  return numDB().then(db => numLeer(db).then(n => numPoner(db, n + 1).then(() => self.navigator.setAppBadge(n + 1)))).catch(() => {});
+}
 // Al tocar el aviso: se abre la app (o se trae al frente si ya estaba abierta)
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

@@ -851,6 +851,19 @@ function chequear(nombre, cond, detalle) {
       chequear("con 🔔 Activar avisos pide permiso y guarda la dirección del celular a nombre de su legajo",
         pu.vis && pu.pide === 1 && pu.oculto && !!docPush && docPush.token === "tok-prueba-1" && String(docPush.id) === String(DE_PRUEBA[14]), { pu, docPush });
       chequear("Firebase no deja guardar avisos a nombre de otro legajo ni de otro celular", pu.otra === "permission-denied" && pu.ajena === "permission-denied", pu);
+      if (html.includes("avisoNum-")) {
+        const num = await GR.evaluate(async () => {
+          const v = [];
+          navigator.setAppBadge = n => { v.push(n); return Promise.resolve(); };
+          navigator.clearAppBadge = () => { v.push(0); return Promise.resolve(); };
+          const bp = document.getElementById("btnPedidos"), antes = bp.dataset.n;
+          bp.dataset.n = "3"; await new Promise(r => setTimeout(r, 300));
+          delete bp.dataset.n; await new Promise(r => setTimeout(r, 300));
+          if (antes) bp.dataset.n = antes;
+          return v;
+        });
+        chequear("el numerito del ícono de la app sigue a las novedades sin ver", num.includes(3) && num.includes(0), num);
+      }
     }
     // Ya no recarga "por las dudas": solo cuando la página de GitHub cambió (no gasta lecturas de Firebase)
     if (await GR.evaluate(() => typeof revisarVersion === "function")) {

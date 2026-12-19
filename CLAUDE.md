@@ -235,6 +235,12 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **El logo (saco y corbata) hace de 💬** (a pedido de Guillermo, 4/12, igual que el chalequito de cajeros; `LOGO_CHATS`, `#logoChats`): tocarlo abre la lista
   (Administrador + charlas) y lleva el puntito rojo de no leídos. A la División no le aparece. Mantenerlo apretado 3 s sigue siendo la firma
   del autor (`dataset.largo`). **Sin el globito de la novedad** (a pedido de Guillermo; en cajeros sí, `novedadLogo`).
+- **Filtrar nombres** (a pedido de Guillermo, 19/12, igual que en cajeros): arriba a la derecha, en la PC (≥760px), dos casilleros
+  ("Filtrar nombre 1" y "Filtrar nombre 2", `#filtrador`, `filtroNom1`/`filtroNom2`): se eligen una o dos personas y la grilla del mes muestra
+  solo sus filas, juntas en un solo recuadro sin "GRUPO N" (`juntar`; al sacarlo se redibuja con `refreshAfterEdit`). ✕ violeta (`filtroNomX`) o
+  Escape vuelve a todos. Su borde derecho coincide con el final de la grilla (`ubicarFiltro`). Con dos filtrados, **doble clic** en un turno
+  intercambia los de ese día entre los dos (`intercambiar`, como un cambio a mano: ámbar). En jefes no se anota "con quién cambió" ni ofrece
+  publicar al toque (en cajeros sí). Jefes no tiene el buscador de nombres de la izquierda.
 - **Turno inicial en el cuadro del turno** (a pedido de Guillermo, 3/12): si el día tocado está cambiado respecto de la programación
   inicial, arriba dice "Turno inicial: X · ahora: Y" (`shiftIni`, compara `INITIAL_CODES` con `codesFor`).
   En la vista D, si la celda está en verde (publicada), abajo agrega "Avalado por …" (`avaladoPor`, de `publicadoPor`; a pedido de

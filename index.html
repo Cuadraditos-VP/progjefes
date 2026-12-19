@@ -861,6 +861,29 @@
     }
     /* iPhone nuevo: pone un difuminado ("nube") debajo de la hora; el encabezado baja para que no tape los botones */
     body.ios-nube header { padding-top: calc(max(12px, env(safe-area-inset-top, 0px)) + 44px) !important; }
+    /* Filtrar nombres: arriba a la derecha, deja en la grilla solo las filas de una o dos personas (solo PC; como en cajeros) */
+    header { position: relative; }
+    header:focus-within { z-index: 70; }
+    .busca-lista { display: none; position: absolute; top: calc(100% + 4px); left: 0; width: 100%; max-height: 300px; overflow-y: auto;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 24px rgba(15,23,42,.18); }
+    .busca-lista.open { display: block; }
+    .busca-lista button { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; padding: 7px 10px; text-align: left;
+      font: inherit; font-size: 0.8rem; color: #0f172a; cursor: pointer; }
+    .busca-lista button small { color: #64748b; flex: 0 0 auto; }
+    .busca-lista button.sel, .busca-lista button:hover { background: #ccfbf1; }
+    .busca-lista .busca-nada { padding: 8px 10px; font-size: 0.8rem; color: #64748b; }
+    /* Filtrar nombres: arriba a la derecha, deja en la grilla solo las filas de una o dos personas (solo PC) */
+    .filtrador { display: none; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 40; gap: 6px; align-items: center; text-align: left; }
+    @media (min-width: 760px) { body.con-datos.month-view .filtrador { display: flex; } }
+    .filtrador .fn-caja { position: relative; width: 150px; }
+    .filtrador input { width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font: inherit; font-size: 0.82rem; background: #fff; color: #0f172a; outline: none; }
+    .filtrador input:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,.18); }
+    .filtrador input.fn-elegido { background: #ede9fe; border-color: #7c3aed; color: #4c1d95; font-weight: 700; }
+    .filtrador .busca-lista { width: 220px; left: auto; right: 0; }
+    .filtrador .fn-x { display: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: #7c3aed; color: #fff; font-size: .85rem; cursor: pointer; padding: 0; }
+    body.filtro-nom .filtrador .fn-x { display: block; }
+    body.filtro-nom #scheduleWrap th.grp-label { color: transparent !important; }
     .topbar {
       display: flex;
       justify-content: center;
@@ -1898,6 +1921,11 @@
   </div>
   <div class="container">
     <header>
+      <div id="filtrador" class="filtrador" role="search">
+        <div class="fn-caja"><input type="search" id="filtroNom1" placeholder="⚲ Filtrar nombre 1" autocomplete="off" aria-label="Filtrar: primer nombre"><div class="busca-lista"></div></div>
+        <div class="fn-caja"><input type="search" id="filtroNom2" placeholder="⚲ Filtrar nombre 2" autocomplete="off" aria-label="Filtrar: segundo nombre"><div class="busca-lista"></div></div>
+        <button type="button" id="filtroNomX" class="fn-x" title="Ver a todos" aria-label="Ver a todos">✕</button>
+      </div>
       <div class="topbar">
         <button type="button" id="btnUser" class="user-btn" title="Usuario" aria-label="Usuario">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/></svg>
@@ -2013,6 +2041,20 @@
         <button class="btn btn-clear" id="clearShift">Vaciar turno</button>
         <button class="btn btn-clear" id="restoreShift">Restaurar original</button>
         <button class="btn btn-done" id="doneShift">Listo</button>
+      </div>
+    </div>
+  </div>
+  <div class="palette-overlay" id="intercOverlay">
+    <div class="palette-modal msg-modal" style="max-width:380px">
+      <div class="palette-header">
+        <h3 id="intercTitulo">⇄ Cambio</h3>
+        <button class="close-btn" id="closeInterc" title="Cerrar">×</button>
+      </div>
+      <div id="intercLista"></div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button type="button" class="ped-act sec" id="intercTicket" style="flex:1">🖨 Ticket</button>
+        <button type="button" class="ped-act" id="intercPublicar" style="flex:1;background:#16a34a;color:#fff">⬆ Publicar</button>
+        <button type="button" class="ped-act sec" id="intercLuego" style="flex:1">Más tarde</button>
       </div>
     </div>
   </div>
@@ -5379,6 +5421,67 @@
         ofrece: (ORIGINAL_CODES[pi] || [])[di] || "sin turno", quiere: (editsMap[pi + ":" + di] || (people[pi].codes || [])[di] || "") || "sin turno" };
       imprimirTicket("m-" + p.id + "-" + di, a);
     }
+    // Después de un intercambio con doble clic (filtro de dos nombres): ventanita con los dos, 🖨 Ticket y ⬆ Publicar
+    // (admin y División; a pedido de Guillermo, 19/12, como en cajeros). Devuelve false si no hay nada para publicar.
+    let intercPend = null;
+    function ofrecerPublicarInterc(a, b, di, ca, cb) {
+      const pis = [a, b].filter(pi => celdaParaPublicar(pi, di));
+      if (!pis.length) return false;
+      intercPend = { pis, di, a, b, ca, cb };
+      document.getElementById("intercTicket").style.display = divSinTicket() ? "none" : "";
+      const chip = c => { const bg = c && colorMap[c]; return bg ? '<b style="display:inline-block;min-width:26px;text-align:center;padding:0 4px;border-radius:4px;border:1.5px solid #1e293b;background:' + bg + ';color:' + fgFor(c, bg) + '">' + escHtmlIni(c) + "</b>" : "<b>" + (c ? escHtmlIni(c) : "—") + "</b>"; };
+      const chipViejo = c => '<b style="display:inline-block;min-width:26px;text-align:center;padding:0 4px;border-radius:4px;border:1.5px solid #94a3b8;background:#e5e7eb;color:#94a3b8">' + (c ? escHtmlIni(c) : "—") + "</b>";
+      const fila = (pi, d, c) => '<span style="font-size:15px">' + escHtmlIni(people[pi].name) + '</span><span style="justify-self:end;white-space:nowrap">' + chipViejo(d) + " → " + chip(c) + "</span>";
+      document.getElementById("intercTitulo").textContent = "⇄ Cambio del " + (DAY_LABELS[di] || "día " + (di + 1));
+      document.getElementById("intercLista").innerHTML = '<div style="padding:6px 8px;border-radius:5px;background:#f8fafc;display:grid;grid-template-columns:1fr max-content;column-gap:12px;row-gap:4px;align-items:center">' +
+        fila(a, ca, cb) + fila(b, cb, ca) + "</div>";
+      const btn = document.getElementById("intercPublicar");
+      btn.disabled = false; btn.textContent = "⬆ Publicar";
+      document.getElementById("intercOverlay").classList.add("open");
+      return true;
+    }
+    function cerrarInterc() { document.getElementById("intercOverlay").classList.remove("open"); intercPend = null; }
+    document.getElementById("closeInterc").addEventListener("click", cerrarInterc);
+    document.getElementById("intercLuego").addEventListener("click", cerrarInterc);
+    document.getElementById("intercOverlay").addEventListener("click", e => { if (e.target.id === "intercOverlay") cerrarInterc(); });
+    document.getElementById("intercPublicar").addEventListener("click", async () => {
+      const btn = document.getElementById("intercPublicar");
+      if (!intercPend || btn.disabled) return;
+      const { di, a, b } = intercPend;
+      const pis = intercPend.pis.filter(pi => celdaParaPublicar(pi, di));
+      if (!pis.length) { cerrarInterc(); return; }
+      const cambios = pis.map(pi => ({ id: people[pi].id, di, pi, code: editsMap[pi + ":" + di] || "", antes: (ORIGINAL_CODES[pi] || [])[di] || "" }));
+      const codes = people.map((x, i) => (ORIGINAL_CODES[i] || []).slice());
+      cambios.forEach(c => { codes[c.pi][di] = c.code; });
+      const choques = choquesConPropios({ codes, cambiados: cambios.map(c => c.id + ":" + di) });
+      if (choques.length && !confirm("¿Publicar?" + textoChoques(choques))) return;
+      btn.disabled = true; btn.textContent = "Publicando…";
+      try {
+        await publicarCeldas(cambios.map(c => ({ id: c.id, di, code: c.code })), false);
+        if (soyDivision()) {
+          borrSacar(currentMes, cambios, false);
+          regDiv("publica", "Cambio del " + (di + 1) + " entre " + people[a].name + " y " + people[b].name + ": " +
+            cambios.map(c => people[c.pi].name + " " + (c.antes || "vacío") + " → " + (c.code || "vacío")).join("; "));
+        }
+        choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
+        btn.textContent = "✓ Publicado";
+        if (typeof updateDivPublishBtn === "function") updateDivPublishBtn();
+        setTimeout(() => { cerrarInterc(); refreshAfterEdit(); }, 700);
+      } catch (err) {
+        btn.disabled = false; btn.textContent = "⬆ Publicar";
+        errDivision(err, "publicar");
+      }
+    });
+    // Ticket del intercambio: uno solo, con los dos y la firma de los dos. ca / cb: lo que tenía cada uno antes.
+    document.getElementById("intercTicket").addEventListener("click", () => {
+      if (!intercPend) return;
+      const { a, b, di, ca, cb } = intercPend;
+      const p = people[a], q = people[b];
+      if (!p || !q) return;
+      imprimirTicket("i-" + p.id + "-" + q.id + "-" + di, { id: p.id, name: p.name, dia: di + 1, tipo: "turno", manual: true, t: Date.now(),
+        ofrece: ca || "sin turno", quiere: cb || "sin turno",
+        con: { id: q.id, name: q.name, tiene: cb || "sin turno", recibe: ca || "sin turno" } });
+    });
     function closeShiftPicker() {
       persistComment();
       document.body.classList.remove("shift-open");
@@ -8772,7 +8875,7 @@
       if (a.tipo === "franco") {
         det += quien(a.name, a.id) + linea(f1 + ": " + escH(a.ofrece) + " → F") + linea(f2 + ": F → " + escH(a.cubre));
         if (a.con) det += quien(a.con.name, a.con.id) + linea(f1 + ": F → " + escH(a.ofrece)) + linea(f2 + ": " + escH(a.cubre) + " → F");
-      } else if (a.manual) {
+      } else if (a.manual && !a.con) {
         det += quien(a.name, a.id) + linea(f1) + linea("Tenía: " + escH(a.ofrece) + " · Ahora: " + escH(a.quiere));
       } else {
         // Una línea por persona: "ARES N → T" (el día va arriba, a pedido de Guillermo, 14/12)
@@ -8784,7 +8887,7 @@
         : a.estado === "autorizado" ? textoAutorizado(a) + " (sin contraparte)"
         : a.pasado ? (a.pasadoPor ? "Pasado a lo oficial por " + (nomDivVisible(a.pasadoPor) ? a.pasadoPor + " (División)" : "la División") : "Pasado a lo oficial")
         : "";   // acordado sin avalar: sin leyenda (a pedido de Guillermo, 14/12)
-      const unDia = a.tipo !== "franco" && !a.manual && !!DAY_LABELS[di];
+      const unDia = a.tipo !== "franco" && (!a.manual || !!a.con) && !!DAY_LABELS[di];
       const nro = a.num ? String(a.num) : (String(a.t || "").slice(-6) || String(k).slice(-6));
       // Un solo ticket: lo firman los empleados y cualquiera de ellos lo presenta a la División
       const empleados = [a.name].concat(a.con ? [a.con.name] : []);
@@ -11266,6 +11369,183 @@
     document.getElementById("closeColors").addEventListener("click", closeColors);
     document.getElementById("doneColors").addEventListener("click", closeColors);
     colorOverlay.addEventListener("click", (e) => { if (e.target === colorOverlay) closeColors(); });
+
+    // Filtrar nombres (arriba a la derecha, solo en PC; a pedido de Guillermo; en cajeros desde el 12/12, en jefes desde el 19/12): se eligen una o dos personas y la grilla
+    // del mes muestra solo sus filas (para ver de un vistazo un cambio entre las dos). ✕ o Escape vuelve a mostrar a todos.
+    (function () {
+      const caja = document.getElementById("filtrador");
+      // Aparece solo cuando hay gente en la grilla
+      const verSiHayGente = () => document.body.classList.toggle("con-datos", people.length > 0);
+      if (!caja) return;
+      const ins = [document.getElementById("filtroNom1"), document.getElementById("filtroNom2")];
+      const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const elegidos = [null, null];        // legajos elegidos (no el número de fila: cambia con el mes)
+      const estilo = document.createElement("style");
+      document.head.appendChild(estilo);
+      function aplicar() {
+        const pis = [];
+        elegidos.forEach(id => { if (!id) return; const pi = people.findIndex(p => String(p.id) === id); if (pi >= 0) pis.push(pi); });
+        const hay = elegidos.some(Boolean);
+        document.body.classList.toggle("filtro-nom", hay);
+        if (!hay) { estilo.textContent = ""; return; }
+        const no = pis.map(pi => ':not([data-pi="' + pi + '"])').join("");
+        const si = pis.map(pi => 'tr[data-pi="' + pi + '"]').join(", ");
+        estilo.textContent = "#scheduleWrap tbody tr" + no + " { display: none !important; }" +
+          (si ? " #scheduleWrap .grp-card:not(:has(" + si + ")) { display: none !important; }" : " #scheduleWrap .grp-card { display: none !important; }");
+        juntar(pis);
+      }
+      // Los elegidos van juntos en un solo recuadro, en el orden de la grilla y sin el nombre del grupo (a pedido de Guillermo):
+      // las filas se pasan al recuadro del primero; al sacar el filtro se vuelve a dibujar la grilla como siempre.
+      let juntados = false;
+      function juntar(pis) {
+        const filas = pis.slice().sort((x, y) => x - y)
+          .map(pi => document.querySelector('#scheduleWrap .grp-card tbody tr[data-pi="' + pi + '"]')).filter(Boolean);
+        if (filas.length < 2) return;
+        const tb = filas[0].parentElement;
+        if (filas.every(tr => tr.parentElement === tb)) return;
+        filas.slice(1).forEach(tr => tb.appendChild(tr));
+        juntados = true;
+      }
+      function rearmar() {
+        if (!juntados) return;
+        juntados = false;
+        if (typeof refreshAfterEdit === "function") refreshAfterEdit();
+      }
+      // Su borde derecho coincide con el final de la grilla (a pedido de Guillermo), como el buscador con la columna de nombres
+      function ubicarFiltro() {
+        const card = document.querySelector("#scheduleWrap .grp-card");
+        if (!card || !card.offsetParent) return;
+        const h = caja.parentElement.getBoundingClientRect();
+        let der = card.getBoundingClientRect().right;
+        const wrap = document.getElementById("scheduleWrap");
+        if (wrap) der = Math.min(der, wrap.getBoundingClientRect().left + wrap.clientLeft + wrap.clientWidth);
+        der = Math.min(der, document.documentElement.clientWidth);
+        caja.style.right = Math.max(0, Math.round(h.right - der)) + "px";
+      }
+      const mo = new MutationObserver(() => { verSiHayGente(); aplicar(); requestAnimationFrame(ubicarFiltro); });
+      ["group1", "group2"].forEach(id => { const tb = document.getElementById(id); if (tb) mo.observe(tb, { childList: true }); });
+      window.addEventListener("resize", () => requestAnimationFrame(ubicarFiltro));
+      window.addEventListener("load", ubicarFiltro);
+      // Con dos personas filtradas, doble clic en un turno de cualquiera de los dos intercambia los turnos de ese día
+      // (a pedido de Guillermo, 12/12). El clic simple espera un momento por si llega el segundo; si no, abre el cuadro
+      // del turno como siempre. El cambio queda como cualquier cambio a mano (ámbar; lo de la propia fila se publica solo).
+      function intercambiar(di) {
+        const pis = elegidos.map(id => people.findIndex(p => String(p.id) === id)).filter(pi => pi >= 0);
+        if (pis.length !== 2) return;
+        const [a, b] = pis;
+        if (filaAjenaBloqueada(a) || filaAjenaBloqueada(b)) {
+          showShareToast("Solo podés cambiar tu fila. Para cambiar con un compañero, tocá su turno y pedile el cambio.");
+          return;
+        }
+        if (!puedeEditar(a, di) || !puedeEditar(b, di)) return;
+        if (typeof puedeAutorizar === "function" && puedeAutorizar() && !divSinCambios() &&
+            (acuerdosPendientesEn(a, di).length || acuerdosPendientesEn(b, di).length)) {
+          showShareToast("Ese día hay un cambio acordado sin avalar: primero hay que avalarlo o rechazarlo.");
+          return;
+        }
+        const ca = String((codesFor(a) || [])[di] || ""), cb = String((codesFor(b) || [])[di] || "");
+        if (ca === cb) { showShareToast("Los dos tienen " + (ca || "nada") + " ese día: no hay nada que cambiar."); return; }
+        poner(a, di, ca, cb); poner(b, di, cb, ca);
+        refreshAfterEdit();
+        if (!ofrecerPublicarInterc(a, b, di, ca, cb))
+          showShareToast("Día " + (di + 1) + ": " + people[a].name + " ahora " + (cb || "nada") + " · " + people[b].name + " ahora " + (ca || "nada"));
+      }
+      // Lo que mostraba la celda antes de cambiarla en este aparato: si el intercambio la deja igual a eso, no queda como cambio
+      // (caso Itatí, 12/12: había publicado E en su fila; al intercambiar ida y vuelta quedaba "E" por publicar y pisaba lo oficial)
+      const sinCambio = {};
+      function base(pi, di) {
+        const k = pi + ":" + di;
+        if (k in sinCambio) return sinCambio[k];
+        const id = (people[pi] || {}).id;
+        const pub = propCode(currentMes, id, di);
+        if (pub != null) return pub;
+        const acu = ACU_CELDAS[id + ":" + di];
+        if (acu !== undefined) return acu;
+        return String((ORIGINAL_CODES[pi] || [])[di] || "");
+      }
+      function poner(pi, di, antes, nuevo) {
+        const k = pi + ":" + di;
+        if (!(k in editsMap) && !(k in sinCambio)) sinCambio[k] = antes;
+        people[pi].codes[di] = nuevo;
+        quitarPedidoAlCambiar(pi, di, antes);
+        if (normCode(nuevo) === normCode(base(pi, di))) { removeEdit(pi, di); delete sinCambio[k]; }
+        else saveEdit(pi, di, nuevo);
+      }
+      let pendiente = null, pendDi = null;
+      document.getElementById("scheduleWrap").addEventListener("click", e => {
+        if (e.__pasar || selectedDay !== null || elegidos.filter(Boolean).length !== 2) return;
+        if (pedidosMode || (viewMode !== "actual" && viewMode !== "division")) return;
+        if (e.target.closest("thead")) return;
+        const td = e.target.closest("td[data-pi][data-di]");
+        if (!td) return;
+        e.stopImmediatePropagation(); e.preventDefault();
+        const di = Number(td.dataset.di);
+        if (pendiente && pendDi === di) { clearTimeout(pendiente); pendiente = null; intercambiar(di); return; }
+        if (pendiente) clearTimeout(pendiente);
+        pendDi = di;
+        pendiente = setTimeout(() => {
+          pendiente = null;
+          const ev = new MouseEvent("click", { bubbles: true, cancelable: true });
+          ev.__pasar = true;
+          td.dispatchEvent(ev);
+        }, 260);
+      }, true);
+      // Escape (con el filtro puesto, en la vista del mes y sin ventanas abiertas) vuelve a mostrar a todos
+      document.addEventListener("keydown", e => {
+        if (e.key !== "Escape" || e.defaultPrevented || !document.body.classList.contains("filtro-nom") || selectedDay !== null) return;
+        if (document.querySelector('.palette-overlay.open, [id$="Overlay"].open, [id$="overlay"].open, .overlay.open')) return;
+        e.preventDefault();
+        document.getElementById("filtroNomX").click();
+      });
+      ins.forEach((inp, n) => {
+        const lista = inp.nextElementSibling;
+        let hallados = [], sel = 0;
+        function pintar() {
+          const q = norm(inp.value).trim();
+          if (!q) { lista.classList.remove("open"); lista.innerHTML = ""; hallados = []; return; }
+          const partes = q.split(/\s+/);
+          hallados = people.map((p, pi) => ({ p, pi }))
+            .filter(({ p }) => { const t = norm(p.name) + " " + norm(p.id); return partes.every(x => t.includes(x)); })
+            .slice(0, 30);
+          sel = 0;
+          lista.innerHTML = hallados.length ? hallados.map((h, k) =>
+            '<button type="button" data-k="' + k + '"' + (k === sel ? ' class="sel"' : "") + '><span>' + esc(h.p.name) +
+            '</span><small>' + esc(h.p.id) + '</small></button>').join("") : '<div class="busca-nada">No hay nadie con ese nombre</div>';
+          lista.classList.add("open");
+        }
+        function marcarSel() {
+          lista.querySelectorAll("button").forEach((b, k) => b.classList.toggle("sel", k === sel));
+          const b = lista.querySelector("button.sel"); if (b) b.scrollIntoView({ block: "nearest" });
+        }
+        function elegir(pi) {
+          lista.classList.remove("open");
+          const p = people[pi]; if (!p) return;
+          elegidos[n] = String(p.id); inp.value = p.name; inp.classList.add("fn-elegido"); inp.blur();
+          if (juntados) rearmar(); else aplicar();
+          if (n === 0 && !elegidos[1]) ins[1].focus();   // así se elige enseguida el segundo
+        }
+        function soltar() { elegidos[n] = null; inp.classList.remove("fn-elegido"); if (juntados) rearmar(); else aplicar(); }
+        inp.addEventListener("input", () => { if (elegidos[n]) soltar(); pintar(); });
+        inp.addEventListener("focus", () => { if (inp.value) inp.select(); });
+        inp.addEventListener("keydown", e => {
+          if (e.key === "ArrowDown" && hallados.length) { sel = Math.min(sel + 1, hallados.length - 1); marcarSel(); e.preventDefault(); }
+          else if (e.key === "ArrowUp" && hallados.length) { sel = Math.max(sel - 1, 0); marcarSel(); e.preventDefault(); }
+          else if (e.key === "Enter") { if (hallados[sel]) elegir(hallados[sel].pi); e.preventDefault(); }
+          else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); inp.blur(); document.getElementById("filtroNomX").click(); }
+        });
+        lista.addEventListener("mousedown", e => e.preventDefault());
+        lista.addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if (b && hallados[+b.dataset.k]) elegir(hallados[+b.dataset.k].pi); });
+        inp.addEventListener("blur", () => setTimeout(() => {
+          lista.classList.remove("open");
+          if (!elegidos[n] && inp.value) inp.value = "";   // lo escrito sin elegir a nadie no filtra: se borra
+        }, 150));
+      });
+      document.getElementById("filtroNomX").addEventListener("click", () => {
+        ins.forEach((inp, n) => { inp.value = ""; inp.classList.remove("fn-elegido"); elegidos[n] = null; });
+        if (juntados) rearmar(); else aplicar();
+      });
+    })();
 </script>
   <script>
     // Copia de la app en el celular para poder abrirla sin internet (ver sw.js)

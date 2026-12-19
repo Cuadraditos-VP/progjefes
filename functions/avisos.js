@@ -65,5 +65,21 @@ module.exports = function avisos(cfg) {
     const f = (y, mm) => y + "-" + String(mm + 1).padStart(2, "0");
     return [f(a, m), m === 11 ? f(a + 1, 0) : f(a, m + 1)];
   }
-  return { fecha, alCambiar, recordatorio, mesesRecordatorio };
+  // Mensajes (a pedido de Guillermo, 19/12). Texto cortado, como en WhatsApp
+  const corto = t => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > 120 ? t.slice(0, 117) + "…" : t; };
+  // Charla nueva entre compañeros o con la División: a quién avisar. Devuelve [{leg | division, title, body, tag}]
+  function alChat(docId, d) {
+    if (!d || !d.para || !d.txt) return [];
+    if (String(d.para) === "division") return [{ division: true, tag: "chat_" + d.de, title: "Mensaje a la División", body: (d.deName || "Un compañero") + ": " + corto(d.txt) }];
+    return [{ leg: String(d.para), tag: "chat_" + d.de, title: String(d.de) === "division" ? "Mensaje de la División" : "Mensaje de " + (d.deName || "un compañero"), body: corto(d.txt) }];
+  }
+  // Mensaje con el administrador: él te escribió o te contestó
+  function alMensaje(docId, antes, d) {
+    if (!d || !d.id) return [];
+    if (!antes && d.de === "admin" && d.txt) return [{ leg: String(d.id), tag: "adm", title: "El administrador te escribió", body: corto(d.txt) }];
+    if (d.resp && d.resp.txt && !d.resp.mismo && !(antes && antes.resp && antes.resp.t === d.resp.t))
+      return [{ leg: String(d.id), tag: "adm", title: "El administrador te contestó", body: corto(d.resp.txt) }];
+    return [];
+  }
+  return { fecha, alCambiar, recordatorio, mesesRecordatorio, alChat, alMensaje };
 };

@@ -416,7 +416,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Cambios sin publicar al abrir** (a pedido de Guillermo, 20/12): al abrir la app (o volver tras 30 min sin usarla), si la División (etapa 2+)
   tiene cosas sin publicar (lo mismo que cuenta su ⬆ Publicar, incluido lo que dejó otro de la División en el borrador), le sale
   "Tenés N cambios sin publicar. ¿Querés publicarlos ahora?" con ⬆ Publicar ahora (toca ⬆ Publicar, que muestra el detalle) y Más tarde
-  (`revisarSinPublicar`, `sinPubOverlay`). Una vez por apertura; la recarga automática no cuenta (`esRecargaAuto`).
+  (`revisarSinPublicar`, `sinPubOverlay`). "⬆ Publicar ahora" publica directo, sin la confirmación de ⬆ Publicar (`pubSinPreguntar`; a pedido de Guillermo, 20/12). Una vez por apertura; la recarga automática no cuenta (`esRecargaAuto`).
   **Solo cuenta lo que dejó esa persona** (`contarMiosSinPublicar`, `esMioBorr`): cada entrada del borrador lleva el autor (`n`, `l` = legajo,
   `o` = usuario de la PC; `borrAutor`); los colores lo llevan adentro de `col` como `_porN`/`_porL` (las reglas no dejan otro campo;
   `borrPorCol`, `sinPorCol`, `autorCol`). Si además hay cosas de otro, el cartel aclara que al publicar también salen.

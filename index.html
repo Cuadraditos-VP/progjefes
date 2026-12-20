@@ -4447,6 +4447,7 @@
     // tiene turnos o colores cambiados sin publicar (lo mismo que cuenta su ⬆ Publicar, del borrador compartido),
     // le sale "Tenés N cambios sin publicar. ¿Querés publicarlos ahora?". Una vez por apertura; la recarga automática no cuenta.
     var sinPubVisto = false, sinPubT = null;
+    var pubSinPreguntar = false;   // "⬆ Publicar ahora" del cartel publica directo, sin otra pregunta (a pedido de Guillermo, 20/12)
     function contarSinPublicar() {
       return soyDivision() && FB_MESES[currentMes] ? turnosAPublicar().cambiados.length + Object.keys(colorOverrides).length : 0;
     }
@@ -4487,7 +4488,7 @@
     function cerrarSinPub() { document.getElementById("sinPubOverlay").classList.remove("open"); }
     document.getElementById("closeSinPub").addEventListener("click", cerrarSinPub);
     document.getElementById("sinPubNo").addEventListener("click", cerrarSinPub);
-    document.getElementById("sinPubSi").addEventListener("click", () => { cerrarSinPub(); document.getElementById("btnPublicarDiv").click(); });
+    document.getElementById("sinPubSi").addEventListener("click", () => { cerrarSinPub(); pubSinPreguntar = true; document.getElementById("btnPublicarDiv").click(); });
     // El admin ve cuántos cambios dejó sin publicar la División y quién (a pedido de Guillermo, 20/12): ☰ → "✎ Sin publicar de la División (N)".
     // Lee el borrador del mes que mira (las reglas ya le dejan leerlo).
     let borrAdmUnsub = null, borrAdmMes = "", borrAdmDoc = null;
@@ -5041,6 +5042,7 @@
       b.classList.toggle("pending", n > 0);
     }
     document.getElementById("btnPublicarDiv").addEventListener("click", async () => {
+      const sinPreg = pubSinPreguntar; pubSinPreguntar = false;
       if (!soyDivision() || !fbReady || !FB_MESES[currentMes] || divSinCambios()) return;
       const tp = turnosAPublicar();
       const cols = Object.keys(colorOverrides);
@@ -5059,7 +5061,7 @@
       const partes = (lineas.length > 15 ? lineas.slice(0, 15).concat("… y " + (lineas.length - 15) + " más") : lineas).slice();
       if (lineas.length) partes.push("(los turnos pasan a la programación oficial)");
       if (txtCols) partes.push("• " + txtCols);
-      if (!confirm("¿Publicar para todos?\n\n" + partes.join("\n") + textoChoques(choques))) return;
+      if (!sinPreg && !confirm("¿Publicar para todos?\n\n" + partes.join("\n") + textoChoques(choques))) return;
       const b = document.getElementById("btnPublicarDiv");
       b.disabled = true; b.textContent = "Publicando…";
       try {

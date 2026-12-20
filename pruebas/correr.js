@@ -1509,6 +1509,11 @@ function chequear(nombre, cond, detalle) {
           document.getElementById("closeBorrAdm").click(); return r; });
         const nomD = await D.evaluate(() => nombreAutorizante());
         chequear("el admin ve en el ☰ cuántos cambios dejó sin publicar la División y quién", !!adm.btn && /\(\d+\)/.test(adm.btn) && adm.ov && adm.txt.includes(nomD), { adm, nomD });
+        // "⬆ Publicar ahora" publica directo, sin otra pregunta
+        const sinPreg = await D.evaluate(() => { let pregunto = false; const c0 = window.confirm; window.confirm = () => { pregunto = true; return false; };
+          const r = { antes: contarSinPublicar() }; document.getElementById("sinPubOverlay").classList.add("open"); document.getElementById("sinPubSi").click();
+          return new Promise(ok => setTimeout(() => { window.confirm = c0; r.pregunto = pregunto; r.despues = contarSinPublicar(); ok(r); }, 3500)); });
+        chequear("\"⬆ Publicar ahora\" del cartel publica sin volver a preguntar", sinPreg.antes > 0 && !sinPreg.pregunto && sinPreg.despues === 0, sinPreg);
       }
       // Publica: pasa a lo oficial y el borrador queda limpio para todos
       await D.evaluate(() => { window.confirm = () => true; updateDivPublishBtn(); document.getElementById("btnPublicarDiv").click(); });

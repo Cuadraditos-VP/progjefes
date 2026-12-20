@@ -168,12 +168,22 @@ module.exports = function crearBackend(app, turnosColl) {
     if (w.coll === "mensajes_" + app) {
       if (w.email === ADMIN) return true;
       const yo = (st["yo_" + app] || {})[w.uid];
+      // Visto (20/12): el empleado anota que vio lo del admin (visto en lo que escribió el admin, vistoResp en su respuesta)
+      if (w.op === "update" && prev && next && registrado(w.uid) && String(prev.id) === String(yo.id)) {
+        const toca = cambiados(prev, next);
+        return toca.length > 0 && toca.every(k => (k === "vistoResp" || (k === "visto" && prev.de === "admin")) && typeof next[k] === "number");
+      }
       return w.op === "set" && !prev && !!next && registrado(w.uid) && next.uid === w.uid && String(next.id) === String(yo.id) &&
         Object.keys(next).every(k => ["id", "name", "uid", "txt", "t", "mes"].includes(k)) && typeof next.txt === "string" && next.txt.length <= 1000;
     }
     // chats_<app>: cada registrado manda a su nombre (no a sí mismo); nadie cambia ni borra (ni el admin)
     if (w.coll === "chats_" + app) {
       const yo = (st["yo_" + app] || {})[w.uid];
+      // Visto (20/12): el que lo recibe anota cuándo lo vio (solo "visto")
+      if (w.op === "update" && prev && next && registrado(w.uid)) {
+        const toca = cambiados(prev, next);
+        return toca.length === 1 && toca[0] === "visto" && typeof next.visto === "number" && String(prev.para) === String(yo.id);
+      }
       return w.op === "set" && !prev && !!next && registrado(w.uid) && next.uid === w.uid && String(next.de) === String(yo.id) &&
         typeof next.para === "string" && next.para !== next.de &&
         Object.keys(next).every(k => ["de", "deName", "para", "paraName", "uid", "txt", "t", "mes"].includes(k)) && typeof next.txt === "string" && next.txt.length <= 1000;
@@ -184,6 +194,11 @@ module.exports = function crearBackend(app, turnosColl) {
     if (w.op === "delete" || !next) return false;
     const leg = (st["legajos_" + app] || {})[next.id];
     return next.uid === w.uid && leg && leg.uid === w.uid && w.id === next.mes + "_" + next.id;
+  }
+  // Campos que cambian entre dos versiones de un doc
+  function cambiados(a, b) {
+    const ks = new Set(Object.keys(a).concat(Object.keys(b)));
+    return [...ks].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
   }
   async function write(json) {
     const w = JSON.parse(json);

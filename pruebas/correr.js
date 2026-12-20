@@ -591,8 +591,14 @@ function chequear(nombre, cond, detalle) {
       await AD.evaluate(() => abrirMensajes(null)); await AD.click("#msgLista .chat-row"); await wait(200);
       const ordenAd = await AD.evaluate(() => [...document.querySelectorAll("#msgLista .msg-txt")].map(e => e.textContent));
       chequear("al admin también: lo más nuevo abajo", ordenAd.length === 2 && ordenAd[1] === "Segundo mensaje", ordenAd);
-      chequear("globitos: lo de A a la izquierda, sin contestar marcado", await AD.evaluate(() =>
-        document.querySelectorAll("#msgLista .msg-globo.msg-suya.msg-pend").length === 2 && !document.querySelector("#msgLista .msg-mia")));
+      chequear("globitos: lo de A a la izquierda", await AD.evaluate(() =>
+        document.querySelectorAll("#msgLista .msg-globo.msg-suya").length === 2 && !document.querySelector("#msgLista .msg-mia")));
+      // Ya leído = no marca nada, aunque no lo haya contestado (20/12)
+      await wait(800);
+      chequear("leído: al abrirlo ya no queda marcado", await AD.evaluate(() => !document.querySelector("#msgLista .msg-pend")));
+      chequear("leído: el menú no dice \"sin leer\"", await AD.evaluate(() => !/sin leer/.test(document.getElementById("btnMensajesAdm").textContent)));
+      chequear("leído: ya no está en sus novedades", !(await AD.evaluate(() => calcAvisos().some(a => String(a.k).indexOf("mm:") === 0))));
+      chequear("leído: la charla no tiene número en la lista", await AD.evaluate(() => charlasAdm().every(c => !c.n)));
       await AD.fill("#msgTxt", "Recibido, gracias");
       chequear("si llega otro mensaje mientras contesta, no se le borra lo escrito",
         await AD.evaluate(() => { renderMensajes(); return document.getElementById("msgTxt").value === "Recibido, gracias"; }));
@@ -624,7 +630,7 @@ function chequear(nombre, cond, detalle) {
       chequear("\"‹ Todas las charlas\" vuelve a la lista: la más reciente arriba", filas2.length === 2 && /te escribo yo/.test(filas2[0]), filas2);
       const deAd = Object.values(be.st["mensajes_" + APP]).find(m => m.de === "admin") || {};
       chequear("el admin le escribe primero a un empleado", deAd.id === s.idb && deAd.txt === "Hola B, te escribo yo" && deAd.name === nomB, deAd);
-      chequear("ese mensaje no le figura al admin como \"sin contestar\"", !(await AD.evaluate(() => /sin contestar/.test(document.getElementById("btnMensajesAdm").textContent) &&
+      chequear("ese mensaje no le figura al admin como \"sin contestar\"", !(await AD.evaluate(() => /sin leer/.test(document.getElementById("btnMensajesAdm").textContent) &&
         document.getElementById("btnMensajesAdm").textContent.includes("(2"))));
       await AD.evaluate(() => document.getElementById("closeMensaje").click());
       const avB = await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText; });

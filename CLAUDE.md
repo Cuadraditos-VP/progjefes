@@ -413,6 +413,15 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   va a `borrador_jefes/{mes}` (`e["<legajo>_<día>"] = {c, n, t}`, `col`) y lo ven al instante todos los de la División en
   cualquier aparato (`startBorrador`, `aplicarBorrador`, `borrTurno`, `borrColores`; enganchado en `saveEdit`/`removeEdit`/`saveColorOverrides`).
   En el cuadro del turno dice "✎ Lo cambió Nombre (fecha)" (`shiftBorr`, `borrQuien`). ⬆ Publicar lo saca del borrador (`borrSacar`).
+  **Cambios sin publicar al abrir** (a pedido de Guillermo, 20/12): al abrir la app (o volver tras 30 min sin usarla), si la División (etapa 2+)
+  tiene cosas sin publicar (lo mismo que cuenta su ⬆ Publicar, incluido lo que dejó otro de la División en el borrador), le sale
+  "Tenés N cambios sin publicar. ¿Querés publicarlos ahora?" con ⬆ Publicar ahora (toca ⬆ Publicar, que muestra el detalle) y Más tarde
+  (`revisarSinPublicar`, `sinPubOverlay`). Una vez por apertura; la recarga automática no cuenta (`esRecargaAuto`).
+  **Solo cuenta lo que dejó esa persona** (`contarMiosSinPublicar`, `esMioBorr`): cada entrada del borrador lleva el autor (`n`, `l` = legajo,
+  `o` = usuario de la PC; `borrAutor`); los colores lo llevan adentro de `col` como `_porN`/`_porL` (las reglas no dejan otro campo;
+  `borrPorCol`, `sinPorCol`, `autorCol`). Si además hay cosas de otro, el cartel aclara que al publicar también salen.
+  **El admin lo ve** en ☰ → "✎ Sin publicar de la División (N)" (`btnBorrAdm`, `borrAdmOverlay`, `vigilarBorrAdm`, `borrAdmGrupos`):
+  por persona de la División, cuántos y cuáles (día, quién, X → Y; colores, feriados), del mes que está mirando.
   Lo que una PC tenía sin publicar de antes se sube la primera vez. El admin no lo usa. Reglas: `REGLAS-FIREBASE-BORRADOR.md`.
   **El admin también pasa acordados a lo oficial** desde Acordados ("Pasar a lo oficial", misma `oficializarAcuerdo`, sin `pasadoPor`).
   Antes tenía "Ya lo pasé", que solo marcaba `pasado` sin tocar lo oficial (caso Nemaric/Paz: en la D se veía avalado y a los dos

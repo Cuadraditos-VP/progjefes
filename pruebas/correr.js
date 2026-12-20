@@ -1488,6 +1488,28 @@ function chequear(nombre, cond, detalle) {
         await wait(2000);
         chequear("un feriado que marca la División lo ve el otro aparato", await D2.evaluate(d => isFeriado(d), dFer));
       }
+      // Al volver a abrir la app con cambios sin publicar, le pregunta si los publica ahora (solo lo que dejó él)
+      if (await D2.evaluate(() => !!document.getElementById("sinPubOverlay"))) {
+        const abrirDeNuevo = async (pg, auto) => {
+          await pg.evaluate(a => { try { localStorage.setItem(PROP_PREF + "NovedadLogo2", "1"); if (a) sessionStorage.setItem("recargaAuto", "1"); } catch (e) {} }, auto);   // que no lo tape el globito del logo
+          await pg.reload(); await wait(9000);
+          return pg.evaluate(() => { const o = document.getElementById("sinPubOverlay");
+            const r = { open: o.classList.contains("open"), txt: document.getElementById("sinPubBody").textContent, mios: contarMiosSinPublicar(), todos: contarSinPublicar() };
+            document.getElementById("sinPubNo").click(); r.cerro = !o.classList.contains("open"); return r; });
+        };
+        const sp2 = await abrirDeNuevo(D2, false);
+        chequear("a otro de la División no le avisa lo que dejó sin publicar un compañero", !sp2.open && sp2.mios === 0 && sp2.todos > 0, sp2);
+        const sp = await abrirDeNuevo(D, false);
+        chequear("al volver a abrir la app, el que lo dejó ve \"Tenés N cambios sin publicar\" y lo puede dejar para más tarde",
+          sp.open && sp.mios > 0 && sp.txt.includes(sp.mios === 1 ? "1 cambio sin publicar" : sp.mios + " cambios sin publicar") && sp.cerro, sp);
+        chequear("la recarga automática no lo vuelve a preguntar", !(await abrirDeNuevo(D, true)).open);
+        const adm = await AD.evaluate(async () => { await new Promise(r => setTimeout(r, 4500)); vigilarBorrAdm(); await new Promise(r => setTimeout(r, 1500));
+          const b = document.getElementById("btnBorrAdm"); if (!b) return { sin: true };
+          b.click(); const r = { btn: b.textContent, ov: document.getElementById("borrAdmOverlay").classList.contains("open"), txt: document.getElementById("borrAdmBody").textContent };
+          document.getElementById("closeBorrAdm").click(); return r; });
+        const nomD = await D.evaluate(() => nombreAutorizante());
+        chequear("el admin ve en el ☰ cuántos cambios dejó sin publicar la División y quién", !!adm.btn && /\(\d+\)/.test(adm.btn) && adm.ov && adm.txt.includes(nomD), { adm, nomD });
+      }
       // Publica: pasa a lo oficial y el borrador queda limpio para todos
       await D.evaluate(() => { window.confirm = () => true; updateDivPublishBtn(); document.getElementById("btnPublicarDiv").click(); });
       await wait(3500);

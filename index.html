@@ -2121,6 +2121,7 @@
       </div>
     </div>
   </div>
+  <div class="palette-overlay" id="sinPubOverlay"><div class="palette-modal"><div class="palette-header"><h3>⬆ Cambios sin publicar</h3><button class="close-btn" id="closeSinPub" title="Cerrar">×</button></div><div id="sinPubBody"></div><div class="palette-actions"><button class="btn btn-clear" id="sinPubNo">Más tarde</button><button class="btn btn-done" id="sinPubSi">⬆ Publicar ahora</button></div></div></div>
   <div class="palette-overlay" id="pushOverlay"><div class="palette-modal"><span class="nov-tag">NOVEDAD</span><h3>🔔 Avisos en el celular</h3><div id="pushBody"><p>El celular te puede avisar, <b>aunque la app esté cerrada</b>, cuando:</p><ul><li>un compañero te pide un cambio,</li><li>te aceptan un pedido (o alguien se interesa en el tuyo).</li></ul><p>Al tocar <b>Activar avisos</b> el celular te pregunta si permitís las notificaciones: decí que <b>sí</b>.</p></div><div class="palette-actions"><button class="btn btn-clear" id="pushNo">Ahora no</button><button class="btn btn-done" id="pushSi">🔔 Activar avisos</button></div></div></div>
   <div class="palette-overlay" id="dirOverlay">
     <div class="palette-modal">
@@ -4412,7 +4413,7 @@
       divUnsub = fbDb.collection(DIV_COLLECTION).doc(divLeg).onSnapshot(d => {
         divisionDoc = d.exists ? d.data() : null;
         setDivisionUI();
-        if (!divisionDoc) soltarEditsAjenos();
+        if (!divisionDoc) soltarEditsAjenos(); else revisarSinPublicar();
         try { revisarPush(); } catch (e) { console.warn(e); }
       }, err => { console.warn("División:", err); divUnsub = null; });
     }
@@ -4421,6 +4422,37 @@
       divLeg = "";
       if (divisionDoc) { divisionDoc = null; setDivisionUI(); }
     }
+    // Cambios sin publicar (a pedido de Guillermo, 20/12): al abrir la app (o al volver tras 30 min sin usarla), si la División
+    // tiene turnos o colores cambiados sin publicar (lo mismo que cuenta su ⬆ Publicar, del borrador compartido),
+    // le sale "Tenés N cambios sin publicar. ¿Querés publicarlos ahora?". Una vez por apertura; la recarga automática no cuenta.
+    var sinPubVisto = false, sinPubT = null;
+    function contarSinPublicar() {
+      return soyDivision() && FB_MESES[currentMes] ? turnosAPublicar().cambiados.length + Object.keys(colorOverrides).length : 0;
+    }
+    function revisarSinPublicar() {
+      if (sinPubVisto || sinPubT || esRecargaAuto) return;
+      let vueltas = 0;
+      const intentar = () => {
+        sinPubT = null;
+        if (sinPubVisto || !soyDivision() || divSinCambios() || !fbReady) return;
+        const listo = borrDoc && borrMes === currentMes && FB_MESES[currentMes] && people.length;
+        if (!listo || document.querySelector(".open") || document.getElementById("logoNovedad") || document.hidden) {
+          if (++vueltas < 200) sinPubT = setTimeout(intentar, 3000);
+          return;
+        }
+        sinPubVisto = true;
+        const n = contarSinPublicar();
+        if (!n) return;
+        document.getElementById("sinPubBody").innerHTML = "<p>Tenés <b>" + (n === 1 ? "1 cambio" : n + " cambios") + " sin publicar</b>.</p>" +
+          "<p>¿Querés publicarlos ahora?</p>";
+        document.getElementById("sinPubOverlay").classList.add("open");
+      };
+      sinPubT = setTimeout(intentar, 2500);
+    }
+    function cerrarSinPub() { document.getElementById("sinPubOverlay").classList.remove("open"); }
+    document.getElementById("closeSinPub").addEventListener("click", cerrarSinPub);
+    document.getElementById("sinPubNo").addEventListener("click", cerrarSinPub);
+    document.getElementById("sinPubSi").addEventListener("click", () => { cerrarSinPub(); document.getElementById("btnPublicarDiv").click(); });
     function setDivisionUI() {
       try { actualizarBtnChats(); } catch (e) {}
       document.body.classList.toggle("is-division", soyDivision());
@@ -4909,7 +4941,7 @@
     function updateDivPublishBtn() {
       const b = document.getElementById("btnPublicarDiv");
       if (!b || b.disabled) return;
-      const n = soyDivision() && FB_MESES[currentMes] ? turnosAPublicar().cambiados.length + Object.keys(colorOverrides).length : 0;
+      const n = contarSinPublicar();
       // Con cambios queda corto ("⬆ 2"), como el ☰ del admin, para no apretar la barra
       b.textContent = n ? "⬆ " + n : "⬆ Publicar";
       b.title = n ? "División: publicar para todos " + (n === 1 ? "1 cambio" : n + " cambios") : "División: publicar para todos los turnos y colores que cambiaste";
@@ -9714,11 +9746,12 @@
       localStorage.removeItem(PROP_PREF + "OcultaDesde");
     } catch (e) {}
     let aperturaContada = false;
-    try { if (sessionStorage.getItem("recargaAuto")) { sessionStorage.removeItem("recargaAuto"); aperturaContada = !volvioTrasPausa(); } } catch (e) {}
+    var esRecargaAuto = false;   // la recarga automática no cuenta como "volver a abrir" (para el cartel de cambios sin publicar)
+    try { if (sessionStorage.getItem("recargaAuto")) { sessionStorage.removeItem("recargaAuto"); aperturaContada = !volvioTrasPausa(); esRecargaAuto = aperturaContada; } } catch (e) {}
     if (!document.hidden) marcarEnUso();
     function revisarUso() {
       if (document.hidden) return;
-      if (volvioTrasPausa()) { aperturaContada = false; centrarAlVolver(); }
+      if (volvioTrasPausa()) { aperturaContada = false; centrarAlVolver(); sinPubVisto = false; esRecargaAuto = false; try { revisarSinPublicar(); } catch (e) {} }
       marcarEnUso();
       contarApertura();
     }
@@ -11605,6 +11638,7 @@
     #firmaAutor .fa-sub { font-size: clamp(1rem, 3.5vw, 1.5rem); color: #94a3b8; margin-bottom: 12px; }
     #firmaAutor .fa-nom { font-size: clamp(2.6rem, 12vw, 7rem); font-weight: 800; line-height: 1.05; }
     #firmaAutor .fa-pie { margin-top: 18px; font-size: clamp(.9rem, 3vw, 1.2rem); color: #cbd5e1; }
+    #sinPubBody p { font-size: 1.1rem; line-height: 1.45; margin: 10px 0; }
     #pushOverlay .palette-modal { max-width: 420px; display: flex; flex-direction: column; }
     #pushOverlay .nov-tag { align-self: flex-start; background: #ea580c; color: #fff; font-weight: 800; letter-spacing: .08em; font-size: .95rem; padding: 6px 14px; border-radius: 999px; }
     #pushOverlay h3 { font-size: 1.5rem; line-height: 1.2; margin: 12px 0 4px; color: #0f172a; }

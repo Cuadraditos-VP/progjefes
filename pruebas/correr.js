@@ -1488,6 +1488,18 @@ function chequear(nombre, cond, detalle) {
         await wait(2000);
         chequear("un feriado que marca la División lo ve el otro aparato", await D2.evaluate(d => isFeriado(d), dFer));
       }
+      // Al volver a abrir la app con cambios sin publicar, le pregunta si los publica ahora
+      if (await D2.evaluate(() => !!document.getElementById("sinPubOverlay"))) {
+        await D2.evaluate(() => { try { localStorage.setItem(PROP_PREF + "NovedadLogo2", "1"); } catch (e) {} });   // que no lo tape el globito del logo
+        await D2.reload(); await wait(9000);
+        const sp = await D2.evaluate(() => { const o = document.getElementById("sinPubOverlay");
+          const r = { open: o.classList.contains("open"), txt: document.getElementById("sinPubBody").textContent, n: contarSinPublicar() };
+          document.getElementById("sinPubNo").click(); r.cerro = !o.classList.contains("open"); return r; });
+        chequear("al volver a abrir la app, la División ve \"Tenés N cambios sin publicar\" y lo puede dejar para más tarde",
+          sp.open && sp.n > 0 && sp.txt.includes(sp.n === 1 ? "1 cambio sin publicar" : sp.n + " cambios sin publicar") && sp.cerro, sp);
+        await D2.evaluate(() => sessionStorage.setItem("recargaAuto", "1")); await D2.reload(); await wait(9000);
+        chequear("la recarga automática no lo vuelve a preguntar", !(await D2.evaluate(() => document.getElementById("sinPubOverlay").classList.contains("open"))));
+      }
       // Publica: pasa a lo oficial y el borrador queda limpio para todos
       await D.evaluate(() => { window.confirm = () => true; updateDivPublishBtn(); document.getElementById("btnPublicarDiv").click(); });
       await wait(3500);

@@ -632,6 +632,15 @@ function chequear(nombre, cond, detalle) {
       await B.evaluate(() => { cerrarAvisos(); abrirMensajes(); });
       chequear("B lo ve en su ✉ como del administrador", /El administrador/.test(await B.evaluate(() => document.getElementById("msgLista").innerText)));
       await B.evaluate(() => document.getElementById("closeMensaje").click());
+      // Visto, como WhatsApp (20/12)
+      await wait(800);
+      chequear("visto: al abrir la charla, B anota que vio lo del admin", typeof (Object.values(be.st["mensajes_" + APP]).find(m => m.de === "admin") || {}).visto === "number");
+      chequear("visto: el admin también anotó que vio los mensajes de A", Object.values(be.st["mensajes_" + APP]).filter(m => m.id === s.ida && m.de !== "admin").every(m => typeof m.visto === "number"));
+      chequear("visto: el admin ve ✓✓ verde en lo que le mandó a B", await AD.evaluate(id => { abrirMensajes({ id, name: "B" });
+        const r = !!document.querySelector("#msgLista .msg-mia .msg-tilde.visto"); document.getElementById("closeMensaje").click(); return r; }, s.idb));
+      const aMarca = await A.evaluate(k => fbDb.collection(MSG_COLLECTION).doc(k).update({ visto: Date.now() }).then(() => "ok", e => e.code),
+        Object.keys(be.st["mensajes_" + APP]).find(k => be.st["mensajes_" + APP][k].id === s.ida));
+      chequear("visto: un empleado no puede marcar como visto su propio mensaje", aMarca === "permission-denied", aMarca);
       chequear("A no ve el mensaje que el admin le mandó a B", !(await A.evaluate(() => Object.values(msgDocs).some(m => m.de === "admin"))));
       // Charla entre compañeros: A le escribe a B desde el almanaque de B
       const nomA = await A.evaluate(id => (people.find(p => String(p.id) === id) || {}).name, s.ida);
@@ -659,10 +668,15 @@ function chequear(nombre, cond, detalle) {
       chequear("en 💬 ve primero al Administrador y después la charla con A", filas.length === 2 && /Administrador/.test(filas[0]) && filas[1].includes(nomA), filas);
       await B.evaluate(() => document.querySelectorAll("#chatsLista .chat-row")[1].click()); await wait(200);
       chequear("B lee el mensaje de A", /Hola B, soy A/.test(await B.evaluate(() => document.getElementById("msgLista").innerText)));
+      await wait(800);
+      chequear("visto: al leerlo, queda anotado en la charla", typeof (Object.values(be.st["chats_" + APP]).find(m => m.de === s.ida && m.para === s.idb) || {}).visto === "number");
       chequear("al leerlo se va el globito", !(await B.evaluate(() => document.getElementById("btnChats").dataset.n || (document.getElementById("logoChats") || {dataset: {}}).dataset.n)));
       await B.fill("#msgTxt", "Hola A"); await B.click("#msgEnviar"); await wait(1200);
       await B.evaluate(() => { document.getElementById("closeMensaje").click(); document.getElementById("closeChats").click(); });
       chequear("a A le llega la respuesta de B (globito)", (await A.evaluate(b => noLeidosCon(b), s.idb)) === 1 && !!(await A.evaluate(() => document.getElementById("btnChats").dataset.n)));
+      chequear("visto: A ve ✓✓ verde en lo que le mandó a B", await A.evaluate(b => { abrirChat({ id: b, name: "B" });
+        const r = !!document.querySelector("#msgLista .msg-mia .msg-tilde.visto"); document.getElementById("closeMensaje").click(); return r; }, s.idb));
+      chequear("visto: abrir la charla también le anota a B que A vio su respuesta", (await wait(800), typeof (Object.values(be.st["chats_" + APP]).find(m => m.de === s.idb && m.para === s.ida) || {}).visto === "number"));
       const cLee = await C.evaluate(a => fbDb.collection(CHAT_COLLECTION).where("para", "==", a).get().then(() => "leyó", e => e.code), s.ida);
       chequear("otro compañero no puede leer la charla de A y B", cLee === "permission-denied" && (await C.evaluate(() => Object.keys(chatDocs).length)) === 0, cLee);
       const adLee = await AD.evaluate(a => fbDb.collection(CHAT_COLLECTION).where("de", "==", a).get().then(() => "leyó", e => e.code), s.ida);

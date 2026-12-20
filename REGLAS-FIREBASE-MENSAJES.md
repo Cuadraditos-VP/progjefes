@@ -47,3 +47,30 @@ Doc `<de>_<para>_<hora>`: `de`, `deName`, `para`, `paraName`, `uid`, `txt`, `t`,
         && request.resource.data.txt.size() <= 1000;
     }
 ```
+
+## Visto, como WhatsApp (20/12)
+El que recibe un mensaje anota en el doc cuándo lo vio; el que lo mandó ve ✓ gris (enviado) o ✓✓ verde (lo vio).
+- `mensajes_jefes`: el admin anota `visto` en lo que le escribe el empleado (ya puede: escribe todo). El empleado anota
+  `visto` en lo que le escribió el admin (`de: "admin"`) y `vistoResp` en la respuesta del admin.
+- `chats_jefes`: el que lo recibe anota `visto`.
+
+Sin estas reglas la app sigue andando: no se anota nada y queda ✓.
+
+Agregar dentro de `match /mensajes_jefes/{id}`:
+```
+      // Visto (20/12): el empleado anota que vio lo del admin ("visto" en lo que escribió el admin, "vistoResp" en su respuesta)
+      allow update: if registrado()
+        && resource.data.id == string(get(yoPath()).data.get('id', '-'))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visto', 'vistoResp'])
+        && (resource.data.get('de', '') == 'admin' || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['visto']))
+        && request.resource.data.get('visto', 0) is number
+        && request.resource.data.get('vistoResp', 0) is number;
+```
+Y dentro de `match /chats_jefes/{id}`:
+```
+      // Visto (20/12): el que lo recibe anota cuándo lo vio (solo el campo "visto")
+      allow update: if registrado()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visto'])
+        && request.resource.data.visto is number
+        && resource.data.para == string(get(yoPath()).data.get('id', '-'));
+```

@@ -420,6 +420,9 @@
     #msgLista .msg-mia { align-self: flex-end; background: #f3dde2; border-top-right-radius: 4px; }
     #msgLista .msg-globo.msg-pend { box-shadow: 0 0 0 2px #5eead4, 0 1px 2px rgba(15, 23, 42, 0.16); }
     #msgLista .msg-globo .msg-meta { margin: 3px 0 0; text-align: right; font-weight: 500; font-size: 0.68rem; color: #64748b; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+    /* Visto, como WhatsApp (20/12): ✓ gris = enviado, ✓✓ verde = lo vio */
+    #msgLista .msg-globo .msg-tilde { font-weight: 800; font-size: 0.74rem; letter-spacing: -3px; padding-right: 3px; color: #94a3b8; white-space: nowrap; }
+    #msgLista .msg-globo .msg-tilde.visto { color: #16a34a; cursor: pointer; }
     #msgLista .msg-globo .msg-borrar { border: 0; background: none; padding: 0; font: inherit; font-size: 0.68rem; color: #94a3b8; text-decoration: underline; cursor: pointer; }
     #msgLista { gap: 6px !important; }
     .msg-charlas { display: flex; flex-direction: column; gap: 6px; }
@@ -10842,9 +10845,15 @@
       const globos = [];
       todos.forEach(m => {
         const delAdmin = m.de === "admin";
-        globos.push({ t: m.t || 0, mio: admin ? delAdmin : !delAdmin, txt: m.txt, k: m.k, pend: sinResp(m),
+        const mioTxt = admin ? delAdmin : !delAdmin;
+        globos.push({ t: m.t || 0, mio: mioTxt, txt: m.txt, k: m.k, pend: sinResp(m), visto: m.visto || 0,
           quien: delAdmin ? (admin ? "" : "El administrador") : (admin ? (m.name || m.id) : "") });
-        if (m.resp && m.resp.txt && !m.resp.mismo) globos.push({ t: m.resp.t || 0, mio: admin, txt: m.resp.txt, quien: admin ? "" : "El administrador" });
+        // Visto (20/12): el que recibe anota cuándo lo vio (el empleado, en lo del admin; el admin, en lo del empleado)
+        if (!mioTxt && !m.visto) marcarVisto(MSG_COLLECTION, m.k, "visto");
+        if (m.resp && m.resp.txt && !m.resp.mismo) {
+          globos.push({ t: m.resp.t || 0, mio: admin, txt: m.resp.txt, quien: admin ? "" : "El administrador", visto: m.vistoResp || 0 });
+          if (!admin && !m.vistoResp) marcarVisto(MSG_COLLECTION, m.k, "vistoResp");
+        }
       });
       globos.sort((a, b) => a.t - b.t).forEach(g => {
         const div = globito(g.mio, g.quien, g.t, g.txt);
@@ -10856,6 +10865,7 @@
           bb.addEventListener("click", () => borrarMensaje(g.k, bb));
           div.querySelector(".msg-meta").appendChild(bb);
         }
+        if (g.mio) ponerTildes(div, g.visto);
         lista.appendChild(div);
       });
       // Abre mostrando lo último (abajo), y baja solo si llegó un mensaje o una respuesta nueva
@@ -10875,6 +10885,29 @@
       div.querySelector(".msg-meta").textContent = (quien ? quien + " · " : "") + msgFecha(t);
       return div;
     }
+    // ---- Visto, como WhatsApp (a pedido de Guillermo, 20/12) ----
+    // Cuando la charla está a la vista, el que recibe anota en el doc cuándo lo vio ("visto"; en mensajes_*, "vistoResp" =
+    // vio la respuesta del admin). El que lo mandó ve ✓ gris (enviado) o ✓✓ verde (lo vio; tocándolo dice cuándo).
+    // Reglas: REGLAS-FIREBASE-MENSAJES.md (sin ellas, no se anota y queda ✓).
+    var vistoMandado = {};
+    function marcarVisto(coll, id, campo) {
+      const k = coll + "/" + id + "/" + campo;
+      if (!id || vistoMandado[k] || document.hidden || !fbReady || !fbDb) return;
+      vistoMandado[k] = 1;
+      fbDb.collection(coll).doc(id).update({ [campo]: Date.now() }).catch(err => console.warn("Visto:", err));
+    }
+    function ponerTildes(div, visto) {
+      const s = document.createElement("span");
+      s.className = "msg-tilde" + (visto ? " visto" : "");
+      s.textContent = visto ? "✓✓" : "✓";
+      s.title = visto ? "Lo vio el " + msgFecha(visto) : "Enviado (todavía no lo vio)";
+      if (visto) s.addEventListener("click", () => showShareToast("Lo vio el " + msgFecha(visto)));
+      div.querySelector(".msg-meta").appendChild(s);
+    }
+    // Al volver a la app con una charla abierta, anota lo que llegó mientras estaba guardada
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && document.getElementById("mensajeOverlay") && document.getElementById("mensajeOverlay").classList.contains("open")) renderMensajes();
+    });
     // ---- Lista de charlas del admin: una fila por persona, la más reciente arriba ----
     function charlasAdm() {
       const g = {};
@@ -11150,12 +11183,16 @@
     function renderChat() {
       const lista = document.getElementById("msgLista"), yo = String(miLegajo), otro = chatCon.id;
       if (!document.getElementById("mensajeOverlay").classList.contains("open")) return;
-      const todos = Object.values(chatDocs).filter(m => m && ((String(m.de) === yo && String(m.para) === otro) || (String(m.de) === otro && String(m.para) === yo)))
+      const todos = Object.keys(chatDocs).map(k => chatDocs[k] && Object.assign({ k }, chatDocs[k])).filter(m => m && ((String(m.de) === yo && String(m.para) === otro) || (String(m.de) === otro && String(m.para) === yo)))
         .sort((a, b) => (a.t || 0) - (b.t || 0));
       lista.innerHTML = "";
       todos.forEach(m => {
         const mio = String(m.de) === yo;
-        lista.appendChild(globito(mio, mio ? "" : (m.deName || otro), m.t, m.txt));
+        const div = globito(mio, mio ? "" : (m.deName || otro), m.t, m.txt);
+        // Visto (20/12): ✓/✓✓ en lo mío; lo que me escribieron queda anotado como visto
+        if (mio) ponerTildes(div, m.visto || 0);
+        else if (!m.visto) marcarVisto(CHAT_COLLECTION, m.k, "visto");
+        lista.appendChild(div);
       });
       // Leído: lo que te escribió hasta ahora
       const ult = todos.filter(m => String(m.de) === otro).reduce((t, m) => Math.max(t, m.t || 0), 0);

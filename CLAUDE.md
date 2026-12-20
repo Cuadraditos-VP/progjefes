@@ -229,6 +229,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **Visto, como WhatsApp** (a pedido de Guillermo, 20/12): en todas las charlas (admin, compañeros), lo que mandó uno lleva ✓ gris (enviado) o ✓✓ verde (lo vio; tocándolo dice cuándo, `ponerTildes`). El que recibe, con la charla a la vista,
   anota en el doc `visto` (en `mensajes_*`, `vistoResp` = vio la respuesta del admin; `marcarVisto`). El admin mirando los de la División no anota.
   Lo de antes del 20/12 que no se volvió a abrir queda con ✓. Reglas: `REGLAS-FIREBASE-MENSAJES.md` (sección Visto).
+  **Al admin, lo ya leído no le marca nada** (a pedido de Guillermo, 20/12): un mensaje con `visto` no le avisa en Novedades, ni suma en el
+  número de la charla ni en "✉ Mensajes (N sin leer)", ni va remarcado, aunque no lo haya contestado (`sinLeer`; contestar desde abajo sigue usando `sinResp`).
   **Charlas entre compañeros** (a pedido de Guillermo, 3/12): para el usuario, el ✉ ya no está en su propio almanaque sino en el de cada
   compañero y abre la charla con él (`abrirChat`, `renderChat`, `enviarChat`). Arriba, 💬 (`btnChats`, globito de no leídos) abre la lista
   (`chatsOverlay`, `renderChats`): "✉ Administrador" fija arriba (abre `abrirMensajes(null)`) y las charlas, la más reciente primero.

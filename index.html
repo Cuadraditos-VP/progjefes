@@ -7765,7 +7765,8 @@
       // Mensajes nuevos sin contestar
       Object.keys(msgDocs || {}).forEach(k => {
         const m = msgDocs[k];
-        if (!m || m.de === "admin" || (m.resp && m.resp.txt)) return;
+        // Ya leído (visto) no avisa, aunque no lo haya contestado (a pedido de Guillermo, 20/12)
+        if (!m || m.de === "admin" || (m.resp && m.resp.txt) || m.visto) return;
         out.push({ k: "mm:" + k, tipo: "m", t: m.t || 0, accion: "Contestar", abrir: 1, para: { id: m.id, name: m.name },
           txt: "✉ <b>" + escH(m.name || m.id) + "</b> te mandó un mensaje: «" + escH(m.txt) + "»" });
       });
@@ -10825,11 +10826,13 @@
       const todos = Object.keys(msgDocs).map(k => Object.assign({ k }, msgDocs[k]))
         .filter(m => admin ? (!msgPara || String(m.id) === msgPara.id) : String(m.id) === yo);
       const sinResp = m => m.de !== "admin" && !(m.resp && m.resp.txt);
+      // Lo que marca algo (globitos, número, recuadro) es lo que todavía no leyó: lo ya visto no (a pedido de Guillermo, 20/12)
+      const sinLeer = m => sinResp(m) && !m.visto;
       // Como WhatsApp: lo más viejo arriba y lo nuevo abajo (a pedido de Guillermo)
       todos.sort((a, b) => (a.t || 0) - (b.t || 0));
       // El botón del menú del admin dice cuántos faltan contestar
       const bm = document.getElementById("btnMensajesAdm");
-      if (bm) { const n = Object.values(msgDocs).filter(sinResp).length; bm.textContent = "✉ Mensajes" + (n ? " (" + n + " sin contestar)" : ""); }
+      if (bm) { const n = Object.values(msgDocs).filter(sinLeer).length; bm.textContent = "✉ Mensajes" + (n ? " (" + n + " sin leer)" : ""); }
       if (!document.getElementById("mensajeOverlay").classList.contains("open")) return;
       // El admin sin persona elegida: una charla por persona, como WhatsApp (a pedido de Guillermo, 10/12)
       if (admin && !msgPara) return renderCharlasAdm(lista);
@@ -10846,7 +10849,7 @@
       todos.forEach(m => {
         const delAdmin = m.de === "admin";
         const mioTxt = admin ? delAdmin : !delAdmin;
-        globos.push({ t: m.t || 0, mio: mioTxt, txt: m.txt, k: m.k, pend: sinResp(m), visto: m.visto || 0,
+        globos.push({ t: m.t || 0, mio: mioTxt, txt: m.txt, k: m.k, pend: sinLeer(m), visto: m.visto || 0,
           quien: delAdmin ? (admin ? "" : "El administrador") : (admin ? (m.name || m.id) : "") });
         // Visto (20/12): el que recibe anota cuándo lo vio (el empleado, en lo del admin; el admin, en lo del empleado)
         if (!mioTxt && !m.visto) marcarVisto(MSG_COLLECTION, m.k, "visto");
@@ -10917,7 +10920,7 @@
         const id = String(m.id);
         const c = g[id] || (g[id] = { id, name: "", ult: null, n: 0 });
         if (m.name) c.name = m.name;
-        if (m.de !== "admin" && !(m.resp && m.resp.txt)) c.n++;
+        if (m.de !== "admin" && !(m.resp && m.resp.txt) && !m.visto) c.n++;
         const cand = [{ t: m.t || 0, txt: (m.de === "admin" ? "Vos: " : "") + (m.txt || "") }];
         if (m.resp && m.resp.txt && !m.resp.mismo) cand.push({ t: m.resp.t || 0, txt: "Vos: " + m.resp.txt });
         cand.forEach(x => { if (!c.ult || x.t > c.ult.t) c.ult = x; });

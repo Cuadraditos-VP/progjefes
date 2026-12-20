@@ -2122,6 +2122,7 @@
     </div>
   </div>
   <div class="palette-overlay" id="sinPubOverlay"><div class="palette-modal"><div class="palette-header"><h3>⬆ Cambios sin publicar</h3><button class="close-btn" id="closeSinPub" title="Cerrar">×</button></div><div id="sinPubBody"></div><div class="palette-actions"><button class="btn btn-clear" id="sinPubNo">Más tarde</button><button class="btn btn-done" id="sinPubSi">⬆ Publicar ahora</button></div></div></div>
+  <div class="palette-overlay" id="borrAdmOverlay"><div class="palette-modal"><div class="palette-header"><h3 id="borrAdmTitle">✎ Sin publicar de la División</h3><button class="close-btn" id="closeBorrAdm" title="Cerrar">×</button></div><div id="borrAdmBody"></div></div></div>
   <div class="palette-overlay" id="pushOverlay"><div class="palette-modal"><span class="nov-tag">NOVEDAD</span><h3>🔔 Avisos en el celular</h3><div id="pushBody"><p>El celular te puede avisar, <b>aunque la app esté cerrada</b>, cuando:</p><ul><li>un compañero te pide un cambio,</li><li>te aceptan un pedido (o alguien se interesa en el tuyo).</li></ul><p>Al tocar <b>Activar avisos</b> el celular te pregunta si permitís las notificaciones: decí que <b>sí</b>.</p></div><div class="palette-actions"><button class="btn btn-clear" id="pushNo">Ahora no</button><button class="btn btn-done" id="pushSi">🔔 Activar avisos</button></div></div></div>
   <div class="palette-overlay" id="dirOverlay">
     <div class="palette-modal">
@@ -4189,17 +4190,37 @@
       if (!p || p.id == null) return;
       const mes = currentMes, k = borrKey(p.id, di);
       const igual = code == null || String(code || "") === String((ORIGINAL_CODES[pi] || [])[di] || "");
-      const val = igual ? firebase.firestore.FieldValue.delete() : { c: String(code || ""), n: nombreAutorizante(), t: Date.now() };
+      const val = igual ? firebase.firestore.FieldValue.delete() : Object.assign({ c: String(code || "") }, borrAutor(), { t: Date.now() });
       borrPend[k] = igual ? null : val;
       borrEscribir(mes, { [borrCampo(k)]: val })
         .then(() => { if (borrPend[k] === (igual ? null : val)) delete borrPend[k]; })
         .catch(err => { delete borrPend[k]; borrAviso(err); });
     }
+    // Quién dejó cada cosa en el borrador: nombre, legajo y (en una PC con varios usuarios) cuál de ellos
+    function borrAutor() {
+      const a = { n: nombreAutorizante(), l: String(miLegajo || "") };
+      if (soyDivision() && opActual && opActual.k) a.o = String(opActual.k);
+      return a;
+    }
+    function esMioBorr(v) {
+      if (!v) return true;
+      const yo = borrAutor();
+      if (v.l) return String(v.l) === yo.l && String(v.o || "") === String(yo.o || "");
+      return !v.n || v.n === yo.n;
+    }
+    // Los colores no tienen lugar para el autor (las reglas no dejan otros campos): va adentro de col con "_" adelante
+    function borrPorCol() { const a = borrAutor(); return { _porN: a.n, _porL: a.l + (a.o ? "|" + a.o : "") }; }
+    function sinPorCol(col) { const o = {}; Object.keys(col || {}).forEach(k => { if (k.charAt(0) !== "_") o[k] = col[k]; }); return o; }
+    function autorCol(col) {
+      if (!col || !col._porN) return null;
+      const [l, o] = String(col._porL || "").split("|");
+      return { n: col._porN, l: l || "", o: o || "" };
+    }
     function borrColores() {
       if (!usaBorrador() || borrAplicando) return;
       const del = firebase.firestore.FieldValue.delete();
       borrEscribir(currentMes, {
-        col: Object.keys(colorOverrides).length ? Object.assign({}, colorOverrides) : del
+        col: Object.keys(colorOverrides).length ? Object.assign({}, colorOverrides, borrPorCol()) : del
       }).catch(borrAviso);
     }
     // Llegó el borrador (de esta PC o de otra): esta PC muestra exactamente eso
@@ -4216,9 +4237,9 @@
           if (!p || p.id == null) return;
           const k = borrKey(p.id, di), c = String(editsMap[key] || "");
           if (k in e || c === String((ORIGINAL_CODES[pi] || [])[di] || "")) return;
-          campos[borrCampo(k)] = { c, n: nombreAutorizante(), t: Date.now() };
+          campos[borrCampo(k)] = Object.assign({ c }, borrAutor(), { t: Date.now() });
         });
-        if (!b.col && Object.keys(colorOverrides).length) campos.col = Object.assign({}, colorOverrides);
+        if (!b.col && Object.keys(colorOverrides).length) campos.col = Object.assign({}, colorOverrides, borrPorCol());
         if (Object.keys(campos).length) { borrEscribir(mes, campos).catch(borrAviso); return; }  // vuelve con el borrador completo
       }
       borrAplicando = true;
@@ -4247,7 +4268,7 @@
         } catch (er) {}
         resetPeopleFromOfficial();
         // Colores: lo que se sacó del borrador vuelve a lo publicado
-        const col = b.col || {};
+        const col = sinPorCol(b.col);
         Object.keys(colorOverrides).forEach(k => { if (!(k in col)) { const bc = baseColor(k); if (bc) colorMap[k] = bc; } });
         colorOverrides = Object.assign({}, col); saveColorOverrides();
         applyColorOverrides();
@@ -4429,6 +4450,19 @@
     function contarSinPublicar() {
       return soyDivision() && FB_MESES[currentMes] ? turnosAPublicar().cambiados.length + Object.keys(colorOverrides).length : 0;
     }
+    // Solo lo que dejó sin publicar esta persona (a pedido de Guillermo, 20/12: lo de otro de la División no le avisa)
+    function contarMiosSinPublicar() {
+      if (!soyDivision() || !FB_MESES[currentMes]) return 0;
+      const b = (borrMes === currentMes && borrDoc) || {}, e = b.e || {};
+      let n = 0;
+      turnosAPublicar().cambiados.forEach(k => {
+        const cut = k.lastIndexOf(":");
+        if (esMioBorr(e[borrKey(k.slice(0, cut), k.slice(cut + 1))])) n++;
+      });
+      const nc = Object.keys(colorOverrides).length;
+      if (nc && esMioBorr(autorCol(b.col))) n += nc;
+      return n;
+    }
     function revisarSinPublicar() {
       if (sinPubVisto || sinPubT || esRecargaAuto) return;
       let vueltas = 0;
@@ -4441,10 +4475,11 @@
           return;
         }
         sinPubVisto = true;
-        const n = contarSinPublicar();
+        const n = contarMiosSinPublicar();
         if (!n) return;
         document.getElementById("sinPubBody").innerHTML = "<p>Tenés <b>" + (n === 1 ? "1 cambio" : n + " cambios") + " sin publicar</b>.</p>" +
-          "<p>¿Querés publicarlos ahora?</p>";
+          "<p>¿Querés publicarlos ahora?</p>" +
+          (contarSinPublicar() > n ? '<p class="sinpub-nota">Al publicar también salen los que dejó sin publicar otro de la División.</p>' : "");
         document.getElementById("sinPubOverlay").classList.add("open");
       };
       sinPubT = setTimeout(intentar, 2500);
@@ -4453,6 +4488,64 @@
     document.getElementById("closeSinPub").addEventListener("click", cerrarSinPub);
     document.getElementById("sinPubNo").addEventListener("click", cerrarSinPub);
     document.getElementById("sinPubSi").addEventListener("click", () => { cerrarSinPub(); document.getElementById("btnPublicarDiv").click(); });
+    // El admin ve cuántos cambios dejó sin publicar la División y quién (a pedido de Guillermo, 20/12): ☰ → "✎ Sin publicar de la División (N)".
+    // Lee el borrador del mes que mira (las reglas ya le dejan leerlo).
+    let borrAdmUnsub = null, borrAdmMes = "", borrAdmDoc = null;
+    function vigilarBorrAdm() {
+      const quiero = currentUser === "ADMIN" && fbReady && fbDb && currentMes ? currentMes : "";
+      if (quiero === borrAdmMes && (borrAdmUnsub || !quiero)) return;
+      if (borrAdmUnsub) { borrAdmUnsub(); borrAdmUnsub = null; }
+      borrAdmMes = quiero; borrAdmDoc = null; ponerBtnBorrAdm();
+      if (!quiero) return;
+      borrAdmUnsub = fbDb.collection(BORR_COLLECTION).doc(quiero).onSnapshot(d => {
+        if (borrAdmMes !== quiero) return;
+        borrAdmDoc = d.exists ? (d.data() || {}) : {};
+        ponerBtnBorrAdm();
+        if (document.getElementById("borrAdmOverlay").classList.contains("open")) renderBorrAdm();
+      }, err => { console.warn("Borrador (admin):", err); borrAdmUnsub = null; });
+    }
+    setInterval(() => { try { vigilarBorrAdm(); } catch (e) {} }, 4000);
+    // Lo sin publicar, agrupado por quién: [{ n, items: [texto] }]
+    function borrAdmGrupos() {
+      const b = borrAdmDoc || {}, e = b.e || {}, g = {};
+      const de = (a, txt) => { const n = (a && a.n) || "la División", k = (a && a.l ? a.l + "|" + (a.o || "") : "") || n;
+        (g[k] = g[k] || { n, items: [] }).items.push(txt); };
+      const pos = {};
+      people.forEach((p, pi) => { if (p && p.id != null) pos[String(p.id)] = pi; });
+      Object.keys(e).sort((x, y) => { const dx = Number(x.slice(x.lastIndexOf("_") + 1)), dy = Number(y.slice(y.lastIndexOf("_") + 1)); return dx - dy; }).forEach(k => {
+        const v = e[k]; if (!v) return;
+        const cut = k.lastIndexOf("_"), id = k.slice(0, cut), di = Number(k.slice(cut + 1)), pi = pos[id];
+        const nom = pi != null ? String(people[pi].name).split(",")[0].trim() : "Legajo " + id;
+        const antes = pi != null ? ((ORIGINAL_CODES[pi] || [])[di] || "—") : "";
+        de(v, "Día " + (di + 1) + ": " + nom + " " + (antes ? antes + " → " : "") + (v.c || "—"));
+      });
+      const cols = Object.keys(sinPorCol(b.col));
+      if (cols.length) de(autorCol(b.col), "Colores: " + cols.join(", "));
+      return Object.values(g).sort((a, b) => b.items.length - a.items.length);
+    }
+    function ponerBtnBorrAdm() {
+      let btn = document.getElementById("btnBorrAdm");
+      const lista = document.getElementById("adminMenuList");
+      if (!btn && lista) {
+        btn = document.createElement("button");
+        btn.type = "button"; btn.id = "btnBorrAdm"; btn.className = "json-btn";
+        btn.addEventListener("click", () => { document.getElementById("adminMenuOverlay").classList.remove("open"); renderBorrAdm(); document.getElementById("borrAdmOverlay").classList.add("open"); });
+        lista.appendChild(btn);
+      }
+      if (!btn) return;
+      const n = borrAdmGrupos().reduce((s, x) => s + x.items.length, 0);
+      btn.textContent = "✎ Sin publicar de la División" + (n ? " (" + n + ")" : "");
+      btn.classList.toggle("pending", n > 0);
+    }
+    function renderBorrAdm() {
+      const gs = borrAdmGrupos(), body = document.getElementById("borrAdmBody");
+      const n = gs.reduce((s, x) => s + x.items.length, 0);
+      document.getElementById("borrAdmTitle").textContent = "✎ Sin publicar de la División" + (n ? " (" + n + ")" : "");
+      if (!gs.length) { body.innerHTML = '<div class="ba-vacio">La División no dejó nada sin publicar en ' + escHtmlIni(MES.nombre.toLowerCase()) + ".</div>"; return; }
+      body.innerHTML = gs.map(x => '<div class="ba-quien">' + escHtmlIni(x.n) + " · " + (x.items.length === 1 ? "1 cambio" : x.items.length + " cambios") + "</div>" +
+        x.items.map(t => '<div class="ba-lin">' + escHtmlIni(t) + "</div>").join("")).join("");
+    }
+    document.getElementById("closeBorrAdm").addEventListener("click", () => document.getElementById("borrAdmOverlay").classList.remove("open"));
     function setDivisionUI() {
       try { actualizarBtnChats(); } catch (e) {}
       document.body.classList.toggle("is-division", soyDivision());
@@ -11639,6 +11732,11 @@
     #firmaAutor .fa-nom { font-size: clamp(2.6rem, 12vw, 7rem); font-weight: 800; line-height: 1.05; }
     #firmaAutor .fa-pie { margin-top: 18px; font-size: clamp(.9rem, 3vw, 1.2rem); color: #cbd5e1; }
     #sinPubBody p { font-size: 1.1rem; line-height: 1.45; margin: 10px 0; }
+    #sinPubBody .sinpub-nota { font-size: .9rem; color: #64748b; }
+    #borrAdmBody { max-height: 65vh; overflow: auto; }
+    #borrAdmBody .ba-quien { font-weight: 800; margin: 12px 0 4px; font-size: 1.05rem; }
+    #borrAdmBody .ba-lin { font-size: .95rem; padding: 3px 0 3px 10px; color: #1e293b; }
+    #borrAdmBody .ba-vacio { color: #64748b; padding: 10px 0; }
     #pushOverlay .palette-modal { max-width: 420px; display: flex; flex-direction: column; }
     #pushOverlay .nov-tag { align-self: flex-start; background: #ea580c; color: #fff; font-weight: 800; letter-spacing: .08em; font-size: .95rem; padding: 6px 14px; border-radius: 999px; }
     #pushOverlay h3 { font-size: 1.5rem; line-height: 1.2; margin: 12px 0 4px; color: #0f172a; }

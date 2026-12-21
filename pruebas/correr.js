@@ -492,6 +492,17 @@ function chequear(nombre, cond, detalle) {
       chequear("el admin ve en la grilla el pedido de A a C (en los dos turnos)", vAd.a === "dir-adm" && vAd.c === "dir-adm", vAd);
       chequear("al tocarlo ve quién le pide qué a quién", vAd.abre && /le pide a/.test(vAd.txt) && /Esperando que/.test(vAd.txt), vAd);
       chequear("B no lo ve", !(await B.evaluate(([s, d]) => /dir-adm/.test(propClase(s.a, d) + propClase(s.c, d)), [s, dirAdmDia])));
+      // Dos pedidos en el mismo casillero: el admin ve los dos (a pedido de Guillermo, 21/12)
+      const pidioB = await B.evaluate(async ([s, d]) => { openShiftPicker(s.c, d); await new Promise(r => setTimeout(r, 600));
+        const b = document.getElementById("dirPedir"); const ok = !!b && !b.disabled; if (ok) b.click(); else closeDir(); return ok; }, [s, dirAdmDia]);
+      if (pidioB) {
+        await wait(1500);
+        const v2 = await AD.evaluate(([s, d]) => { verDirAdm(s.c, d); const r = { tit: document.getElementById("dirTitle").textContent,
+          txt: document.getElementById("dirBody").innerText, n: document.querySelectorAll("#dirBody .dir-uno").length }; closeDir(); return r; }, [s, dirAdmDia]);
+        chequear("con dos pedidos en el casillero, el admin ve los dos", v2.n === 2 && /^2 pedidos/.test(v2.tit) && (v2.txt.match(/le pide a/g) || []).length === 2, v2);
+        await B.evaluate(([s, d]) => fbDb.collection(PED_COLLECTION).doc(currentMes + "_" + people[s.b].id + "_" + (d + 1) + "_a" + people[s.c].id).delete(), [s, dirAdmDia]);
+        await wait(1200);
+      }
       await C.evaluate(([s, d]) => { revisarAvisos(); cerrarAvisos(); openShiftPicker(s.a, d);
         [...document.querySelectorAll("#dirActions button")].find(x => x.textContent === "No, gracias").click(); }, [s, dirAdmDia]);
       await wait(1500);

@@ -115,6 +115,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   **El admin los ve mientras esperan respuesta** (a pedido de Guillermo, 18/12): en la vista A y en la D (no en CJ), los dos turnos de un pedido
   a un compañero sin responder llevan borde violeta punteado, sin flechitas (`dirAdmEn` → clase `dir-adm` en `propClase`). Al tocarlo, "Ana le pide a Bruno:
   Le pide su TE / Le da su E · Esperando que Bruno responda", con Cerrar y ✎ Cambiar a mano (`verDirAdm`, reusa `dirOverlay`). Solo el admin (ni la División).
+  Si hay varios pedidos en ese casillero, el cuadro los muestra todos, uno debajo del otro ("2 pedidos entre compañeros", el más viejo primero;
+  a pedido de Guillermo, 21/12; antes mostraba solo el primero y decía "Hay 2 pedidos en este casillero").
 - **Cambios** (pedidos de cambio de turno, `pedidos_jefes`): quien pide da su turno de ese
   día y marca lo que **acepta** (`acepta`: uno o varios turnos, `"*"` = cualquiera, o `F`
   ofreciendo sus francos en `francos`). Otros responden "Me sirve"; quien pidió confirma y

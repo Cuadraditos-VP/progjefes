@@ -9162,14 +9162,15 @@
     function verDirAdm(pi, di) {
       const ks = dirAdmEn(pi, di);
       if (!ks.length) return false;
-      const d = pedidosDocs[ks[0]];
-      document.getElementById("dirTitle").textContent = "Pedido entre compañeros · " + fechaTxt(di);
-      document.getElementById("dirBody").innerHTML =
-        '<div class="dir-txt"><b>' + escH(d.name) + "</b> le pide a <b>" + escH(d.para.name) + "</b>:</div>" +
+      // Todos los pedidos del casillero, uno debajo del otro, el más viejo primero (a pedido de Guillermo, 21/12)
+      const ds = ks.map(k => pedidosDocs[k]).sort((a, b) => (Number(a.t) || 0) - (Number(b.t) || 0));
+      const hora = t => (x => x.getDate() + "/" + (x.getMonth() + 1) + " a las " + String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"))(new Date(t || 0));
+      document.getElementById("dirTitle").textContent = (ds.length > 1 ? ds.length + " pedidos entre compañeros · " : "Pedido entre compañeros · ") + fechaTxt(di);
+      document.getElementById("dirBody").innerHTML = ds.map((d, i) =>
+        '<div class="dir-uno"' + (i ? ' style="border-top:2px dashed #c4b5fd;margin-top:12px;padding-top:10px"' : "") + ">" +
+        '<div class="dir-txt">' + (ds.length > 1 ? "<b>" + (i + 1) + ".</b> " : "") + "<b>" + escH(d.name) + "</b> le pide a <b>" + escH(d.para.name) + "</b>:</div>" +
         dirFilas("Le pide su", d.para.tiene, "Le da su", d.ofrece) +
-        '<div class="dir-txt" style="color:#64748b">Esperando que ' + escH(primerNombre(d.para.name)) + " responda. Lo pidió el " +
-          (x => x.getDate() + "/" + (x.getMonth() + 1) + " a las " + String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"))(new Date(d.t || 0)) + ".</div>" +
-        (ks.length > 1 ? '<div class="dir-txt">Hay ' + ks.length + " pedidos en este casillero.</div>" : "");
+        '<div class="dir-txt" style="color:#64748b">Esperando que ' + escH(primerNombre(d.para.name)) + " responda. Lo pidió el " + hora(d.t) + ".</div></div>").join("");
       document.getElementById("dirActions").innerHTML = "";
       dirBoton("Cerrar", "btn-clear", closeDir);
       dirBoton("✎ Cambiar a mano", "btn-done", () => { closeDir(); openShiftPicker(pi, di); });

@@ -1846,6 +1846,25 @@ function chequear(nombre, cond, detalle) {
         const btAd2 = await AD.evaluate(() => { renderAcuerdos(); return [...document.querySelectorAll("#acuerdosList button")].map(b => b.textContent); });
         chequear("después al admin le dice \"En lo oficial ✓\"", btAd2.includes("En lo oficial ✓"), btAd2);
         if (html.includes("if (yaOfi) btns.appendChild(del)")) chequear("ya en lo oficial, el admin sí puede \"Eliminar\"", btAd2.includes("Eliminar"), btAd2);
+        // Otro cambio avalado después en el mismo casillero: el primero sigue resuelto (a pedido de Guillermo, 21/12;
+        // antes volvía a "Falta avalar" con "Pasar a lo oficial", que habría deshecho el segundo)
+        const zR = await A.evaluate(([s, d]) => actualDe(s.c, d), [s, dR]);
+        if (zR && !/^(F|LIC|LAO)$/.test(zR) && zR !== yR) {
+          await A.evaluate(([s, d, z]) => { cerrarAvisos(); pedTengoSel = actualDe(s.a, d); guardarPedido(s.a, d, [z]); closePedido(); }, [s, dR, zR]);
+          await wait(1000);
+          await C.evaluate(([s, d]) => { responderPedido(s.a, d, true); closePedido(); }, [s, dR]);
+          await wait(1000);
+          await A.evaluate(([s, d]) => { const r = pedidoDe(people[s.a].id, d).respuestas[s.idc]; confirmarAcuerdo(s.a, d, r); }, [s, dR]);
+          await wait(3000);
+          const k2 = await AD.evaluate(([s, d, k1]) => Object.keys(pedidosDocs).find(k => { const a = pedidosDocs[k];
+            return k !== k1 && a && a.estado === "acordado" && String(a.id) === s.ida && a.dia === d + 1; }), [s, dR, kAd]);
+          await AD.evaluate(k => { const orig = window.confirm; window.confirm = () => true; oficializarAcuerdo(k, pedidosDocs[k]); window.confirm = orig; }, k2);
+          await wait(3500);
+          chequear("un segundo cambio avalado en el mismo casillero queda en lo oficial", codDe(s.ida, dR) === zR, codDe(s.ida, dR));
+          const r2 = await AD.evaluate(k => { renderAcuerdos(); return { ofi: acuerdoEnOficial(pedidosDocs[k]), acu: document.getElementById("btnPedidos").dataset.acu || "",
+            falta: /Falta avalar/.test(document.getElementById("acuerdosList").innerText) }; }, kAd);
+          chequear("y el primero sigue resuelto (no vuelve a \"Falta avalar\")", r2.ofi && !r2.falta && !Number(r2.acu), r2);
+        }
         await A.evaluate(() => cerrarAvisos()); await B.evaluate(() => cerrarAvisos());
       }
       await D.evaluate(() => document.getElementById("closeAcuerdos").click());

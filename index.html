@@ -4404,6 +4404,7 @@
         pushNovT = null;
         if (!pushPuedeUsar() || Notification.permission !== "default") return;
         if (document.querySelector(".open") || document.getElementById("logoNovedad") || document.hidden) { pushNovT = setTimeout(intentar, 3000); return; }
+        if (window.__cartelYa) return; window.__cartelYa = 1;   // un cartel por vez cada vez que se abre la app (a pedido de Guillermo, 22/12)
         document.getElementById("pushOverlay").classList.add("open");
       };
       pushNovT = setTimeout(intentar, 4000);
@@ -9814,6 +9815,7 @@
     function abrirClave() {
       const ov = claveOverlay();
       if (ov.classList.contains("open")) return;
+      window.__cartelYa = 1;   // la clave cuenta como el cartel de esta apertura: las novedades salen las próximas veces
       const me = miPersona();
       let nom = "";
       try { nom = localStorage.getItem("jefYoNombre") || ""; } catch (e) {}

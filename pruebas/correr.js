@@ -511,6 +511,14 @@ function chequear(nombre, cond, detalle) {
       if (html.includes("function renderDirList")) {
         const lst = await AD.evaluate(() => { renderDirList(); return document.getElementById("dirListBody").innerText; });
         chequear("en ☰ → Pedidos entre compañeros el admin ve que C no aceptó", /No aceptó/.test(lst) && /le pidió a/.test(lst), lst);
+        if (html.includes("dl-borrar")) {
+          const cuenta = () => AD.evaluate(() => ({ lista: dirListItems().length, docs: Object.keys(pedidosDocs).filter(k => esDirigido(pedidosDocs[k])).length }));
+          const n0 = await cuenta();
+          await AD.evaluate(() => { window.__conf = window.confirm; window.confirm = () => true; document.querySelector("#dirListBody .dl-borrar").click(); window.confirm = window.__conf; });
+          await wait(1500);
+          const tras = await cuenta();
+          chequear("con el 🗑 el admin lo saca de la lista (y el pedido sigue)", tras.lista === n0.lista - 1 && tras.docs === n0.docs, { n0, tras });
+        }
       }
     }
     if (html.includes("vpFueAdmin")) {

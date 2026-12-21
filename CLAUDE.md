@@ -121,6 +121,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   `dirListItems`, `renderDirList`): todos los del mes, el más reciente arriba, con Esperando / Aceptó · Nº / No aceptó / Ya no vale y las horas.
   Para eso los que dijeron que no ya no se borran (`pedidoColgado` devuelve false si tiene `no`), al volver a pedir lo mismo el "no" de antes
   queda en `antes` (hasta 10) y el acordado guarda `pidio` (hora del pedido) y `antes`. No necesita reglas nuevas.
+  Cada renglón tiene un 🗑 (a pedido de Guillermo, 21/12) que solo lo saca de la lista: anota `dlOc: 1` en el doc (o `oc: 1` en ese "no" de `antes`); el pedido no cambia.
 - **Cambios** (pedidos de cambio de turno, `pedidos_jefes`): quien pide da su turno de ese
   día y marca lo que **acepta** (`acepta`: uno o varios turnos, `"*"` = cualquiera, o `F`
   ofreciendo sus francos en `francos`). Otros responden "Me sirve"; quien pidió confirma y

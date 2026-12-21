@@ -1636,6 +1636,9 @@
     #dirListBody .dl-txt { font-size: .95rem; margin-top: 3px; }
     #dirListBody .dl-txt .pill { font-size: .8rem; }
     #dirListBody .dl-hora { font-size: .8rem; color: #64748b; margin-top: 2px; }
+    #dirListBody .dl-der { display: inline-flex; align-items: center; gap: 6px; }
+    #dirListBody .dl-borrar { border: none; background: none; cursor: pointer; font-size: 1rem; padding: 2px 4px; border-radius: 6px; opacity: .55; }
+    #dirListBody .dl-borrar:hover { opacity: 1; background: #fee2e2; }
     #dirListBody .dl-vacio { color: #64748b; padding: 10px 0; }
     .dir-txt .pill { font-size: 0.85rem; }
     #dirActions { gap: 8px; }
@@ -9210,20 +9213,21 @@
     }
     function dirListItems() {
       const out = [];
-      const viejos = (d, dia) => (Array.isArray(d.antes) ? d.antes : []).forEach(a => out.push({ dia, de: d.name, para: (d.para || d.con || {}).name,
-        pide: a.tiene, da: a.ofrece, est: "no", t: Number(a.no) || Number(a.t) || 0, tp: a.t, tr: a.no }));
+      // 🗑 del admin: dlOc en el doc (o oc en un "no" de antes) lo saca de la lista; el pedido no se toca
+      const viejos = (d, dia, k) => (Array.isArray(d.antes) ? d.antes : []).forEach((a, ai) => { if (a && !a.oc) out.push({ k, ai, dia, de: d.name, para: (d.para || d.con || {}).name,
+        pide: a.tiene, da: a.ofrece, est: "no", t: Number(a.no) || Number(a.t) || 0, tp: a.t, tr: a.no }); });
       Object.keys(pedidosDocs).forEach(k => {
         const d = pedidosDocs[k];
         if (!d || d.mes !== currentMes) return;
         const dia = Number(d.dia) - 1;
         if (esDirigido(d)) {
           const est = d.no ? "no" : dirPendiente(d) ? "esp" : "ya";
-          out.push({ dia, de: d.name, para: d.para.name, pide: d.para.tiene, da: d.ofrece, est, t: d.no ? Number(d.no.t) || 0 : Number(d.t) || 0, tp: d.t, tr: d.no && d.no.t });
-          viejos(d, dia);
+          if (!d.dlOc) out.push({ k, dia, de: d.name, para: d.para.name, pide: d.para.tiene, da: d.ofrece, est, t: d.no ? Number(d.no.t) || 0 : Number(d.t) || 0, tp: d.t, tr: d.no && d.no.t });
+          viejos(d, dia, k);
         } else if (d.dirigido && d.con) {
-          out.push({ dia, de: d.name, para: d.con.name, pide: d.quiere, da: d.ofrece, est: "si", num: d.num, rech: d.estado === "rechazado",
+          if (!d.dlOc) out.push({ k, dia, de: d.name, para: d.con.name, pide: d.quiere, da: d.ofrece, est: "si", num: d.num, rech: d.estado === "rechazado",
             t: Number(d.t) || 0, tp: d.pidio, tr: d.t });
-          viejos(d, dia);
+          viejos(d, dia, k);
         }
       });
       return out.sort((a, b) => b.t - a.t);
@@ -9247,14 +9251,24 @@
       document.getElementById("dirListTitle").textContent = "⇄ Pedidos entre compañeros" + (its.length ? " (" + its.length + ")" : "");
       if (!its.length) { body.innerHTML = '<div class="dl-vacio">No hubo pedidos entre compañeros en ' + escH(MES.nombre.toLowerCase()) + ".</div>"; return; }
       const ESTS = { esp: ["dl-esp", "Esperando"], si: ["dl-si", "Aceptó"], no: ["dl-no", "No aceptó"], ya: ["dl-ya", "Ya no vale"] };
-      body.innerHTML = its.map(x => {
+      body.innerHTML = its.map((x, i) => {
         const e = ESTS[x.est];
         const txt = x.est === "si" ? "Aceptó" + (x.num ? " · Nº " + x.num : "") + (x.rech ? " · rechazado" : "") : e[1];
         const horas = (x.tp ? "Pidió " + horaCorta(x.tp) : "") + (x.tr ? (x.tp ? " · " : "") + (x.est === "si" ? "aceptó " : x.est === "no" ? "dijo que no " : "") + horaCorta(x.tr) : "");
-        return '<div class="dl-row"><div class="dl-top"><span class="dl-dia">' + escH(fechaTxt(x.dia)) + '</span><span class="dl-est ' + e[0] + '">' + escH(txt) + "</span></div>" +
+        return '<div class="dl-row"><div class="dl-top"><span class="dl-dia">' + escH(fechaTxt(x.dia)) + '</span><span class="dl-der"><span class="dl-est ' + e[0] + '">' + escH(txt) + '</span><button type="button" class="dl-borrar" data-i="' + i + '" title="Sacar de la lista">🗑</button></span></div>' +
           '<div class="dl-txt"><b>' + escH(x.de) + "</b> le pidió a <b>" + escH(x.para) + "</b> su " + pill(x.pide) + " por su " + pill(x.da) + "</div>" +
           (horas ? '<div class="dl-hora">' + escH(horas) + "</div>" : "") + "</div>";
       }).join("");
+      body.querySelectorAll(".dl-borrar").forEach(b => b.addEventListener("click", () => {
+        const x = its[Number(b.dataset.i)], d = x && pedidosDocs[x.k];
+        if (!d || !fbDb || !confirm("¿Sacarlo de la lista?\n(El pedido no cambia: solo deja de aparecer acá.)")) return;
+        let cambio;
+        if (x.ai != null) { const antes = (d.antes || []).map((a, ai) => ai === x.ai ? Object.assign({}, a, { oc: 1 }) : a); cambio = { antes }; }
+        else cambio = { dlOc: 1 };
+        Object.assign(d, cambio);   // se va al instante; Firebase lo confirma después
+        renderDirList(); ponerBtnDirList();
+        fbDb.collection(PED_COLLECTION).doc(x.k).update(cambio).catch(e => console.warn("No se pudo sacar de la lista", e));
+      }));
     }
     document.getElementById("closeDirList").addEventListener("click", () => document.getElementById("dirListOverlay").classList.remove("open"));
     function dirClase(pi, di) {

@@ -8677,9 +8677,19 @@
     function acuerdoEnOficial(a) {
       const cambios = cambiosDeAcuerdo(a);
       if (!cambios) return false;
+      // Un acuerdo ya avalado cuyo casillero se volvió a publicar después (por ejemplo, otro cambio avalado ese mismo día)
+      // sigue resuelto: lo oficial de ahora es lo último que se avaló (a pedido de Guillermo, 21/12; antes volvía a
+      // "Falta avalar" con "Pasar a lo oficial", que habría deshecho el cambio de después)
+      const fb = a.pasado ? docMesOficial(a.mes) : null;
+      const publicadoDespues = c => {
+        if (!fb) return false;
+        const k = c.id + ":" + c.di, pp = fb.publicadoPor && fb.publicadoPor[k];
+        const t = Math.max(Number(pp && pp.t) || 0, Number(fb.changedAt && fb.changedAt[k]) || 0);
+        return t > Number(a.t || 0);
+      };
       return cambios.every(c => {
         const pi = people.findIndex(p => String(p.id) === String(c.id));
-        return pi < 0 || oficialDe(pi, c.di) === String(c.code || "").toUpperCase();
+        return pi < 0 || oficialDe(pi, c.di) === String(c.code || "").toUpperCase() || publicadoDespues(c);
       });
     }
     async function oficializarAcuerdo(k, a) {

@@ -117,6 +117,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Le pide su TE / Le da su E · Esperando que Bruno responda", con Cerrar y ✎ Cambiar a mano (`verDirAdm`, reusa `dirOverlay`). Solo el admin (ni la División).
   Si hay varios pedidos en ese casillero, el cuadro los muestra todos, uno debajo del otro ("2 pedidos entre compañeros", el más viejo primero;
   a pedido de Guillermo, 21/12; antes mostraba solo el primero y decía "Hay 2 pedidos en este casillero").
+  **Lista de pedidos entre compañeros** (a pedido de Guillermo, 21/12): ☰ del admin → "⇄ Pedidos entre compañeros (N)" (`btnDirList`, `dirListOverlay`,
+  `dirListItems`, `renderDirList`): todos los del mes, el más reciente arriba, con Esperando / Aceptó · Nº / No aceptó / Ya no vale y las horas.
+  Para eso los que dijeron que no ya no se borran (`pedidoColgado` devuelve false si tiene `no`), al volver a pedir lo mismo el "no" de antes
+  queda en `antes` (hasta 10) y el acordado guarda `pidio` (hora del pedido) y `antes`. No necesita reglas nuevas.
 - **Cambios** (pedidos de cambio de turno, `pedidos_jefes`): quien pide da su turno de ese
   día y marca lo que **acepta** (`acepta`: uno o varios turnos, `"*"` = cualquiera, o `F`
   ofreciendo sus francos en `francos`). Otros responden "Me sirve"; quien pidió confirma y

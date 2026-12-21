@@ -508,6 +508,10 @@ function chequear(nombre, cond, detalle) {
       await wait(1500);
       await A.evaluate(() => { revisarAvisos(); cerrarAvisos(); });
       chequear("cuando C responde, al admin se le va la marca", (await AD.evaluate(([s, d]) => propClase(s.a, d) + propClase(s.c, d), [s, dirAdmDia])) !== "dir-admdir-adm");
+      if (html.includes("function renderDirList")) {
+        const lst = await AD.evaluate(() => { renderDirList(); return document.getElementById("dirListBody").innerText; });
+        chequear("en ☰ → Pedidos entre compañeros el admin ve que C no aceptó", /No aceptó/.test(lst) && /le pidió a/.test(lst), lst);
+      }
     }
     if (html.includes("vpFueAdmin")) {
       const visible = pg => pg.evaluate(() => getComputedStyle(document.getElementById("btnUser")).display !== "none");

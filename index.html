@@ -1624,6 +1624,19 @@
     #pedidoOverlay, #yoOverlay, #avisosOverlay, #infoOverlay, #dirOverlay { z-index: 1200; }
     /* Pedido a un compañero (17/12) */
     .dir-txt { font-size: 0.95rem; line-height: 1.5; margin-top: 4px; }
+    /* Lista de pedidos entre compañeros (admin) */
+    #dirListBody .dl-row { border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+    #dirListBody .dl-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    #dirListBody .dl-dia { font-weight: 800; }
+    #dirListBody .dl-est { font-size: .8rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    #dirListBody .dl-esp { background: #ede9fe; color: #6d28d9; }
+    #dirListBody .dl-si { background: #dcfce7; color: #15803d; }
+    #dirListBody .dl-no { background: #fee2e2; color: #b91c1c; }
+    #dirListBody .dl-ya { background: #f1f5f9; color: #64748b; }
+    #dirListBody .dl-txt { font-size: .95rem; margin-top: 3px; }
+    #dirListBody .dl-txt .pill { font-size: .8rem; }
+    #dirListBody .dl-hora { font-size: .8rem; color: #64748b; margin-top: 2px; }
+    #dirListBody .dl-vacio { color: #64748b; padding: 10px 0; }
     .dir-txt .pill { font-size: 0.85rem; }
     #dirActions { gap: 8px; }
     #dirActions .btn { font-size: 1.05rem; padding: 14px 10px; }
@@ -2124,6 +2137,7 @@
   <div class="palette-overlay" id="sinPubOverlay"><div class="palette-modal"><div class="palette-header"><h3>⬆ Cambios sin publicar</h3><button class="close-btn" id="closeSinPub" title="Cerrar">×</button></div><div id="sinPubBody"></div><div class="palette-actions"><button class="btn btn-clear" id="sinPubNo">Más tarde</button><button class="btn btn-done" id="sinPubSi">⬆ Publicar ahora</button></div></div></div>
   <div class="palette-overlay" id="borrAdmOverlay"><div class="palette-modal"><div class="palette-header"><h3 id="borrAdmTitle">✎ Sin publicar de la División</h3><button class="close-btn" id="closeBorrAdm" title="Cerrar">×</button></div><div id="borrAdmBody"></div></div></div>
   <div class="palette-overlay" id="pushOverlay"><div class="palette-modal"><span class="nov-tag">NOVEDAD</span><h3>🔔 Avisos en el celular</h3><div id="pushBody"><p>El celular te puede avisar, <b>aunque la app esté cerrada</b>, cuando:</p><ul><li>un compañero te pide un cambio,</li><li>te aceptan un pedido (o alguien se interesa en el tuyo).</li></ul><p>Al tocar <b>Activar avisos</b> el celular te pregunta si permitís las notificaciones: decí que <b>sí</b>.</p></div><div class="palette-actions"><button class="btn btn-clear" id="pushNo">Ahora no</button><button class="btn btn-done" id="pushSi">🔔 Activar avisos</button></div></div></div>
+  <div class="palette-overlay" id="dirListOverlay"><div class="palette-modal"><div class="palette-header"><h3 id="dirListTitle">⇄ Pedidos entre compañeros</h3><button class="close-btn" id="closeDirList" title="Cerrar">×</button></div><div id="dirListBody"></div></div></div>
   <div class="palette-overlay" id="dirOverlay">
     <div class="palette-modal">
       <div class="palette-header">
@@ -6325,6 +6339,7 @@
     // lo que ofrecía (con una versión vieja de la app, que no lo quitaba sola). No se muestra más, como un vencido,
     // y el celular del dueño o el admin lo borra de Firebase (limpiarColgados).
     function pedidoColgado(d) {
+      if (d && d.no) return false;   // un pedido a un compañero que dijo que no queda guardado (el admin lo ve en ☰ → Pedidos entre compañeros)
       if (!d || !d.quiere || cerrado(d) || d.estado === "rechazado" || !d.dia) return false;
       if (ladoColgado(d, d)) return true;
       // Pedido a un compañero (17/12): también se cae si el otro ya no tiene el turno que se le pedía
@@ -6398,6 +6413,7 @@
     function rebuildPedidos() {
       PED_REF = {};
       try { limpiarColgados(); } catch (e) {}
+      try { ponerBtnDirList(); if (document.getElementById("dirListOverlay").classList.contains("open")) renderDirList(); } catch (e) {}
       // Sin nombre elegido no se ven los pedidos de los demás
       if (!veCambiosAjenos()) { PED_CODES = people.map(() => Array(DAYS).fill("")); return; }
       PED_CODES = people.map((p, pi) => {
@@ -9187,6 +9203,60 @@
       dirOverlay.classList.add("open");
       return true;
     }
+    // Admin: ☰ → "⇄ Pedidos entre compañeros": todos los del mes, esperando, aceptados y no aceptados (a pedido de Guillermo, 21/12)
+    function horaCorta(t) {
+      const x = new Date(Number(t) || 0);
+      return x.getDate() + "/" + (x.getMonth() + 1) + " " + String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0");
+    }
+    function dirListItems() {
+      const out = [];
+      const viejos = (d, dia) => (Array.isArray(d.antes) ? d.antes : []).forEach(a => out.push({ dia, de: d.name, para: (d.para || d.con || {}).name,
+        pide: a.tiene, da: a.ofrece, est: "no", t: Number(a.no) || Number(a.t) || 0, tp: a.t, tr: a.no }));
+      Object.keys(pedidosDocs).forEach(k => {
+        const d = pedidosDocs[k];
+        if (!d || d.mes !== currentMes) return;
+        const dia = Number(d.dia) - 1;
+        if (esDirigido(d)) {
+          const est = d.no ? "no" : dirPendiente(d) ? "esp" : "ya";
+          out.push({ dia, de: d.name, para: d.para.name, pide: d.para.tiene, da: d.ofrece, est, t: d.no ? Number(d.no.t) || 0 : Number(d.t) || 0, tp: d.t, tr: d.no && d.no.t });
+          viejos(d, dia);
+        } else if (d.dirigido && d.con) {
+          out.push({ dia, de: d.name, para: d.con.name, pide: d.quiere, da: d.ofrece, est: "si", num: d.num, rech: d.estado === "rechazado",
+            t: Number(d.t) || 0, tp: d.pidio, tr: d.t });
+          viejos(d, dia);
+        }
+      });
+      return out.sort((a, b) => b.t - a.t);
+    }
+    function ponerBtnDirList() {
+      if (currentUser !== "ADMIN") return;
+      let btn = document.getElementById("btnDirList");
+      const lista = document.getElementById("adminMenuList");
+      if (!btn && lista) {
+        btn = document.createElement("button");
+        btn.type = "button"; btn.id = "btnDirList"; btn.className = "json-btn";
+        btn.addEventListener("click", () => { document.getElementById("adminMenuOverlay").classList.remove("open"); renderDirList(); document.getElementById("dirListOverlay").classList.add("open"); });
+        lista.appendChild(btn);
+      }
+      if (!btn) return;
+      const n = dirListItems().length;
+      btn.textContent = "⇄ Pedidos entre compañeros" + (n ? " (" + n + ")" : "");
+    }
+    function renderDirList() {
+      const its = dirListItems(), body = document.getElementById("dirListBody");
+      document.getElementById("dirListTitle").textContent = "⇄ Pedidos entre compañeros" + (its.length ? " (" + its.length + ")" : "");
+      if (!its.length) { body.innerHTML = '<div class="dl-vacio">No hubo pedidos entre compañeros en ' + escH(MES.nombre.toLowerCase()) + ".</div>"; return; }
+      const ESTS = { esp: ["dl-esp", "Esperando"], si: ["dl-si", "Aceptó"], no: ["dl-no", "No aceptó"], ya: ["dl-ya", "Ya no vale"] };
+      body.innerHTML = its.map(x => {
+        const e = ESTS[x.est];
+        const txt = x.est === "si" ? "Aceptó" + (x.num ? " · Nº " + x.num : "") + (x.rech ? " · rechazado" : "") : e[1];
+        const horas = (x.tp ? "Pidió " + horaCorta(x.tp) : "") + (x.tr ? (x.tp ? " · " : "") + (x.est === "si" ? "aceptó " : x.est === "no" ? "dijo que no " : "") + horaCorta(x.tr) : "");
+        return '<div class="dl-row"><div class="dl-top"><span class="dl-dia">' + escH(fechaTxt(x.dia)) + '</span><span class="dl-est ' + e[0] + '">' + escH(txt) + "</span></div>" +
+          '<div class="dl-txt"><b>' + escH(x.de) + "</b> le pidió a <b>" + escH(x.para) + "</b> su " + pill(x.pide) + " por su " + pill(x.da) + "</div>" +
+          (horas ? '<div class="dl-hora">' + escH(horas) + "</div>" : "") + "</div>";
+      }).join("");
+    }
+    document.getElementById("closeDirList").addEventListener("click", () => document.getElementById("dirListOverlay").classList.remove("open"));
     function dirClase(pi, di) {
       if (currentUser === "ADMIN" || !miLegajo) return "";
       if (dirEntrante(pi, di)) return "prop-sirve";
@@ -9313,6 +9383,9 @@
       const data = { mes: currentMes, id: String(me.p.id), name: me.p.name, dia: di + 1, quiere: suyo, acepta: [suyo], tipo: "turno", francos: null,
         ofrece: mio, para: { id: String(p.id), name: p.name, tiene: suyo }, uid: u ? u.uid : "", t: Date.now() };
       const prev = pedidosDocs[k];
+      // Si ya le había dicho que no, ese "no" queda guardado en antes (para la lista del admin)
+      const antes = (prev && Array.isArray(prev.antes) ? prev.antes : []).concat(prev && prev.no ? [{ t: prev.t || 0, no: prev.no.t || 0, ofrece: prev.ofrece || "", tiene: (prev.para && prev.para.tiene) || "" }] : []);
+      if (antes.length) data.antes = antes.slice(-10);
       pedidosDocs[k] = data;
       closeDir();
       refreshAfterEdit();
@@ -9371,9 +9444,10 @@
       }
       const t = Date.now(), acuId = "acuerdo_" + k + "_" + t;
       const recibe = d.para.tiene || "", ofrece = d.ofrece || "";
-      const acu = { mes: d.mes, dia: Number(d.dia), estado: "acordado", t, descartados: [], dirigido: true,
+      const acu = { mes: d.mes, dia: Number(d.dia), estado: "acordado", t, descartados: [], dirigido: true, pidio: Number(d.t) || 0,
         id: String(d.id), name: d.name, quiere: recibe, ofrece,
         con: { id: String(me.p.id), name: me.p.name, tiene: recibe, recibe: ofrece } };
+      if (Array.isArray(d.antes) && d.antes.length) acu.antes = d.antes;
       dirOlvidar(k);
       delete pedidosDocs[k];
       pedidosDocs[acuId] = acu;

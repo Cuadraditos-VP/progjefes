@@ -178,6 +178,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Guillermo, 3/12). Las que no tienen × (elegir la clave, quién usa la PC) no se cierran.
   Con una charla abierta (☰ → ✉ Mensajes), Escape vuelve a "Todas las charlas" (`.msg-volver`) y recién otro Escape cierra (a pedido de Guillermo, 10/12).
   Los botones ✉ y compartir del almanaque también son `.close-btn` (por el estilo) pero no cuentan (`:not(.share-btn)`; antes Escape abría los mensajes, 7/12).
+- **Un cartel por vez** (a pedido de Guillermo, 22/12; un compañero nuevo los vio todos seguidos): cada vez que se abre la app sale como mucho uno
+  de: elegir la clave, la novedad de cambios con un compañero, "Avisos en el celular" y el recordatorio del logo (`window.__cartelYa`). Los otros salen las próximas veces.
 - **Avisos** ("Novedades de tus cambios"): interesados en tu pedido, confirmación, pedido
   cerrado con otro, admin lo pasó a lo oficial, admin descartó tu cambio.
   **La División cambió tu turno** (a pedido de Guillermo, 3/12): cuando la División publica a mano un turno de alguien

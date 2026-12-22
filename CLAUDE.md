@@ -345,7 +345,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   pasarlo a lo oficial, sin leyenda, con la firma de los dos (o de uno, con "Nadie"). Ya pasado, el ticket está en Acordados.
   Todo eso usa `publicarCeldas` (transacción: solo cambia esas celdas sobre lo último de Firebase y anota
   `publicadoPor["legajo:día"] = {n, t, a}`, a: 1 autorizó / 2 acuerdo / 3 de palabra); al admin le llega aviso de lo que hizo (lo publicado junto va en un solo aviso: un acordado avalado = "Vale D pasó a lo oficial el cambio Nº N del X entre A y B", a pedido de Guillermo, 8/12; igual en el historial). No toca Celulares, invitaciones,
-  colores ni meses. Reglas: `REGLAS-FIREBASE-DIVISION.md`. El admin también puede autorizar ("Autorizado por el administrador").
+  colores ni meses. Reglas: `REGLAS-FIREBASE-DIVISION.md`. El admin también puede autorizar (a los demás les dice solo "Avalado").
   **Colores** (a pedido de Guillermo): la División tiene arriba un menú ☰ (`btnDivMenu`, `divMenuOverlay`) con Colores (`btnColorsDiv`, `puedeColores()`), igual
   que el admin; su ⬆ Publicar los cuenta y los publica en el doc del mes (`colores`; queda en el historial).
   Reglas: `REGLAS-FIREBASE-DIVISION.md`. (En jefes no hay feriados.)
@@ -411,6 +411,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Reglas: `REGLAS-FIREBASE-HISTORIAL.md`.
   **Quién de la División fue lo ve solo el admin** (a pedido de Guillermo): a los empleados y a la misma División, en avisos,
   banco, Acordados y ticket, les dice solo "la División" (`nomDivVisible`, `laDivision`, `textoAutorizado`, `textoRechazo`).
+  **Lo que avaló el administrador lo sabe solo él** (a pedido de Guillermo, 22/12; `soloAdm`): al empleado le llega "✅ Tu cambio del N con X fue
+  avalado" (o "Avalado: tu pedido…"), y a la División no le figura quién fue (cuadro del turno, Cambios del día, Acordados, pedido). El ticket tampoco
+  lo nombra, ni impreso por el admin. Los rechazos y descartes del admin siguen diciendo que fue él.
   El nombre igual se guarda en Firebase (`por`, `pasadoPor`, `rechazo.por`, `publicadoPor`, historial).
   **Etapas** (a pedido de Guillermo, para arrancar de a poco): el admin elige en Celulares, en la fila de la División, el botón
   "Etapa N" (cada toque avanza 1 → 2 → 3; campo `etapa` en `division_*`, sin campo = 3). 1 (de práctica): D e I, cambiar a mano,

@@ -2387,7 +2387,7 @@
     </div>
   </div>
   <div class="palette-overlay" id="cambiosDiaOverlay">
-    <div class="palette-modal msg-modal" style="width:fit-content;min-width:0">
+    <div class="palette-modal msg-modal" style="width:fit-content;min-width:0;max-width:min(96vw,620px)">
       <div class="palette-header" style="gap:12px">
         <h3 id="cambiosDiaTitulo">📜 Cambios del día</h3>
         <button class="close-btn" id="closeCambiosDia" title="Cerrar">×</button>
@@ -5787,7 +5787,9 @@
         let tipo, por;
         if (a.palabra) { tipo = "De palabra"; por = a.por ? (a.por.adm ? "Administrador" : a.por.name || "División") : (a.pasadoPor || "Administrador"); }
         else if (a.estado === "autorizado") { tipo = "Autorizado"; por = a.por ? (a.por.adm ? "Administrador" : a.por.name || "División") : "División"; }
-        else { tipo = a.num ? "Nº " + a.num : "Acordado"; por = a.pasado ? (a.pasadoPor || "Administrador") : '<span style="color:#be185d;font-weight:700">falta avalar</span>'; }
+        else { tipo = a.num ? "Nº " + a.num : "Acordado"; por = a.pasado ? (a.pasadoPor || "Administrador")
+          // Se avala desde acá mismo (a pedido de Guillermo, 22/12)
+          : '<span style="color:#be185d;font-weight:700">falta avalar</span>' + (a.estado === "acordado" && puedeAutorizar() ? ' <button type="button" class="ped-act cd-avalar" data-k="' + escHtmlIni(pk) + '" style="margin-left:6px">Avalar</button>' : ""); }
         if (a.estado === "rechazado") { const r = a.rechazo || {}; tipo += ' <span style="color:#b91c1c;font-weight:700">rechazado</span>'; por = r.adm ? "Administrador" : (r.por || "División"); }
         filas.push({ t: Number(a.estado === "rechazado" && a.rechazo && a.rechazo.t) || Number(a.t) || 0, tipo, partes, por });
       });
@@ -5864,6 +5866,15 @@
       abrirCambiosDia(selectedDay !== null ? selectedDay : (h >= 0 ? h : 0));
     }, true);
     document.getElementById("btnCambiosDia").addEventListener("click", () => abrirCambiosDia());
+    // "Avalar" en un acordado que falta avalar: lo mismo que "Pasar a lo oficial" de Acordados, sin salir del cuadro
+    document.getElementById("cambiosDiaLista").addEventListener("click", async e => {
+      const b = e.target.closest(".cd-avalar");
+      if (!b || b.disabled) return;
+      b.disabled = true;
+      const a = pedidosDocs[b.dataset.k];
+      if (a && a.estado === "acordado" && !a.pasado) await oficializarAcuerdo(b.dataset.k, a);
+      if (document.getElementById("cambiosDiaOverlay").classList.contains("open")) abrirCambiosDia(cdDia);
+    });
     document.getElementById("closeCambiosDia").addEventListener("click", () => document.getElementById("cambiosDiaOverlay").classList.remove("open"));
     document.getElementById("cambiosDiaOverlay").addEventListener("click", e => { if (e.target.id === "cambiosDiaOverlay") e.currentTarget.classList.remove("open"); });
     document.getElementById("btnClearDay").addEventListener("click", () => {

@@ -286,6 +286,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   ("falta avalar" en fucsia, "rechazado · X" en rojo; `cd-por`), y el cuadro mide lo justo. **Ctrl + H** (admin y División) lo abre con el día
   elegido o, si no hay, con hoy (el 1 si se mira otro mes), encima de la grilla del mes sin pasar a la vista de un día (`cdDia`; ← → cambian
   solo el cuadro); otro Ctrl + H lo cierra.
+  **Avalar desde ahí** (a pedido de Guillermo, 22/12): al lado de "falta avalar" hay un botón **Avalar** (admin y División desde la etapa 2;
+  `cd-avalar`), que hace lo mismo que "Pasar a lo oficial" de Acordados (`oficializarAcuerdo`); el cuadro sigue abierto y se actualiza.
 - **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).
   **"Ver mes"** solo en el celular: en la PC (≥760px con mouse) no se ve y del día se sale con Escape.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"

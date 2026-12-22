@@ -288,6 +288,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   ("falta avalar" en fucsia, "rechazado · X" en rojo; `cd-por`), y el cuadro mide lo justo. **Ctrl + H** (admin y División) lo abre con el día
   elegido o, si no hay, con hoy (el 1 si se mira otro mes), encima de la grilla del mes sin pasar a la vista de un día (`cdDia`; ← → cambian
   solo el cuadro); otro Ctrl + H lo cierra.
+  **Avalar desde ahí** (a pedido de Guillermo, 22/12): al lado de "falta avalar" hay un botón **Avalar** (admin y División desde la etapa 2;
+  `cd-avalar`), que hace lo mismo que "Pasar a lo oficial" de Acordados (`oficializarAcuerdo`); el cuadro sigue abierto y se actualiza.
 - **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).
   **"Ver mes"** solo en el celular: en la PC (≥760px con mouse) no se ve y del día se sale con Escape.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"
@@ -345,7 +347,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   pasarlo a lo oficial, sin leyenda, con la firma de los dos (o de uno, con "Nadie"). Ya pasado, el ticket está en Acordados.
   Todo eso usa `publicarCeldas` (transacción: solo cambia esas celdas sobre lo último de Firebase y anota
   `publicadoPor["legajo:día"] = {n, t, a}`, a: 1 autorizó / 2 acuerdo / 3 de palabra); al admin le llega aviso de lo que hizo (lo publicado junto va en un solo aviso: un acordado avalado = "Vale D pasó a lo oficial el cambio Nº N del X entre A y B", a pedido de Guillermo, 8/12; igual en el historial). No toca Celulares, invitaciones,
-  colores ni meses. Reglas: `REGLAS-FIREBASE-DIVISION.md`. El admin también puede autorizar ("Autorizado por el administrador").
+  colores ni meses. Reglas: `REGLAS-FIREBASE-DIVISION.md`. El admin también puede autorizar (a los demás les dice solo "Avalado").
   **Colores** (a pedido de Guillermo): la División tiene arriba un menú ☰ (`btnDivMenu`, `divMenuOverlay`) con Colores (`btnColorsDiv`, `puedeColores()`), igual
   que el admin; su ⬆ Publicar los cuenta y los publica en el doc del mes (`colores`; queda en el historial).
   Reglas: `REGLAS-FIREBASE-DIVISION.md`. (En jefes no hay feriados.)
@@ -411,6 +413,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Reglas: `REGLAS-FIREBASE-HISTORIAL.md`.
   **Quién de la División fue lo ve solo el admin** (a pedido de Guillermo): a los empleados y a la misma División, en avisos,
   banco, Acordados y ticket, les dice solo "la División" (`nomDivVisible`, `laDivision`, `textoAutorizado`, `textoRechazo`).
+  **Lo que avaló el administrador lo sabe solo él** (a pedido de Guillermo, 22/12; `soloAdm`): al empleado le llega "✅ Tu cambio del N con X fue
+  avalado" (o "Avalado: tu pedido…"), y a la División no le figura quién fue (cuadro del turno, Cambios del día, Acordados, pedido). El ticket tampoco
+  lo nombra, ni impreso por el admin. Los rechazos y descartes del admin siguen diciendo que fue él.
   El nombre igual se guarda en Firebase (`por`, `pasadoPor`, `rechazo.por`, `publicadoPor`, historial).
   **Etapas** (a pedido de Guillermo, para arrancar de a poco): el admin elige en Celulares, en la fila de la División, el botón
   "Etapa N" (cada toque avanza 1 → 2 → 3; campo `etapa` en `division_*`, sin campo = 3). 1 (de práctica): D e I, cambiar a mano,

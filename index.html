@@ -2387,7 +2387,7 @@
     </div>
   </div>
   <div class="palette-overlay" id="cambiosDiaOverlay">
-    <div class="palette-modal msg-modal" style="width:fit-content;min-width:0">
+    <div class="palette-modal msg-modal" style="width:fit-content;min-width:0;max-width:min(96vw,620px)">
       <div class="palette-header" style="gap:12px">
         <h3 id="cambiosDiaTitulo">📜 Cambios del día</h3>
         <button class="close-btn" id="closeCambiosDia" title="Cerrar">×</button>
@@ -5773,7 +5773,7 @@
       // El turno de antes en gris, "muerto"; el de ahora con su color (a pedido de Guillermo, 14/12)
       const chipViejo = c => '<b style="display:inline-block;min-width:26px;text-align:center;padding:0 4px;border-radius:4px;border:1.5px solid #94a3b8;background:#e5e7eb;color:#94a3b8">' + (c ? escHtmlIni(c) : "—") + "</b>";
       const parte = (id, d, c) => '<span class="cd-nom">' + escHtmlIni(nom(id)) + '</span><span class="cd-camb" style="justify-self:end;white-space:nowrap">' + chipViejo(d) + " → " + chip(c) + "</span>";
-      const quien = x => x.adm ? "Administrador" : (String(x.n || "") || "División");
+      const quien = x => x.adm ? soloAdm("Administrador") : (String(x.n || "") || "División");
       const filas = [];
       Object.keys(pedidosDocs).forEach(pk => {
         const a = pedidosDocs[pk];
@@ -5786,9 +5786,11 @@
           return parte(c.id, otra ? otra.code : (a.ofrece || iniDe(c.id)), c.code);
         });
         let tipo, por;
-        if (a.palabra) { tipo = "De palabra"; por = a.por ? (a.por.adm ? "Administrador" : a.por.name || "División") : (a.pasadoPor || "Administrador"); }
-        else if (a.estado === "autorizado") { tipo = "Autorizado"; por = a.por ? (a.por.adm ? "Administrador" : a.por.name || "División") : "División"; }
-        else { tipo = a.num ? "Nº " + a.num : "Acordado"; por = a.pasado ? (a.pasadoPor || "Administrador") : '<span style="color:#be185d;font-weight:700">falta avalar</span>'; }
+        if (a.palabra) { tipo = "De palabra"; por = a.por ? (a.por.adm ? soloAdm("Administrador") : a.por.name || "División") : (a.pasadoPor || soloAdm("Administrador")); }
+        else if (a.estado === "autorizado") { tipo = "Autorizado"; por = a.por ? (a.por.adm ? soloAdm("Administrador") : a.por.name || "División") : "División"; }
+        else { tipo = a.num ? "Nº " + a.num : "Acordado"; por = a.pasado ? (a.pasadoPor || soloAdm("Administrador"))
+          // Se avala desde acá mismo (a pedido de Guillermo, 22/12)
+          : '<span style="color:#be185d;font-weight:700">falta avalar</span>' + (a.estado === "acordado" && puedeAutorizar() ? ' <button type="button" class="ped-act cd-avalar" data-k="' + escHtmlIni(pk) + '" style="margin-left:6px">Avalar</button>' : ""); }
         if (a.estado === "rechazado") { const r = a.rechazo || {}; tipo += ' <span style="color:#b91c1c;font-weight:700">rechazado</span>'; por = r.adm ? "Administrador" : (r.por || "División"); }
         filas.push({ t: Number(a.estado === "rechazado" && a.rechazo && a.rechazo.t) || Number(a.t) || 0, tipo, partes, por });
       });
@@ -5865,6 +5867,15 @@
       abrirCambiosDia(selectedDay !== null ? selectedDay : (h >= 0 ? h : 0));
     }, true);
     document.getElementById("btnCambiosDia").addEventListener("click", () => abrirCambiosDia());
+    // "Avalar" en un acordado que falta avalar: lo mismo que "Pasar a lo oficial" de Acordados, sin salir del cuadro
+    document.getElementById("cambiosDiaLista").addEventListener("click", async e => {
+      const b = e.target.closest(".cd-avalar");
+      if (!b || b.disabled) return;
+      b.disabled = true;
+      const a = pedidosDocs[b.dataset.k];
+      if (a && a.estado === "acordado" && !a.pasado) await oficializarAcuerdo(b.dataset.k, a);
+      if (document.getElementById("cambiosDiaOverlay").classList.contains("open")) abrirCambiosDia(cdDia);
+    });
     document.getElementById("closeCambiosDia").addEventListener("click", () => document.getElementById("cambiosDiaOverlay").classList.remove("open"));
     document.getElementById("cambiosDiaOverlay").addEventListener("click", e => { if (e.target.id === "cambiosDiaOverlay") e.currentTarget.classList.remove("open"); });
     document.getElementById("btnClearDay").addEventListener("click", () => {
@@ -7315,7 +7326,7 @@
         const ini = String(((INITIAL_CODES[pi] || [])[di]) || ""), ofi = String(((ORIGINAL_CODES[pi] || [])[di]) || "");
         const ppC = ppMesActual()[p.id + ":" + di];
         if (ppC || (ini && ini !== ofi)) body.insertAdjacentHTML("beforeend", '<div class="ped-note ped-origen">Turno inicial: ' + pill(ini || "—") +
-          ' · en lo oficial: ' + pill(ofi || "—") + (ppC ? '<br>Lo cambió ' + escH(ppC.adm ? "el administrador" : (ppC.n || "la División")) +
+          ' · en lo oficial: ' + pill(ofi || "—") + (ppC ? '<br>' + (ppC.adm && !soloAdm("x") ? 'Se cambió' : 'Lo cambió ' + escH(ppC.adm ? "el administrador" : (ppC.n || "la División"))) +
           (ppC.t ? " (" + fechaCorta(Number(ppC.t)) + ")" : "") : "") + '.</div>');
       }
       // División (o admin): puede autorizarlo sin que haya otro que cambie
@@ -7489,9 +7500,11 @@
     // Quién de la División hizo algo: solo lo ve el admin; los demás (empleados y la misma División) ven "la División"
     function nomDivVisible(n) { return currentUser === "ADMIN" && n ? String(n) : ""; }
     function laDivision(n) { const v = nomDivVisible(n); return "La División" + (v ? " (" + v + ")" : ""); }
+    // Lo que avaló el administrador lo sabe solo él: a los demás (División incluida) no se les dice quién fue (a pedido de Guillermo, 22/12)
+    function soloAdm(txt) { return currentUser === "ADMIN" ? txt : ""; }
     function textoAutorizado(a) {
       const p = a && a.por || {};
-      return p.adm ? "Autorizado por el administrador" : "Autorizado por la División" + (nomDivVisible(p.name) ? " — " + p.name : "");
+      return p.adm ? "Avalado" + soloAdm(" por el administrador") : "Autorizado por la División" + (nomDivVisible(p.name) ? " — " + p.name : "");
     }
     async function autorizarPedido(pi, di, o) {
       const p = people[pi];
@@ -7754,7 +7767,7 @@
       if (viewMode !== "division" || !people[pi]) return "";
       const pp = ppMesActual()[people[pi].id + ":" + di];
       if (!pp || !["oficial", "davalado"].includes(markClass(pi, di))) return "";
-      return pp.adm ? "el administrador" : (String(pp.n || "") || "la División");   // la D la usan solo la División y el admin: ven el nombre
+      return pp.adm ? soloAdm("el administrador") : (String(pp.n || "") || "la División");   // la D la usan solo la División y el admin: ven el nombre
     }
     function ppMesActual() {
       const now = Date.now();
@@ -7824,8 +7837,8 @@
         const f = fechaAviso(d.mes, d.dia);
         if (d.palabra) {
           if (soyPide || soyCon) out.push({ k: "p:" + k, tipo: "p", t: d.t || 0,
-            txt: "✅ " + (d.pasadoPor ? escH(laDivision(d.pasadoPor)) : "El admin") + " cargó tu cambio de palabra del " + f +
-              " con <b>" + escH(soyPide ? d.con.name : d.name) + "</b>: pasás a " + escH(soyPide ? d.quiere : d.con.recibe) + ". Ya está en la programación oficial." });
+            txt: "✅ " + (d.pasadoPor ? escH(laDivision(d.pasadoPor)) + " cargó tu" : "Tu") + " cambio de palabra del " + f +
+              " con <b>" + escH(soyPide ? d.con.name : d.name) + "</b>" + (d.pasadoPor ? "" : " fue avalado") + ": pasás a " + escH(soyPide ? d.quiere : d.con.recibe) + ". Ya está en la programación oficial." });
           return;
         }
         if (d.dirigido && soyPide) out.push({ k: "c:" + k, tipo: "c", t: d.t || 0,
@@ -7845,7 +7858,7 @@
               "</b> todavía no está avalado por la División. Comunicate a la brevedad." });
         }
         if ((soyPide || soyCon) && d.pasado) out.push({ k: "p:" + k, tipo: "p", t: (d.t || 0) + 2,
-          txt: (d.pasadoPor ? escH(laDivision(d.pasadoPor)) : "El admin") + " pasó a la programación oficial tu cambio del " + f + " con <b>" + (soyPide ? d.con.name : d.name) + "</b>." });
+          txt: (d.pasadoPor ? escH(laDivision(d.pasadoPor)) + " pasó a la programación oficial tu" : "✅ Tu") + " cambio del " + f + " con <b>" + (soyPide ? d.con.name : d.name) + "</b>" + (d.pasadoPor ? "." : " fue avalado.") });
         if (!soyPide && !soyCon && Array.isArray(d.descartados) && d.descartados.map(String).indexOf(yo) >= 0)
           out.push({ k: "o:" + k, tipo: "o", t: d.t || 0, txt: "<b>" + d.name + "</b> cerró su pedido del " + f + " con otra persona." });
       });
@@ -8943,7 +8956,7 @@
                 [a.con.name, a.dia + ' ' + camb("F", a.ofrece) + ' · ' + a.dia2 + ' ' + camb(a.cubre, "F")]])
             : gridA([[a.name, camb(a.ofrece, a.quiere)], [a.con.name, camb(a.con.tiene, a.con.recibe)]])) +
           (a.pasadoPor ? '<div style="font-size:0.72rem;color:#5b21b6">' + (a.palabra ? "De palabra · lo cargó " : "Lo pasó a lo oficial ") + (nomDivVisible(a.pasadoPor) ? escH(a.pasadoPor) + ' (División)' : 'la División') + '</div>'
-            : a.palabra ? '<div style="font-size:0.72rem;color:#5b21b6">De palabra · lo cargó el admin</div>' : '') +
+            : a.palabra ? '<div style="font-size:0.72rem;color:#5b21b6">De palabra' + soloAdm(' · lo cargó el admin') + '</div>' : '') +
           noOficialesDeAcuerdo(a).map(x => '<div class="ped-note warn acu-nooficial" style="margin-top:4px">⚠ ' + escH(textoNoOficial(x)) + '</div>').join("") +
           (a.estado === "rechazado" ? '<div style="font-size:0.75rem;color:#b91c1c;font-weight:700">❌ Rechazado por ' + escH(a.rechazo && a.rechazo.adm ? "el admin" : (nomDivVisible(a.rechazo && a.rechazo.por) || "la División")) +
             (a.rechazo && a.rechazo.motivo ? ' · ' + escH(a.rechazo.motivo) : '') + '</div>' : '');
@@ -9044,8 +9057,8 @@
         det += fila(a.name, a.ofrece, a.quiere);
         if (a.con) det += fila(a.con.name, a.con.tiene, a.con.recibe);
       }
-      const estado = a.manual ? "Cambio cargado a mano por " + (currentUser === "ADMIN" ? "el administrador" : "la División")
-        : a.estado === "autorizado" ? textoAutorizado(a) + " (sin contraparte)"
+      const estado = a.manual ? "Cambio cargado a mano" + (currentUser === "ADMIN" ? "" : " por la División")
+        : a.estado === "autorizado" ? (a.por && a.por.adm ? "Avalado" : textoAutorizado(a)) + " (sin contraparte)"
         : a.pasado ? (a.pasadoPor ? "Pasado a lo oficial por " + (nomDivVisible(a.pasadoPor) ? a.pasadoPor + " (División)" : "la División") : "Pasado a lo oficial")
         : "";   // acordado sin avalar: sin leyenda (a pedido de Guillermo, 14/12)
       const unDia = a.tipo !== "franco" && (!a.manual || !!a.con) && !!DAY_LABELS[di];

@@ -1765,7 +1765,26 @@ function chequear(nombre, cond, detalle) {
       await D.evaluate(([s]) => document.querySelector('td[data-pi="' + s.a + '"][data-di="' + s.d + '"]').click(), [s]);
       const bo = await D.evaluate(() => [...document.querySelectorAll("#acuerdosList button")].map(b => b.textContent));
       chequear("en Acordados la División tiene \"Pasar a lo oficial\"", bo.includes("Pasar a lo oficial"), bo);
-      await D.evaluate(() => { [...document.querySelectorAll("#acuerdosList button")].find(b => b.textContent === "Pasar a lo oficial").click(); });
+      if (html.includes("cd-avalar")) {
+        // La División lo avala desde "Cambios del día" (22/12); el cuadro queda abierto. El admin también tiene el botón
+        const kAv = await D.evaluate(([s]) => { if (document.getElementById("shiftOverlay").classList.contains("open")) closeShiftPicker(); document.getElementById("closeAcuerdos").click();
+          return Object.keys(pedidosDocs).find(k => { const a = pedidosDocs[k]; return a && a.estado === "acordado" && !a.pasado && String(a.id) === s.ida && a.dia === s.d + 1; }); }, [s]);
+        const verAv = pg => pg.evaluate(([d, k]) => { abrirCambiosDia(d); return [...document.querySelectorAll("#cambiosDiaLista .cd-avalar")].some(b => b.dataset.k === k); }, [s.d, kAv]);
+        const tocarAv = si => D.evaluate(([k, si]) => { const b = [...document.querySelectorAll("#cambiosDiaLista .cd-avalar")].find(x => x.dataset.k === k);
+          const orig = window.confirm; window.confirm = () => si; b.click(); window.confirm = orig; }, [kAv, si]);
+        const estAv = () => D.evaluate(k => { const b = [...document.querySelectorAll("#cambiosDiaLista .cd-avalar")].find(x => x.dataset.k === k);
+          return { abierto: document.getElementById("cambiosDiaOverlay").classList.contains("open"), boton: !!b && !b.disabled, pasado: !!pedidosDocs[k].pasado }; }, kAv);
+        const avAD = await verAv(AD); await AD.evaluate(() => document.getElementById("closeCambiosDia").click());
+        const avD = await verAv(D);
+        chequear("en \"Cambios del día\", la División y el admin tienen Avalar en lo que falta avalar", avD && avAD, { avD, avAD });
+        await tocarAv(false); await wait(500); const no = await estAv();
+        chequear("si dice que no en la pregunta, sigue sin avalar y con el botón", no.boton && !no.pasado, no);
+        await tocarAv(true); await wait(3000); const si = await estAv();
+        chequear("al avalarlo desde ahí, el cuadro sigue abierto y ya no tiene el botón", si.abierto && !si.boton && si.pasado, si);
+        await D.evaluate(() => document.getElementById("closeCambiosDia").click());
+      } else {
+        await D.evaluate(() => { [...document.querySelectorAll("#acuerdosList button")].find(b => b.textContent === "Pasar a lo oficial").click(); });
+      }
       await wait(3000);
       chequear("el acuerdo queda en lo oficial (las dos filas)", codDe(s.ida, s.d) === s.y && codDe(s.idb, s.d) === s.x, [codDe(s.ida, s.d), codDe(s.idb, s.d)]);
       const acu = Object.values(be.st["pedidos_" + APP] || {}).find(x => x.estado === "acordado" && x.id === s.ida && x.dia === s.d + 1);
@@ -1855,6 +1874,14 @@ function chequear(nombre, cond, detalle) {
         chequear("y A y B lo ven en verde en su fila", mAd.join() === "oficial,oficial", mAd);
         const mC = await C.evaluate(([s, d]) => [markClass(s.a, d), markClass(s.b, d)], [s, dR]);
         chequear("y un tercero también lo ve en verde en las dos filas", mC.join() === "oficial,oficial", mC);
+        // Lo que avaló el admin lo sabe solo él (22/12)
+        const avB = await B.evaluate(() => { revisarAvisos(); return document.getElementById("avisosList").innerText + " | " + calcAvisos().map(x => x.txt).join(" | "); });
+        chequear("al que cambió le llega \"fue avalado\", sin nombrar al admin", /Tu cambio del [^|]* fue avalado/.test(avB) && !/El admin\b|por el admin/i.test(avB), avB);
+        await B.evaluate(() => cerrarAvisos());
+        const verCd = pg => pg.evaluate(([d]) => { abrirCambiosDia(d); const t = document.getElementById("cambiosDiaLista").innerText; document.getElementById("closeCambiosDia").click();
+          return t + " " + textoAutorizado({ por: { adm: true, name: "el administrador" } }); }, [dR]);
+        const cdD = await verCd(D), cdAd = await verCd(AD);
+        chequear("en \"Cambios del día\", que lo avaló el admin lo ve solo él (la División no)", !/admin/i.test(cdD) && /Administrador/.test(cdAd) && /Avalado por el administrador/.test(cdAd), { cdD, cdAd });
         const btAd2 = await AD.evaluate(() => { renderAcuerdos(); return [...document.querySelectorAll("#acuerdosList button")].map(b => b.textContent); });
         chequear("después al admin le dice \"En lo oficial ✓\"", btAd2.includes("En lo oficial ✓"), btAd2);
         if (html.includes("if (yaOfi) btns.appendChild(del)")) chequear("ya en lo oficial, el admin sí puede \"Eliminar\"", btAd2.includes("Eliminar"), btAd2);

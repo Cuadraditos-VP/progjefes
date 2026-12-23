@@ -4096,7 +4096,16 @@
       const nt = tp.cambiados.length;
       const choques = choquesConPropios(tp);
       const partes = [];
-      if (nt) partes.push(nt + (nt === 1 ? " turno cambiado" : " turnos cambiados"));
+      // Dice cuáles son, uno por renglón: así se ve si hay alguno cambiado sin querer (a pedido de Guillermo, 23/12)
+      if (nt) {
+        const ls = tp.cambiados.map(k => {
+          const cut = k.lastIndexOf(":"), di = Number(k.slice(cut + 1)), pi = people.findIndex(p => String(p.id) === k.slice(0, cut));
+          return pi < 0 ? "" : "• " + people[pi].name + " el " + (di + 1) + ": " + ((ORIGINAL_CODES[pi] || [])[di] || "vacío") + " → " + ((tp.codes[pi] || [])[di] || "vacío");
+        }).filter(Boolean);
+        partes.push((nt === 1 ? "1 turno cambiado" : nt + " turnos cambiados") + ":");
+        partes.push(...ls.slice(0, 15));
+        if (ls.length > 15) partes.push("… y " + (ls.length - 15) + " más");
+      }
       if (n) partes.push(n + (n === 1 ? " color cambiado" : " colores cambiados"));
       const msg = (partes.length ? "¿Publicar para todos?\n\n" + partes.join("\n") : "No hay turnos ni colores distintos a los publicados. ¿Publicar igual?") +
         textoChoques(choques);

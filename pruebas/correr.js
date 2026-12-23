@@ -842,6 +842,7 @@ function chequear(nombre, cond, detalle) {
       await AD.evaluate(() => { window.__preg = ""; window.confirm = m => { window.__preg = m; return true; }; document.getElementById("btnPublish").click(); });
       await wait(3000);
       pregunta = await AD.evaluate(() => window.__preg);
+      chequear("y dice cuál es el turno cambiado (quién, qué día y X → Y)", pregunta.split("vas a reemplazar")[0].includes("• " + (await A.evaluate(s => people[s.a].name, s)) + " el " + (d5 + 1) + ": " + (ofi5 || "vacío") + " → " + c2), pregunta);
       chequear("antes de publicar avisa que reemplaza lo que publicó A", /reemplazar lo que publicó/.test(pregunta) && pregunta.indexOf(await A.evaluate(s => people[s.a].name, s)) >= 0, pregunta);
       const docMes = (be.st[TURNOS] || {})[s.mes];
       const filaA = docMes && docMes.people.find(p => String(p.id) === s.ida);

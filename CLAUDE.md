@@ -213,6 +213,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   mandado nada). Un celular no manda a CJ hasta tener los turnos del mes (si no, lo borraría).
   Al tocar una celda marcada en CJ se abre un cuadro con **de dónde vino** cada dato (qué celular lo
   mandó, según `yo_*`, o si lo publicó el dueño en su fila) y cuándo (`abrirInfoCj`).
+  El mismo cambio (turno y hora iguales) mandado por varios registros viejos del celular sale una sola vez, y si es lo que publicó el dueño, solo
+  "lo publicó en su fila" (a pedido de Guillermo, 24/12; `fuentesCj`; no borra nada de Firebase).
   Desde ese cuadro, **Pasar a lo oficial** publica solo esa celda (`pasarCjAOficial`).
   En CJ se distinguen (`CJ_MARKS` = "propio"/"ajeno"): esquinita azul = lo cambió el dueño en su fila (ya lo ven
   todos); borde violeta + esquinita violeta = lo cambió otro celular en una fila ajena (solo en ese celular).

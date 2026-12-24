@@ -438,6 +438,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   `borrPorCol`, `sinPorCol`, `autorCol`). Si además hay cosas de otro, el cartel aclara que al publicar también salen.
   **El admin lo ve** en ☰ → "✎ Sin publicar de la División (N)" (`btnBorrAdm`, `borrAdmOverlay`, `vigilarBorrAdm`, `borrAdmGrupos`):
   por persona de la División, cuántos y cuáles (día, quién, X → Y; colores, feriados), del mes que está mirando.
+  Cada turno tiene su **⬆ Publicar** (a pedido de Guillermo, 24/12; `publicarBorrAdm`: solo esa celda, sin ir a CJ, y la saca del borrador con
+  `borrAdmSacar`; colores y feriados no). Lo que ya está en lo oficial o se publicó después por otro lado (ej. desde CJ) no se cuenta (antes seguía en la lista).
   Lo que una PC tenía sin publicar de antes se sube la primera vez. El admin no lo usa. Reglas: `REGLAS-FIREBASE-BORRADOR.md`.
   **El admin también pasa acordados a lo oficial** desde Acordados ("Pasar a lo oficial", misma `oficializarAcuerdo`, sin `pasadoPor`).
   Antes tenía "Ya lo pasé", que solo marcaba `pasado` sin tocar lo oficial (caso Nemaric/Paz: en la D se veía avalado y a los dos

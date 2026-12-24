@@ -4528,24 +4528,27 @@
       borrAdmUnsub = fbDb.collection(BORR_COLLECTION).doc(quiero).onSnapshot(d => {
         if (borrAdmMes !== quiero) return;
         borrAdmDoc = d.exists ? (d.data() || {}) : {};
-        ponerBtnBorrAdm();
-        if (document.getElementById("borrAdmOverlay").classList.contains("open")) renderBorrAdm();
+        refrescarBorrAdm();
       }, err => { console.warn("Borrador (admin):", err); borrAdmUnsub = null; });
     }
-    setInterval(() => { try { vigilarBorrAdm(); } catch (e) {} }, 4000);
+    setInterval(() => { try { vigilarBorrAdm(); if (borrAdmMes) refrescarBorrAdm(); } catch (e) {} }, 4000);
     // Lo sin publicar, agrupado por quién: [{ n, items: [texto] }]
     function borrAdmGrupos() {
-      const b = borrAdmDoc || {}, e = b.e || {}, g = {};
-      const de = (a, txt) => { const n = (a && a.n) || "la División", k = (a && a.l ? a.l + "|" + (a.o || "") : "") || n;
-        (g[k] = g[k] || { n, items: [] }).items.push(txt); };
+      if (borrAdmMes !== currentMes) return [];
+      const b = borrAdmDoc || {}, e = b.e || {}, g = {}, ca = changedAtDe(currentMes) || {};
+      const de = (a, txt, k0) => { const n = (a && a.n) || "la División", k = (a && a.l ? a.l + "|" + (a.o || "") : "") || n;
+        (g[k] = g[k] || { n, items: [] }).items.push({ txt, k: k0 || "" }); };
       const pos = {};
       people.forEach((p, pi) => { if (p && p.id != null) pos[String(p.id)] = pi; });
       Object.keys(e).sort((x, y) => { const dx = Number(x.slice(x.lastIndexOf("_") + 1)), dy = Number(y.slice(y.lastIndexOf("_") + 1)); return dx - dy; }).forEach(k => {
         const v = e[k]; if (!v) return;
         const cut = k.lastIndexOf("_"), id = k.slice(0, cut), di = Number(k.slice(cut + 1)), pi = pos[id];
         const nom = pi != null ? String(people[pi].name).split(",")[0].trim() : "Legajo " + id;
-        const antes = pi != null ? ((ORIGINAL_CODES[pi] || [])[di] || "—") : "";
-        de(v, "Día " + (di + 1) + ": " + nom + " " + (antes ? antes + " → " : "") + (v.c || "—"));
+        const ofi = pi != null ? (ORIGINAL_CODES[pi] || [])[di] || "" : "";
+        // Ya está en lo oficial, o alguien publicó ese casillero después: no queda nada por publicar (24/12)
+        if (pi != null && ((Number(ca[id + ":" + di]) || 0) >= (Number(v.t) || 0) || normCode(v.c) === normCode(ofi))) return;
+        const antes = pi != null ? (ofi || "—") : "";
+        de(v, "Día " + (di + 1) + ": " + nom + " " + (antes ? antes + " → " : "") + (v.c || "—"), pi != null ? k : "");
       });
       const cols = Object.keys(sinPorCol(b.col));
       if (cols.length) de(autorCol(b.col), "Colores: " + cols.join(", "));
@@ -4570,9 +4573,57 @@
       const n = gs.reduce((s, x) => s + x.items.length, 0);
       document.getElementById("borrAdmTitle").textContent = "✎ Sin publicar de la División" + (n ? " (" + n + ")" : "");
       if (!gs.length) { body.innerHTML = '<div class="ba-vacio">La División no dejó nada sin publicar en ' + escHtmlIni(MES.nombre.toLowerCase()) + ".</div>"; return; }
-      body.innerHTML = gs.map(x => '<div class="ba-quien">' + escHtmlIni(x.n) + " · " + (x.items.length === 1 ? "1 cambio" : x.items.length + " cambios") + "</div>" +
-        x.items.map(t => '<div class="ba-lin">' + escHtmlIni(t) + "</div>").join("")).join("");
+      const html = gs.map(x => '<div class="ba-quien">' + escHtmlIni(x.n) + " · " + (x.items.length === 1 ? "1 cambio" : x.items.length + " cambios") + "</div>" +
+        x.items.map(t => '<div class="ba-lin"><span>' + escHtmlIni(t.txt) + "</span>" +
+          (t.k ? '<button type="button" class="ba-pub" data-k="' + escHtmlIni(t.k) + '">⬆ Publicar</button>' : "") + "</div>").join("")).join("");
+      // Solo si cambió (se revisa cada 4 s): si no, se perdería el toque en un botón
+      if (body.dataset.html !== html || !body.querySelector(".ba-lin")) { body.innerHTML = html; body.dataset.html = html; }
     }
+    function refrescarBorrAdm() {
+      ponerBtnBorrAdm();
+      const ov = document.getElementById("borrAdmOverlay");
+      if (ov.classList.contains("open") && !ov.querySelector(".ba-pub:disabled")) renderBorrAdm();
+    }
+    // Saca del borrador ese casillero, salvo que la División lo haya vuelto a cambiar después (t distinto)
+    function borrAdmSacar(mes, id, di, t) {
+      const ref = fbDb.collection(BORR_COLLECTION).doc(mes), k = borrKey(id, di);
+      return fbDb.runTransaction(async tx => {
+        const d = await tx.get(ref), v = d.exists ? ((d.data() || {}).e || {})[k] : null;
+        if (v && v.t === t) tx.update(ref, { [borrCampo(k)]: firebase.firestore.FieldValue.delete() });
+      }).catch(err => console.warn("Borrador (admin):", err));
+    }
+    // ⬆ Publicar de cada renglón: ese turno pasa a lo oficial sin ir a CJ (a pedido de Guillermo, 24/12)
+    async function publicarBorrAdm(k, btn) {
+      const v = borrAdmDoc && (borrAdmDoc.e || {})[k], mes = currentMes;
+      if (!v || currentUser !== "ADMIN" || !fbReady || !FB_MESES[mes] || borrAdmMes !== mes) return;
+      const cut = k.lastIndexOf("_"), id = k.slice(0, cut), di = Number(k.slice(cut + 1));
+      const pi = people.findIndex(p => p && String(p.id) === id);
+      if (pi < 0) return;
+      if (acuerdosPendientesEn(pi, di).length) {
+        showShareToast("Ese día tiene un cambio acordado sin avalar: primero resolvelo en Acordados.");
+        return;
+      }
+      const code = String(v.c || ""), name = people[pi].name;
+      const codes = people.map((x, i) => (ORIGINAL_CODES[i] || []).slice());
+      codes[pi][di] = code;
+      const choques = choquesConPropios({ codes, cambiados: [id + ":" + di] });
+      if (choques.length && !confirm("¿Publicar?" + textoChoques(choques))) return;
+      btn.disabled = true; btn.textContent = "Publicando…";
+      try {
+        await publicarCeldas([{ id, di, code }], false);
+        choques.forEach(x => descartarPropio(mes, x.id, x.di));
+        await borrAdmSacar(mes, id, di, v.t);
+        showShareToast("Listo: " + name + " día " + (di + 1) + " pasó a lo oficial.");
+        btn.disabled = false; refrescarBorrAdm();
+      } catch (err) {
+        btn.disabled = false; btn.textContent = "⬆ Publicar";
+        errDivision(err, "publicar");
+      }
+    }
+    document.getElementById("borrAdmBody").addEventListener("click", ev => {
+      const b = ev.target.closest(".ba-pub");
+      if (b && !b.disabled) publicarBorrAdm(b.dataset.k, b);
+    });
     document.getElementById("closeBorrAdm").addEventListener("click", () => document.getElementById("borrAdmOverlay").classList.remove("open"));
     function setDivisionUI() {
       try { actualizarBtnChats(); } catch (e) {}
@@ -11860,7 +11911,10 @@
     #sinPubBody .sinpub-nota { font-size: .9rem; color: #64748b; }
     #borrAdmBody { max-height: 65vh; overflow: auto; }
     #borrAdmBody .ba-quien { font-weight: 800; margin: 12px 0 4px; font-size: 1.05rem; }
-    #borrAdmBody .ba-lin { font-size: .95rem; padding: 3px 0 3px 10px; color: #1e293b; }
+    #borrAdmBody .ba-lin { font-size: .95rem; padding: 3px 0 3px 10px; color: #1e293b; display: flex; align-items: center; gap: 10px; }
+    #borrAdmBody .ba-lin span { flex: 1; min-width: 0; }
+    #borrAdmBody .ba-pub { flex: none; font: inherit; font-size: .85rem; font-weight: 700; padding: 6px 10px; border: 0; border-radius: 6px; background: #15803d; color: #fff; cursor: pointer; }
+    #borrAdmBody .ba-pub:disabled { opacity: .6; }
     #borrAdmBody .ba-vacio { color: #64748b; padding: 10px 0; }
     #pushOverlay .palette-modal { max-width: 420px; display: flex; flex-direction: column; }
     #pushOverlay .nov-tag { align-self: flex-start; background: #ea580c; color: #fff; font-weight: 800; letter-spacing: .08em; font-size: .95rem; padding: 6px 14px; border-radius: 999px; }

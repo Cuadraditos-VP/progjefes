@@ -1533,6 +1533,25 @@ function chequear(nombre, cond, detalle) {
           document.getElementById("closeBorrAdm").click(); return r; });
         const nomD = await D.evaluate(() => nombreAutorizante());
         chequear("el admin ve en el ☰ cuántos cambios dejó sin publicar la División y quién", !!adm.btn && /\(\d+\)/.test(adm.btn) && adm.ov && adm.txt.includes(nomD), { adm, nomD });
+        // ⬆ Publicar en cada renglón: ese turno pasa a lo oficial y sale de la lista (24/12)
+        const dBor2 = await D.evaluate(id => { const pi = people.findIndex(p => String(p.id) === String(id));
+          const di = [...Array(DAYS).keys()].find(d => !editsMap[pi + ":" + d] && ORIGINAL_CODES[pi][d] && !esLicencia(pi, d) && !esDiaCerrado(d) && !acuerdosPendientesEn(pi, d).length && propCode(currentMes, id, d) == null);
+          openShiftPicker(pi, di); applyShift(ALL_SHIFT_CODES.find(c => c && c !== ORIGINAL_CODES[pi][di] && c !== "LIC" && trabaja(c))); closeShiftPicker(); return di; }, idBor);
+        await wait(2000);
+        const kB2 = idBor + "_" + dBor2, cB2 = (((be.st[BORR] || {})[s.mes] || {}).e || {})[kB2];
+        const renglon = k => AD.evaluate(k => { renderBorrAdm(); return !!document.querySelector('#borrAdmBody .ba-pub[data-k="' + k + '"]'); }, k);
+        const antesB2 = await renglon(kB2);
+        await AD.evaluate(k => { document.getElementById("btnBorrAdm").click(); document.querySelector('#borrAdmBody .ba-pub[data-k="' + k + '"]').click(); }, kB2);
+        await wait(3000);
+        const enD = await D.evaluate(([id, di]) => { const pi = people.findIndex(p => String(p.id) === String(id)); return { code: codesFor(pi)[di], marca: cellMark(pi, di), pend: turnosAPublicar().cambiados.includes(id + ":" + di) }; }, [idBor, dBor2]);
+        chequear("el admin publica un renglón de lo que dejó la División: pasa a lo oficial, sale de la lista y a la División no le queda pendiente",
+          antesB2 && !!cB2 && codDe(idBor, dBor2) === cB2.c && !((be.st[BORR][s.mes] || {}).e || {})[kB2] && !(await renglon(kB2)) && (await renglon(idBor + "_" + dBor))
+          && enD.code === cB2.c && enD.marca !== "own" && !enD.pend, { antesB2, cB2, enD });
+        // Si se publicó por otro lado (ej. desde CJ), tampoco sigue contando
+        const viejo = await AD.evaluate(k => { const v = borrAdmDoc.e[k], t = v.t; v.t = 1; const [id, di] = k.split("_");
+          const f = changedAtDe; changedAtDe = m => Object.assign({}, f(m), { [id + ":" + di]: 2 }); renderBorrAdm();
+          const r = !!document.querySelector('#borrAdmBody .ba-pub[data-k="' + k + '"]'); changedAtDe = f; v.t = t; renderBorrAdm(); document.getElementById("closeBorrAdm").click(); return r; }, idBor + "_" + dBor);
+        chequear("lo que ya se publicó por otro lado no sigue en \"Sin publicar de la División\"", !viejo);
         // "⬆ Publicar ahora" publica directo, sin otra pregunta
         const sinPreg = await D.evaluate(() => { let pregunto = false; const c0 = window.confirm; window.confirm = () => { pregunto = true; return false; };
           const r = { antes: contarSinPublicar() }; document.getElementById("sinPubOverlay").classList.add("open"); document.getElementById("sinPubSi").click();
@@ -2560,7 +2579,9 @@ function chequear(nombre, cond, detalle) {
       chequear("el admin lo hace División", !!(be.st["division_" + APP] || {})[LEGX] &&
         (await X1.evaluate(() => document.body.classList.contains("is-division"))));
       const xc = await X1.evaluate(() => { window.alert = () => { window.__alerta = true; }; window.__alerta = false;
-        const di = (new Date().getDate() + 2) % 28; openShiftPicker(0, di);
+        let di = (new Date().getDate() + 2) % 28;
+        while (acuerdosPendientesEn(0, di).length || esDiaCerrado(di)) di = (di + 1) % 28;   // un acordado sin avalar abre Acordados, no el turno
+        openShiftPicker(0, di);
         const r = { abre: document.body.classList.contains("shift-open") || document.getElementById("shiftOverlay").classList.contains("open"), yo: document.getElementById("yoOverlay").classList.contains("open"), alerta: window.__alerta, modo: viewMode };
         if (r.abre) { applyShift("X"); document.getElementById("closeShift").click(); }
         r.cambio = people[0].codes[di] === "X"; return r; });

@@ -2805,8 +2805,8 @@
 
     // Días sin programación (a pedido de Guillermo): toda la columna va de un gris parejo, sin turnos ni toques
     // (salvo LAO y LIC, que se ven encima).
-    // Días del mes (1, 2, …). Diciembre 2026: 24, 25 y 31.
-    const DIAS_CERRADOS_BY_MES = { "2026-12": [24, 25, 31] };
+    // Días del mes (1, 2, …). Diciembre 2026: 24, 25 y 31. Enero 2027: 1.
+    const DIAS_CERRADOS_BY_MES = { "2026-12": [24, 25, 31], "2027-01": [1] };
     function esDiaCerrado(di) { return (DIAS_CERRADOS_BY_MES[currentMes] || []).includes(di + 1); }
     // LAO y LIC se ven por encima del gris (a pedido de Guillermo)
     const PASAN_SOBRE_CERRADO = ["LAO", "LIC"];
@@ -2913,8 +2913,8 @@
       return tr;
     }
 
-    // Cuántos jefes van en el Grupo 1 (el resto va al Grupo 2). Noviembre y diciembre: 11 porque se fue FRANCO.
-    const GROUP_SPLIT_BY_MES = { "2026-11": 11, "2026-12": 11 };
+    // Cuántos jefes van en el Grupo 1 (el resto va al Grupo 2). Desde noviembre 2026: 11 porque se fue FRANCO.
+    const GROUP_SPLIT_BY_MES = { "2026-11": 11, "2026-12": 11, "2027-01": 11 };
     function groupSplit() { return GROUP_SPLIT_BY_MES[currentMes] != null ? GROUP_SPLIT_BY_MES[currentMes] : 12; }
     const g1 = document.getElementById("group1");
     const g2 = document.getElementById("group2");

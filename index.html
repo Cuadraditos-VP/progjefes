@@ -1644,6 +1644,13 @@
     #dirActions { gap: 8px; }
     #dirActions .btn { font-size: 1.05rem; padding: 14px 10px; }
     /* Más sencillo y grande (a pedido de Guillermo, 17/12): "Te pido tu TE / Te doy mi E" */
+    #coincideOverlay { z-index: 1260; }
+    #coincideBody { max-height: 60vh; overflow-y: auto; }
+    #coincideBody .pill { display: inline-block; padding: 2px 9px; border-radius: 7px; font-weight: 700; border: 1px solid rgba(15,23,42,.18); }
+    #coincideBody .co-vos { margin: 0 0 10px; color: #475569; }
+    #coincideBody .co-uno { border: 2px solid #15803d; border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #f0fdf4; color: #1e293b; }
+    #coincideBody .co-uno b { display: block; font-size: 1.1rem; margin-bottom: 6px; }
+    #coincideBody .co-uno .ped-act { width: 100%; margin-top: 10px; }
     .dir-big { display: grid; gap: 10px; margin: 12px 0 4px; }
     .dir-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px;
       background: #f8fafc; border: 1px solid #e2e8f0; font-size: 1.4rem; font-weight: 800; color: #1e293b; }
@@ -2141,6 +2148,11 @@
   <div class="palette-overlay" id="borrAdmOverlay"><div class="palette-modal"><div class="palette-header"><h3 id="borrAdmTitle">✎ Sin publicar de la División</h3><button class="close-btn" id="closeBorrAdm" title="Cerrar">×</button></div><div id="borrAdmBody"></div></div></div>
   <div class="palette-overlay" id="pushOverlay"><div class="palette-modal"><span class="nov-tag">NOVEDAD</span><h3>🔔 Avisos en el celular</h3><div id="pushBody"><p>El celular te puede avisar, <b>aunque la app esté cerrada</b>, cuando:</p><ul><li>un compañero te pide un cambio,</li><li>te aceptan un pedido (o alguien se interesa en el tuyo).</li></ul><p>Al tocar <b>Activar avisos</b> el celular te pregunta si permitís las notificaciones: decí que <b>sí</b>.</p></div><div class="palette-actions"><button class="btn btn-clear" id="pushNo">Ahora no</button><button class="btn btn-done" id="pushSi">🔔 Activar avisos</button></div></div></div>
   <div class="palette-overlay" id="dirListOverlay"><div class="palette-modal"><div class="palette-header"><h3 id="dirListTitle">⇄ Pedidos entre compañeros</h3><button class="close-btn" id="closeDirList" title="Cerrar">×</button></div><div id="dirListBody"></div></div></div>
+  <div class="palette-overlay" id="coincideOverlay"><div class="palette-modal">
+    <div class="palette-header"><h3 id="coincideTit"></h3><button class="close-btn" id="closeCoincide" title="Cerrar">×</button></div>
+    <div id="coincideBody"></div>
+    <div class="palette-actions"><button type="button" class="btn btn-clear" id="coincideNo">Cancelar</button></div>
+  </div></div>
   <div class="palette-overlay" id="dirOverlay">
     <div class="palette-modal">
       <div class="palette-header">
@@ -7267,6 +7279,9 @@
           const i = pedAceptaSel.indexOf(code);
           if (i >= 0) pedAceptaSel.splice(i, 1);
           else {
+            // Si alguien ya ofrece justo eso y le sirve lo que doy, va ese pedido en vez de cargar otro (a pedido de Guillermo, 28/12)
+            const hay = coincidenCon(pi, di, code);
+            if (hay.length) { abrirCoincide(pi, di, code, hay); return; }
             // "Cualquiera" reemplaza a los turnos sueltos (F va aparte)
             if (code === "*") pedAceptaSel = pedAceptaSel.filter(c => c === "F");
             else if (code !== "F") pedAceptaSel = pedAceptaSel.filter(c => c !== "*");
@@ -7624,6 +7639,39 @@
         : "No se pudo guardar. Revisá la conexión.");
     }
     // Otro jefe avisa que el pedido le sirve (o lo retira)
+    // Propuestas de ese día que dan "code" (o cualquier turno, con "*") y aceptan el turno que tengo. Las que ya respondí no cuentan:
+    // si el otro no confirma, puedo cargar el mío. La que pidió primero va arriba.
+    function coincidenCon(pi, di, code) {
+      const tengo = actualDe(pi, di);
+      return propuestasDelDia(di).filter(x => {
+        if (x.mio || x.avisado || !x.sirve) return false;
+        if (x.tipo === "franco") return code === "F";   // da su franco de ese día
+        const da = String(x.d.ofrece || "").toUpperCase();
+        return aceptaTurno(x.d, tengo) && (code === "*" ? trabaja(da) : da === code);
+      }).sort((a, b) => (Number(a.d.t) || 0) - (Number(b.d.t) || 0));
+    }
+    function abrirCoincide(pi, di, code, hay) {
+      const ov = document.getElementById("coincideOverlay"), body = document.getElementById("coincideBody");
+      document.getElementById("coincideTit").textContent = hay.length === 1 ? "¡Ya hay alguien que busca lo tuyo!" : "¡Ya hay " + hay.length + " que buscan lo tuyo!";
+      body.innerHTML = '<p class="co-vos">El ' + fechaTxt(di) + " vos das " + pill(actualDe(pi, di)) + " y buscás " + (code === "*" ? "cualquier turno" : pill(code)) + ".</p>";
+      hay.forEach(x => {
+        const div = document.createElement("div"), fr = x.tipo === "franco";
+        div.className = "co-uno";
+        div.innerHTML = "<b>" + escH(people[x.pi].name) + "</b>" + (fr
+          ? "Da su " + pill("F") + " y busca " + pill("F") + " el " + fechaTxt(x.src)
+          : "Da " + pill(x.d.ofrece) + " y " + verboAcepta(x.d).toLowerCase() + " " + aceptaTxt(x.d));
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "ped-act"; b.textContent = fr ? "Ver" : "Me sirve";
+        b.addEventListener("click", () => {
+          ov.classList.remove("open");
+          if (fr) openPedido(x.pi, x.di); else responderPedido(x.pi, x.di, true);
+        });
+        div.appendChild(b);
+        body.appendChild(div);
+      });
+      ov.classList.add("open");
+    }
+    ["closeCoincide", "coincideNo"].forEach(i => document.getElementById(i).addEventListener("click", () => document.getElementById("coincideOverlay").classList.remove("open")));
     function responderPedido(pi, di, si, extra) {
       const me = miPersona();
       if (!me) { pedirYo(); return; }
@@ -7893,7 +7941,18 @@
           return;
         }
         if (d.estado !== "acordado") {
-          if (String(d.id) !== yo || !d.respuestas || pedidoVencido(d)) return;
+          if (String(d.id) !== yo || pedidoVencido(d)) return;
+          // Otro pidió justo lo contrario (él da lo que busco y busca lo que doy) y ninguno le respondió al otro (a pedido de Guillermo, 28/12)
+          Object.keys(pedidosDocs).forEach(k2 => {
+            const o = pedidosDocs[k2];
+            if (!o || k2 === k || o.mes !== d.mes || Number(o.dia) !== Number(d.dia) || String(o.id) === yo || !o.quiere || esDirigido(o) ||
+              cerrado(o) || o.estado === "rechazado" || pedidoVencido(o)) return;
+            if (!aceptaTurno(o, d.ofrece) || !aceptaTurno(d, o.ofrece)) return;
+            if ((o.respuestas || {})[yo] || (d.respuestas || {})[o.id]) return;
+            out.push({ k: "co:" + k + ":" + o.id + ":" + Math.max(d.t || 0, o.t || 0), tipo: "co", t: Math.max(d.t || 0, o.t || 0), mes: o.mes, id: o.id, dia: o.dia,
+              txt: "<b>" + escH(o.name) + "</b> da su " + escH(o.ofrece) + " del " + fechaAviso(o.mes, o.dia) + " y le sirve tu " + escH(d.ofrece) + ": coincide con tu pedido." });
+          });
+          if (!d.respuestas) return;
           Object.values(d.respuestas).forEach(r => {
             if (!r || String(r.id) === yo) return;
             out.push({ k: "r:" + k + ":" + r.id + ":" + (r.t || 0), doc: k, tipo: "r", t: r.t || 0, mes: d.mes, id: d.id, dia: d.dia,
@@ -8192,6 +8251,11 @@
         if (a.tipo === "r") {
           const b = document.createElement("button");
           b.type = "button"; b.className = "ped-act"; b.textContent = "Ver y confirmar";
+          b.addEventListener("click", () => { cerrarAvisos(); abrirMiPedido(a.mes, a.id, a.dia); });
+          row.appendChild(b);
+        } else if (a.tipo === "co") {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "ped-act"; b.textContent = "Ver su pedido";
           b.addEventListener("click", () => { cerrarAvisos(); abrirMiPedido(a.mes, a.id, a.dia); });
           row.appendChild(b);
         } else if (a.tipo === "q") {

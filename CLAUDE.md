@@ -149,6 +149,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   devuelve una copia sin los pasados). Si el pedido solo buscaba franco y ya pasaron todos los que ofrecía, desaparece entero (`pedidoVencido`).
   **Turnos que se ofrecen al pedir** (a pedido de Guillermo, 13/12): en "Acepto a cambio" van solo los turnos que alguien tiene programados ese día
   (`delDia` en `openPedido`; lo mismo en Autorizar con "Cualquiera" y en Cambio de palabra, `turnosDelDia`) y F siempre. (En cajeros, además, 14F al final.)
+  **Coincidencias al pedir** (a pedido de Guillermo, 28/12): si al marcar en "Acepto a cambio" un turno ya hay quien da ese turno ese día y acepta el tuyo, no se carga
+  el pedido: sale "¡Ya hay alguien que busca lo tuyo!" con todos los que coinciden (el que pidió primero, arriba), cada uno con **Me sirve**, y Cancelar (`coincidenCon`,
+  `abrirCoincide`, `coincideOverlay`). **No hay "cargar igual"** (Guillermo: o agarra ese o cancela). Los que ya respondió no cuentan: si el otro no confirma, puede cargar el suyo.
+  Si dos pedidos ya cargados coinciden y ninguno respondió, les avisa a los dos en Novedades (tipo `co`, "Ver su pedido", en `calcAvisos`). Los avisos push no lo mandan. No necesita reglas nuevas.
   **Propuestas en la grilla** (vista A y D, `propClase`/`propuestaEn`): en la celda del que ofrece (o del franco ofrecido)
   va una rayita abajo: **verde + borde verde** = te sirve (`prop-sirve`), **gris** = no te sirve (`prop`), **★** = tu propio pedido
   (`prop-mio`). Hoy y lo pasado, nada. Tocar la celda de otro abre el pedido (con "✎ Cambiar a mano"). El admin y la División

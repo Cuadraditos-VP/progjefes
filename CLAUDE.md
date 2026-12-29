@@ -92,7 +92,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   el admin puede descartarlo y al usuario le llega un aviso.
   El admin y la División no tienen botón Descartar ni cartel al tocar (a pedido de Guillermo, 4/12): cambian a mano y con ⬆ Publicar lo suyo
   reemplaza lo del dueño (`choquesConPropios` → `descartarPropio`, le llega el aviso). Volverlo al turno oficial (elegirlo o Restaurar)
-  también cuenta como cambio si el dueño publicó otra cosa (`turnosAPublicar`, `restoreShift`).
+  también cuenta como cambio si el dueño publicó otra cosa (`turnosAPublicar`, `restoreShift`) para la División. **Al admin no** (a pedido de
+  Guillermo, 29/12; el cartel decía "3 turnos cambiados: F → F"): lo que queda igual a lo oficial no cuenta en ⬆ Publicar (`volverSinPublicar`)
+  y al cerrar el cuadro vuelve a ver lo que publicó el dueño (`soltarVueltasSinPublicar`). Para sacar lo del dueño: Restaurar y el ⬆ Publicar
+  del mismo cuadro del turno. Excepción: si es la mitad de un cambio entre dos, cuentan los dos.
 - **Pedirle el cambio a un compañero** (a pedido de Guillermo, 17/12): un usuario común ya no cambia la fila de otro. Al tocar el turno
   de un compañero (`openShiftPicker` → `openDirigido`, si `filaAjenaBloqueada`) le pide ese turno y le da el suyo ("¿Pedirle a X su N del 20?
   Vos le das tu T" → `pedirDirigido`). Va a `pedidos_*` con id `<mes>_<legajo>_<día>_a<legajo del otro>`, como un pedido con

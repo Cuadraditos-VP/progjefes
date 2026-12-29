@@ -562,13 +562,23 @@ function chequear(nombre, cond, detalle) {
     chequear("al abrir Celulares dejan de contarse", !/nuevo/.test(await celTxt()), await celTxt());
     chequear("el admin ve el cambio de A", (await AD.evaluate(([s, d2]) => people[s.a].codes[d2], [s, d2])) === "X");
     if (html.includes("volverlo a lo oficial a mano")) {
-      // Sin cartel al tocar: el admin la vuelve a lo oficial a mano (Restaurar) y publica
-      const vm = await AD.evaluate(([s, d2]) => { window.__preg = 0; window.confirm = () => { window.__preg++; return true; }; openShiftPicker(s.a, d2);
+      // Restaurar deja el turno igual a lo oficial: no cuenta para ⬆ Publicar, y si cierra sin publicar vuelve a ver lo de A
+      const vs = await AD.evaluate(([s, d2]) => { window.__preg = 0; window.confirm = () => { window.__preg++; return true; }; openShiftPicker(s.a, d2);
         const r = { abierto: document.getElementById("shiftOverlay").classList.contains("open"), preg: window.__preg };
         document.getElementById("restoreShift").click(); r.pend = turnosAPublicar().cambiados.length;
-        document.getElementById("btnPublish").click(); return r; }, [s, d2]);
-      chequear("al tocar lo que publicó A, el admin va directo al cuadro del turno (sin cartel); Restaurar + ⬆ Publicar lo reemplaza", vm.abierto && vm.preg === 0 && vm.pend === 1, vm);
-
+        r.boton = celdaParaPublicar(s.a, d2); document.getElementById("closeShift").click();
+        r.ve = people[s.a].codes[d2]; r.edit = editsMap[s.a + ":" + d2]; r.pend2 = turnosAPublicar().cambiados.length; return r; }, [s, d2]);
+      chequear("al tocar lo que publicó A, el admin va directo al cuadro del turno (sin cartel)", vs.abierto && vs.preg === 0, vs);
+      chequear("volverlo a lo oficial no cuenta como algo para publicar; si cierra, vuelve a ver lo que publicó A", vs.pend === 0 && vs.pend2 === 0 && vs.boton && vs.ve === "X" && vs.edit === undefined, vs);
+      // Un cambio entre dos con una mitad igual a lo oficial: van las dos
+      const vd = await AD.evaluate(([s, d2]) => { const q = people.findIndex((p, i) => i !== s.a && (ORIGINAL_CODES[i][d2] || "") !== "X" && propCode(currentMes, p.id, d2) == null);
+        const antes = Object.assign({}, editsMap); saveEdit(s.a, d2, ORIGINAL_CODES[s.a][d2]); saveEdit(q, d2, "X");
+        const r = turnosAPublicar().cambiados.length; removeEdit(q, d2); removeEdit(s.a, d2); resetPeopleFromOfficial(); refreshAfterEdit();
+        return { r, igual: JSON.stringify(antes) === JSON.stringify(editsMap) }; }, [s, d2]);
+      chequear("si es la mitad de un cambio entre dos, cuentan los dos turnos", vd.r === 2 && vd.igual, vd);
+      // Para sacar lo de A: Restaurar y el ⬆ Publicar del cuadro del turno
+      await AD.evaluate(([s, d2]) => { openShiftPicker(s.a, d2); document.getElementById("restoreShift").click();
+        [...document.querySelectorAll("#shiftOverlay button")].find(b => b.offsetParent && /Publicar/.test(b.textContent)).click(); }, [s, d2]);
     } else await AD.evaluate(([s, d2]) => openShiftPicker(s.a, d2), [s, d2]);
     await wait(2500);
     const ofi = await AD.evaluate(([s, d2]) => ORIGINAL_CODES[s.a][d2], [s, d2]);

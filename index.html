@@ -2579,6 +2579,7 @@
     }
     function applyLocalEdits() {
       soltarEditsPisados();
+      try { soltarVueltasSinPublicar(); } catch (e) {}   // al arrancar todavía no está todo cargado
       aplicarPropios();
       Object.keys(editsMap).forEach(key => {
         const [pi, di] = key.split(":").map(Number);
@@ -4054,6 +4055,46 @@
       }
     }
 
+    // El admin dejó este casillero igual a lo oficial, pero el dueño publicó otra cosa en su fila: no es algo para publicar.
+    // Salvo que sea la mitad de un cambio entre dos (otro casillero de ese día, sin publicar, pasa a tener lo que
+    // publicó este dueño): ahí van los dos juntos.
+    function volverSinPublicar(pi, di) {
+      const c = editsMap[pi + ":" + di], ofiDe = i => (ORIGINAL_CODES[i] || [])[di] || "";
+      if (currentUser !== "ADMIN" || c === undefined || !people[pi] || (c || "") !== ofiDe(pi)) return false;
+      const pub = propCode(currentMes, people[pi].id, di);
+      if (pub == null || pub === normCode(c || "")) return false;
+      return !people.some((q, qi) => {
+        const e = editsMap[qi + ":" + di];
+        return qi !== pi && e !== undefined && (e || "") !== ofiDe(qi) && normCode(e || "") === pub;
+      });
+    }
+    // Esos casilleros se sueltan: el admin vuelve a ver lo que publicó el dueño, igual que todos. Mientras está
+    // abierto el cuadro de ese turno (o el del cambio entre dos) se espera, por si toca ⬆ Publicar ahí.
+    function soltarVueltasSinPublicar() {
+      if (currentUser !== "ADMIN") return false;
+      const abierto = shiftOverlay.classList.contains("open") ? shiftPersonIdx + ":" + shiftDayIdx : "";
+      const enInterc = intercPend ? intercPend.pis.map(pi => pi + ":" + intercPend.di) : [];
+      const sacar = Object.keys(editsMap).filter(k => {
+        const [pi, di] = k.split(":").map(Number);
+        return k !== abierto && enInterc.indexOf(k) < 0 && volverSinPublicar(pi, di);
+      });
+      if (!sacar.length) return false;
+      const times = loadEditTimes(currentMes);
+      sacar.forEach(k => {
+        const [pi, di] = k.split(":").map(Number);
+        delete editsMap[k]; delete times[people[pi].id + ":" + di];
+      });
+      try {
+        localStorage.setItem(editsKey(currentMes), JSON.stringify(editsMap));
+        localStorage.setItem(editTimesKey(currentMes), JSON.stringify(times));
+      } catch (e) {}
+      return true;
+    }
+    function soltarVueltasAlCerrar() {
+      if (!soltarVueltasSinPublicar()) return;
+      resetPeopleFromOfficial();
+      refreshAfterEdit();
+    }
     // Turnos que cambió el admin y todavía no publicó (programación oficial + sus cambios)
     function turnosAPublicar() {
       const times = loadEditTimes(currentMes);
@@ -4068,6 +4109,9 @@
         if (c === (codes[pi][di] || "")) {
           const pub = propCode(currentMes, people[pi].id, di);
           if (pub == null || pub === normCode(c)) return;
+          // Al admin no se le cuenta: en lo oficial no cambia nada (a pedido de Guillermo, 29/12). Para sacar lo
+          // que publicó el dueño está el ⬆ Publicar del cuadro del turno.
+          if (volverSinPublicar(pi, di)) return;
           // Solo si lo tocó después de que el dueño publicó: un cambio viejo que quedó en este aparato
           // no reemplaza lo que el dueño publicó más tarde (caso Itatí, 10/12)
           const pd = propDe(currentMes, people[pi].id), tProp = Number(pd && pd.t && pd.t["d" + di]) || 0;
@@ -5671,7 +5715,7 @@
       document.getElementById("intercOverlay").classList.add("open");
       return true;
     }
-    function cerrarInterc() { document.getElementById("intercOverlay").classList.remove("open"); intercPend = null; }
+    function cerrarInterc() { document.getElementById("intercOverlay").classList.remove("open"); intercPend = null; soltarVueltasAlCerrar(); }
     document.getElementById("closeInterc").addEventListener("click", cerrarInterc);
     document.getElementById("intercLuego").addEventListener("click", cerrarInterc);
     document.getElementById("intercOverlay").addEventListener("click", e => { if (e.target.id === "intercOverlay") cerrarInterc(); });
@@ -5717,6 +5761,7 @@
       persistComment();
       document.body.classList.remove("shift-open");
       shiftOverlay.classList.remove("open");
+      soltarVueltasAlCerrar();
       refreshAfterEdit();
     }
 

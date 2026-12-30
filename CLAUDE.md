@@ -115,6 +115,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   a compañeros se quitan (`quitarDirigidosDe`). Lo que cada uno tenía cargado de antes en filas ajenas se suelta al saber que no es de la
   División (`soltarEditsAjenos`, desde `startDivision`). Invitados y legajos sin programación (no División) no cambian nada.
   No necesita reglas nuevas (`pedidos_*` ya lo escriben los registrados).
+  **Pedirle un franco** (a pedido de Guillermo, 30/12): si el turno del compañero es F, hay que darle a cambio al menos un franco propio (obligatorio, como en el
+  banco: antes el otro perdía el franco). En el cuadro se marcan uno o varios de los que le sirven a él (días de ese mes en que trabaja, sin pasar y sin cambio por avalar;
+  `francosParaDar`); si no hay ninguno, no se puede pedir. El pedido lleva `francos`; el otro elige uno (`abrirDirFranco`, `dirFrancosSirven`) y queda un solo acordado
+  `tipo: "franco"` con `dia2` y `cubre`, igual que los del banco. Los pedidos de F de antes (sin `francos`) se aceptan como antes. Prueba: `node pruebas/franco.js`.
   **El admin los ve mientras esperan respuesta** (a pedido de Guillermo, 18/12): en la vista A y en la D (no en CJ), los dos turnos de un pedido
   a un compañero sin responder llevan borde violeta punteado, sin flechitas (`dirAdmEn` → clase `dir-adm` en `propClase`). Al tocarlo, "Ana le pide a Bruno:
   Le pide su TE / Le da su E · Esperando que Bruno responda", con Cerrar y ✎ Cambiar a mano (`verDirAdm`, reusa `dirOverlay`). Solo el admin (ni la División).

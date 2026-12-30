@@ -1902,7 +1902,7 @@
     .mi-btn { background: #0f766e; color: #fff; border-color: #0f766e; }
     /* Banco de cambios: los días sin propuestas quedan limpios */
     .bc-day .bc-cant.cero { visibility: hidden; }
-  /* Festejo de los 100 y 250 usos: lluvia de estrellas y felicitación */
+  /* Festejo de los 100, 250 y 500 usos: lluvia de estrellas y felicitación */
   #festejo { position: fixed; inset: 0; z-index: 99999; display: none; align-items: center; justify-content: center;
     background: rgba(10, 15, 40, 0.55); overflow: hidden; }
   #festejo.open { display: flex; }
@@ -1933,6 +1933,36 @@
   @keyframes festejoSube { from { transform: translateY(0); opacity: 1; } to { transform: translateY(var(--sube)); opacity: 0.9; } }
   #festejo button { background: #EAB308; color: #fff; border: 0; border-radius: 12px; padding: 11px 26px;
     font-size: 16px; font-weight: 700; cursor: pointer; }
+  /* Festejo de los 500 usos (a pedido de Guillermo, 30/12): a pantalla completa, con reflectores, copa, contador, lluvia de turnos y más fuegos */
+  #festejo .f5-fondo, #festejo .f5-copa, #festejo .f5-cinta { display: none; }
+  #festejo.f500 { background: radial-gradient(circle at 50% 38%, #57341f 0%, #292220 45%, #171413 100%); }
+  #festejo.f500 .f5-fondo { display: block; position: absolute; left: 50%; top: 38%; width: 240vmax; height: 240vmax; margin: -120vmax 0 0 -120vmax; pointer-events: none;
+    background: repeating-conic-gradient(rgba(234,88,12,.20) 0deg 9deg, transparent 9deg 18deg, rgba(124,58,237,.17) 18deg 27deg, transparent 27deg 36deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0, transparent 42%); mask-image: radial-gradient(circle, #000 0, transparent 42%); animation: f5Gira 50s linear infinite; }
+  @keyframes f5Gira { to { transform: rotate(360deg); } }
+  #festejo.f500 .festejo-card { background: none; box-shadow: none; color: #fff; max-width: 440px; padding: 10px 16px; animation: none; }
+  #festejo.f500 .f5-emoji { display: none; }
+  #festejo.f500 .f5-copa { display: block; width: min(210px, 27vh); height: auto; margin: 0 auto; overflow: visible; animation: f5Cae .9s cubic-bezier(.2,1.5,.4,1) both; }
+  @keyframes f5Cae { from { transform: translateY(-70vh) rotate(-14deg); } to { transform: none; } }
+  #festejo.f500 .f5-brillo { animation: f5Brilla 2.6s ease-in-out 1.2s infinite; }
+  @keyframes f5Brilla { 0%, 60%, 100% { opacity: .25; } 30% { opacity: .85; } }
+  #festejo.f500 .festejo-num { font-size: min(132px, 19vh, 36vw); letter-spacing: -.03em; color: #fb923c; margin: 4px 0 0; font-variant-numeric: tabular-nums; text-shadow: 0 6px 30px rgba(234,88,12,.55); }
+  #festejo.f500.f5-ya .festejo-num { animation: f5Golpe .6s ease-out; }
+  @keyframes f5Golpe { 0% { transform: scale(1); } 35% { transform: scale(1.28); } 100% { transform: scale(1); } }
+  #festejo.f500 .f5-cinta { display: inline-block; background: #6d28d9; color: #fff; font-weight: 800; font-size: 15px; letter-spacing: .14em; padding: 7px 18px; border-radius: 999px; margin: 4px 0 12px; }
+  #festejo.f500 .f5-txt { padding: 14px 14px 18px; border-radius: 22px; transition: background .5s; }
+  #festejo.f500.f5-ya .f5-txt { background: rgba(23,20,19,.86); }
+  #festejo.f500 h2 { font-size: min(31px, 8vw); line-height: 1.15; margin: 0 0 10px; overflow-wrap: anywhere; }
+  #festejo.f500 p { color: #f5e9e2; font-size: 17px; line-height: 1.45; margin: 0 auto 20px; max-width: 340px; }
+  #festejo.f500 button { background: #c2410c; font-size: 18px; padding: 13px 34px; }
+  @media (max-height: 700px) { #festejo.f500 .f5-copa { width: 19vh; } #festejo.f500 .festejo-num { font-size: 15vh; } #festejo.f500 h2 { font-size: 23px; } #festejo.f500 p { font-size: 15px; margin-bottom: 14px; } #festejo.f500 .f5-txt { padding: 10px 12px 14px; } }
+  /* Los textos y el botón aparecen cuando el contador llega a 500 */
+  #festejo.f500 .f5-cinta, #festejo.f500 h2, #festejo.f500 p, #festejo.f500 button { opacity: 0; visibility: hidden; transform: translateY(16px); transition: opacity .5s, transform .5s; }
+  #festejo.f500.f5-ya .f5-cinta, #festejo.f500.f5-ya h2, #festejo.f500.f5-ya p, #festejo.f500.f5-ya button { opacity: 1; visibility: visible; transform: none; }
+  #festejo.f500.f5-ya h2 { transition-delay: .25s; } #festejo.f500.f5-ya p { transition-delay: .5s; } #festejo.f500.f5-ya button { transition-delay: 1s; }
+  #festejo .f5-turno { position: absolute; top: -50px; min-width: 38px; height: 32px; padding: 0 4px; box-sizing: border-box; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 800; pointer-events: none; animation: festejoCae linear forwards; box-shadow: 0 3px 8px rgba(0,0,0,.3); }
+  @media (prefers-reduced-motion: reduce) { #festejo.f500 .f5-fondo, #festejo.f500 .f5-copa, #festejo.f500 .f5-brillo, #festejo.f500.f5-ya .festejo-num { animation: none; } }
 </style>
 </head>
 <body class="month-view">
@@ -1978,12 +2008,20 @@
       </div>
     </header>
     <div id="festejo" role="dialog" aria-modal="true" aria-labelledby="festejoTit">
+      <div class="f5-fondo" aria-hidden="true"></div>
       <div class="festejo-card">
-        <div style="font-size:40px" aria-hidden="true">🎉</div>
+        <div class="f5-emoji" style="font-size:40px" aria-hidden="true">🎉</div>
+        <svg class="f5-copa" viewBox="0 0 200 190" aria-hidden="true"><defs><linearGradient id="f5Oro" x1="0" x2="1"><stop offset="0" stop-color="#9a3412"/><stop offset=".35" stop-color="#fdba74"/><stop offset=".6" stop-color="#ea580c"/><stop offset="1" stop-color="#7c2d12"/></linearGradient></defs>
+          <path d="M52 34H22c0 40 14 62 44 66M148 34h30c0 40-14 62-44 66" fill="none" stroke="url(#f5Oro)" stroke-width="11" stroke-linecap="round"/>
+          <path d="M46 14h108c0 62-14 104-54 112C60 118 46 76 46 14z" fill="url(#f5Oro)"/><rect x="40" y="8" width="120" height="13" rx="6.5" fill="#fdba74"/>
+          <path class="f5-brillo" d="M62 28h12c0 38 6 62 16 80-20-14-28-42-28-80z" fill="#fff"/>
+          <path d="M100 38l8.5 17.3 19 2.8-13.7 13.4 3.2 19L100 81.500l-17 9 3.200-19L72.500 58.100l19-2.800z" fill="#fff"/>
+          <path d="M91 124h18l5 26H86z" fill="url(#f5Oro)"/><rect x="66" y="148" width="68" height="14" rx="4" fill="#ea580c"/><rect x="54" y="160" width="92" height="24" rx="5" fill="#6d28d9"/></svg>
         <div class="festejo-num">100</div>
+        <div class="f5-txt"><div class="f5-cinta">CLUB DE LOS 500</div>
         <h2 id="festejoTit"></h2>
         <p id="festejoTxt"></p>
-        <button type="button" id="festejoOk">¡Gracias!</button>
+        <button type="button" id="festejoOk">¡Gracias!</button></div>
       </div>
     </div>
     <button type="button" id="avisoFijo" aria-live="polite"><span class="af-ico" aria-hidden="true">🔔</span><span id="avisoFijoTxt"></span></button>
@@ -4279,6 +4317,7 @@
     // Un turno cambiado (o vuelto a lo oficial) en esta PC
     function borrTurno(pi, di, code) {
       if (!usaBorrador() || borrAplicando) return;
+      sinPubAnotar();
       const p = people[pi];
       if (!p || p.id == null) return;
       const mes = currentMes, k = borrKey(p.id, di);
@@ -4311,6 +4350,7 @@
     }
     function borrColores() {
       if (!usaBorrador() || borrAplicando) return;
+      sinPubAnotar();
       const del = firebase.firestore.FieldValue.delete();
       borrEscribir(currentMes, {
         col: Object.keys(colorOverrides).length ? Object.assign({}, colorOverrides, borrPorCol()) : del
@@ -4541,6 +4581,7 @@
     // tiene turnos o colores cambiados sin publicar (lo mismo que cuenta su ⬆ Publicar, del borrador compartido),
     // le sale "Tenés N cambios sin publicar. ¿Querés publicarlos ahora?". Una vez por apertura; la recarga automática no cuenta.
     var sinPubVisto = false, sinPubT = null;
+    var pubFallo = false;   // el último ⬆ Publicar de la División no se pudo hacer
     var pubSinPreguntar = false;   // "⬆ Publicar ahora" del cartel publica directo, sin otra pregunta (a pedido de Guillermo, 20/12)
     function contarSinPublicar() {
       return soyDivision() && FB_MESES[currentMes] ? turnosAPublicar().cambiados.length + Object.keys(colorOverrides).length : 0;
@@ -4558,31 +4599,107 @@
       if (nc && esMioBorr(autorCol(b.col))) n += nc;
       return n;
     }
+    // También con la app siempre abierta (a pedido de Guillermo, 30/12; en la PC no la cierran y el cartel casi no salía): a los 5 min
+    // del último cambio sin publicar, y a los 30 min de tocar Más tarde. Mira del mes vigente en adelante (los que ya pasaron no).
+    const SINPUB_ESPERA_MS = 5 * 60 * 1000, SINPUB_LUEGO_MS = 30 * 60 * 1000;
+    const sinPubDocs = {}, sinPubOyentes = {};   // el borrador de cada mes vigente
+    function sinPubMeses() {
+      const hoy = hoyFecha(), desde = mesKeyOf(hoy.getFullYear(), hoy.getMonth() + 1);
+      return AVAILABLE_MESES.filter(m => FB_MESES[m] && m >= desde);
+    }
+    function vigilarSinPub() {
+      if (!usaBorrador() || divSinCambios()) {
+        Object.keys(sinPubOyentes).forEach(m => { sinPubOyentes[m](); delete sinPubOyentes[m]; delete sinPubDocs[m]; });
+        return;
+      }
+      sinPubMeses().forEach(m => {
+        if (sinPubOyentes[m]) return;
+        sinPubOyentes[m] = () => {};
+        sinPubOyentes[m] = fbDb.collection(BORR_COLLECTION).doc(m).onSnapshot(d => { sinPubDocs[m] = d.exists ? (d.data() || {}) : {}; },
+          err => { console.warn("Borrador de " + m + ":", err); sinPubDocs[m] = {}; });
+      });
+    }
+    // Lo que falta publicar de un mes: { mes, mios, todos }
+    function sinPubDe(mes) {
+      if (mes === currentMes) return { mes, mios: contarMiosSinPublicar(), todos: contarSinPublicar() };
+      const b = sinPubDocs[mes] || {}, e = b.e || {}, ca = changedAtDe(mes) || {}, pos = {}, r = { mes, mios: 0, todos: 0 };
+      const suma = (v, n) => { r.todos += n; if (esMioBorr(v)) r.mios += n; };
+      ((docMesOficial(mes) || {}).people || []).forEach(p => { if (p && p.id != null) pos[String(p.id)] = p.codes || []; });
+      Object.keys(e).forEach(k => {
+        const v = e[k], cut = k.lastIndexOf("_"), id = k.slice(0, cut), di = Number(k.slice(cut + 1));
+        // Ya está en lo oficial, o se publicó ese casillero después: no queda nada por publicar
+        if (!v || !pos[id] || normCode(v.c) === normCode(pos[id][di]) || (Number(ca[id + ":" + di]) || 0) >= (Number(v.t) || 0)) return;
+        suma(v, 1);
+      });
+      const cols = new Set(Object.keys(sinPorCol(b.col)).concat(Object.keys(b.let || {})));
+      if (cols.size) suma(autorCol(b.col), cols.size);
+      if (b.fer && Array.isArray(b.fer.d)) suma(b.fer, 1);
+      return r;
+    }
+    // Cuándo toca avisar: a = hora del próximo aviso, na = no antes de (tocó Más tarde). Por persona; queda aunque se recargue la página
+    function sinPubKey() { const a = borrAutor(); return PROP_PREF + "SinPub:" + a.l + (a.o ? "|" + a.o : ""); }
+    function sinPubLeer() { try { return JSON.parse(localStorage.getItem(sinPubKey()) || "{}") || {}; } catch (e) { return {}; } }
+    function sinPubGuardar(d) { try { localStorage.setItem(sinPubKey(), JSON.stringify(d)); } catch (e) {} }
+    function sinPubAnotar() {   // cambió algo: avisar a los 5 min del último cambio
+      if (!soyDivision() || divSinCambios()) return;
+      const na = sinPubLeer().na || 0;
+      sinPubGuardar({ a: Math.max(Date.now() + SINPUB_ESPERA_MS, na), na });
+    }
+    function sinPubLuego() { const t = Date.now() + SINPUB_LUEGO_MS; sinPubGuardar({ a: t, na: t }); }
+    // Muestra el cartel si hay algo. false = todavía no se puede (faltan datos o hay otra ventana abierta)
+    function avisarSinPub() {
+      vigilarSinPub();
+      const listo = fbReady && borrDoc && borrMes === currentMes && FB_MESES[currentMes] && people.length && sinPubMeses().every(m => sinPubDocs[m]);
+      if (!listo || document.querySelector(".open") || document.getElementById("logoNovedad") || document.hidden) return false;
+      const ms = sinPubMeses().map(sinPubDe).filter(x => x.mios), n = ms.reduce((s, x) => s + x.mios, 0);
+      if (!n) { sinPubGuardar({}); return true; }
+      const mesDe = x => mesInfo(x.mes).nombre.toLowerCase();
+      const txt = ms.length === 1 ? "</b> en " + mesDe(ms[0]) : "</b>: " + ms.map(x => x.mios + " en " + mesDe(x)).join(", ").replace(/, ([^,]*)$/, " y $1");
+      document.getElementById("sinPubBody").innerHTML = "<p>Tenés <b>" + (n === 1 ? "1 cambio" : n + " cambios") + " sin publicar" + txt + ".</p>" +
+        "<p>¿Querés publicarlos ahora?</p>" +
+        (ms.some(x => x.todos > x.mios) ? '<p class="sinpub-nota">Al publicar también salen los que dejó sin publicar otro de la División.</p>' : "");
+      sinPubLuego();   // si no lo resuelve, vuelve a salir a los 30 min
+      document.getElementById("sinPubOverlay").classList.add("open");
+      return true;
+    }
     function revisarSinPublicar() {
-      if (sinPubVisto || sinPubT || esRecargaAuto) return;
+      if (sinPubVisto || sinPubT) return;
+      if (esRecargaAuto) { vigilarSinPub(); if (!sinPubLeer().a) sinPubAnotar(); return; }   // no cuenta como abrirla: queda para los 5 min
       let vueltas = 0;
       const intentar = () => {
         sinPubT = null;
         if (sinPubVisto || !soyDivision() || divSinCambios() || !fbReady) return;
-        const listo = borrDoc && borrMes === currentMes && FB_MESES[currentMes] && people.length;
-        if (!listo || document.querySelector(".open") || document.getElementById("logoNovedad") || document.hidden) {
-          if (++vueltas < 200) sinPubT = setTimeout(intentar, 3000);
-          return;
-        }
-        sinPubVisto = true;
-        const n = contarMiosSinPublicar();
-        if (!n) return;
-        document.getElementById("sinPubBody").innerHTML = "<p>Tenés <b>" + (n === 1 ? "1 cambio" : n + " cambios") + " sin publicar</b>.</p>" +
-          "<p>¿Querés publicarlos ahora?</p>" +
-          (contarSinPublicar() > n ? '<p class="sinpub-nota">Al publicar también salen los que dejó sin publicar otro de la División.</p>' : "");
-        document.getElementById("sinPubOverlay").classList.add("open");
+        if (avisarSinPub()) { sinPubVisto = true; return; }
+        if (++vueltas < 200) sinPubT = setTimeout(intentar, 3000); else sinPubAnotar();
       };
       sinPubT = setTimeout(intentar, 2500);
     }
-    function cerrarSinPub() { document.getElementById("sinPubOverlay").classList.remove("open"); }
+    function sinPubReloj() {
+      vigilarSinPub();
+      if (sinPubT || !soyDivision() || divSinCambios()) return;
+      const a = sinPubLeer().a;
+      if (a && Date.now() >= a) avisarSinPub();
+    }
+    setInterval(() => { try { sinPubReloj(); } catch (e) { console.warn(e); } }, 30 * 1000);
+    function cerrarSinPub() { sinPubLuego(); document.getElementById("sinPubOverlay").classList.remove("open"); }
+    // Publica lo de cada mes vigente con el mismo ⬆ Publicar (pasa por cada mes y vuelve al que estaba mirando)
+    async function publicarSinPub() {
+      const b = document.getElementById("btnPublicarDiv"), sel = document.getElementById("monthSelect"), volver = currentMes;
+      const ir = m => { if (currentMes !== m) { sel.value = m; sel.dispatchEvent(new Event("change")); } };
+      const hasta = async (f, ms) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 100)); } return true; };
+      const meses = sinPubMeses().map(sinPubDe).filter(x => x.mios).map(x => x.mes);
+      meses.sort((x, y) => (y === volver) - (x === volver) || (x < y ? -1 : 1));   // primero el que está mirando
+      for (const m of meses) {
+        ir(m);
+        if (!(await hasta(() => currentMes === m && borrDoc && borrMes === m && contarSinPublicar() > 0, 10000))) continue;
+        pubFallo = false; pubSinPreguntar = true; b.click();
+        if (!(await hasta(() => !b.disabled, 60000)) || pubFallo) return;   // falló: queda en ese mes, con el cartelito del error
+      }
+      ir(volver);
+    }
     document.getElementById("closeSinPub").addEventListener("click", cerrarSinPub);
     document.getElementById("sinPubNo").addEventListener("click", cerrarSinPub);
-    document.getElementById("sinPubSi").addEventListener("click", () => { cerrarSinPub(); pubSinPreguntar = true; document.getElementById("btnPublicarDiv").click(); });
+    document.getElementById("sinPubSi").addEventListener("click", () => { cerrarSinPub(); publicarSinPub(); });
     // El admin ve cuántos cambios dejó sin publicar la División y quién (a pedido de Guillermo, 20/12): ☰ → "✎ Sin publicar de la División (N)".
     // Lee el borrador del mes que mira (las reglas ya le dejan leerlo).
     let borrAdmUnsub = null, borrAdmMes = "", borrAdmDoc = null;
@@ -5227,7 +5344,7 @@
         showShareToast("Listo: " + [cambios.length ? (cambios.length === 1 ? "1 turno pasó" : cambios.length + " turnos pasaron") + " a lo oficial" : "",
           cols.length ? "colores publicados" : ""].filter(Boolean).join(", ") + ".");
       } catch (err) {
-        b.disabled = false; updateDivPublishBtn();
+        pubFallo = true; b.disabled = false; updateDivPublishBtn();
         errDivision(err, "publicar");
       }
     });
@@ -10157,7 +10274,7 @@
     setInterval(revisarUso, 30 * 1000);
     // Festejo: cuando alguien llega a los 100 y a los 250 usos de la app (ab), una lluvia de estrellas y lo felicita
     // (una sola vez cada uno). En los 250, además, fuegos artificiales (a pedido de Guillermo).
-    const FESTEJO_USOS = 100, FESTEJOS = [100, 250];
+    const FESTEJO_USOS = 100, FESTEJOS = [100, 250, 500];
     let festejoNivel = 0, fuegosTimer = null;
     function festejoKey(n) { return PROP_PREF + "Festejo" + (n || FESTEJO_USOS) + ":" + miLegajo; }
     // festOtra: el admin le corrigió los usos con ✎ y ese festejo (100 o 250) puede volver a salir (true = el de 100, de antes)
@@ -10182,9 +10299,10 @@
       festejar(pila ? pila.charAt(0).toUpperCase() + pila.slice(1).toLowerCase() : "", !nivel && !!d.festPend, nivel);
     }
     // Fuegos artificiales: cohetes que suben y explotan en chispas de colores, durante unos 9 segundos
-    function fuegosArtificiales(ov, pocas) {
+    function fuegosArtificiales(ov, pocas, gran) {
       const colores = ["#FACC15", "#F97316", "#EF4444", "#EC4899", "#A855F7", "#3B82F6", "#22C55E", "#FFFFFF"];
-      const total = pocas ? 3 : 16;
+      if (gran) colores.splice(0, colores.length, "#EA580C", "#FB923C", "#A855F7", "#7C3AED", "#22C55E", "#FFFFFF");
+      const total = pocas ? 3 : gran ? 45 : 16;
       let hechos = 0;
       const uno = () => {
         if (!ov.classList.contains("open")) return;
@@ -10212,26 +10330,73 @@
             ov.appendChild(e);
           }
         }, 700);
-        if (++hechos < total) fuegosTimer = setTimeout(uno, 350 + Math.random() * 550);
+        if (++hechos < total) fuegosTimer = setTimeout(uno, (gran ? 160 : 350) + Math.random() * (gran ? 420 : 550));
       };
       fuegosTimer = setTimeout(uno, 400);
     }
+    // Los 500 usos: la copa cae, el contador sube de 0 a 500 y ahí explotan los fuegos, con lluvia de turnos de la app (sus colores)
+    function festejar500(ov, pocas) {
+      const num = ov.querySelector(".festejo-num"), t0 = performance.now(), DURA = 2400;
+      const llego = () => {
+        if (!ov.classList.contains("open") || !ov.classList.contains("f500")) return;
+        num.textContent = "500";
+        ov.classList.add("f5-ya");
+        fuegosArtificiales(ov, pocas, true);
+        const cods = ALL_SHIFT_CODES.filter(c => c && c !== "LIC" && colorMap[c]).slice(0, 12), cant = pocas || !cods.length ? 0 : 90;
+        for (let i = 0; i < cant; i++) {
+          const c = cods[i % cods.length], e = document.createElement("span");
+          e.className = "f5-turno";
+          e.textContent = c;
+          e.style.background = colorMap[c]; e.style.color = (typeof textMap === "object" && textMap[c]) || "#1f2937";
+          e.style.left = (Math.random() * 100 - 3) + "vw";
+          e.style.animationDuration = (3.5 + Math.random() * 3.5) + "s";
+          e.style.animationDelay = (Math.random() * 9) + "s";
+          e.style.setProperty("--giro", (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 300) + "deg");
+          e.addEventListener("animationend", () => e.remove());
+          ov.appendChild(e);
+        }
+        try { if (navigator.vibrate) navigator.vibrate([100, 60, 100, 60, 100, 60, 400]); } catch (e) {}
+      };
+      if (pocas) { llego(); return; }
+      num.textContent = "0";
+      const paso = () => {
+        if (!ov.classList.contains("open") || !ov.classList.contains("f500")) return;
+        const p = Math.max(0, Math.min(1, (performance.now() - t0 - 700) / DURA));
+        if (p >= 1) { llego(); return; }
+        num.textContent = String(Math.round(500 * (1 - Math.pow(1 - p, 3))));
+        requestAnimationFrame(paso);
+      };
+      requestAnimationFrame(paso);
+    }
+    // El admin lo ve cuando quiere, sin que cuente: ☰ → "👁 Ver el festejo de los 500 usos"
+    let festejoPrevia = false;
+    (function () {
+      const lista = document.getElementById("adminMenuList");
+      if (!lista) return;
+      const b = document.createElement("button");
+      b.type = "button"; b.id = "btnVerFestejo500"; b.className = "json-btn"; b.textContent = "👁 Ver el festejo de los 500 usos";
+      b.addEventListener("click", () => { document.getElementById("adminMenuOverlay").classList.remove("open"); festejar("", false, 500); festejoPrevia = true; });
+      lista.appendChild(b);
+    })();
     function festejar(nombre, delAdmin, nivel) {
+      festejoPrevia = false;
       const ov = document.getElementById("festejo");
       if (!ov) return;
       nivel = nivel || FESTEJO_USOS;
       festejoNivel = delAdmin ? 0 : nivel;
       document.getElementById("festejoTit").textContent = "¡Felicitaciones" + (nombre ? ", " + nombre : "") + "!";
       document.getElementById("festejoTxt").textContent = delAdmin ? "Gracias por tus colaboraciones"
+        : nivel >= 500 ? "Llegaste a los 500 usos de la app. ¡Gracias por acompañarla todos los días y por ayudar a que sea cada vez mejor!"
         : nivel >= 250 ? "Llegaste a los 250 usos de la app. ¡Muchas gracias por tu colaboración con la aplicación!"
         : "Llegaste a los 100 usos de la app. ¡Gracias por usarla!";
       ov.querySelector(".festejo-num").textContent = String(nivel);
       ov.querySelector(".festejo-num").style.display = delAdmin ? "none" : "";
       if (fuegosTimer) { clearTimeout(fuegosTimer); fuegosTimer = null; }
-      ov.querySelectorAll(".estrella, .chispa, .cohete").forEach(e => e.remove());
+      ov.querySelectorAll(".estrella, .chispa, .cohete, .f5-turno").forEach(e => e.remove());
       const pocas = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
       const figuras = ["⭐", "🌟", "✨", "⭐", "💫"];
-      const cant = pocas ? 15 : 70;
+      const gran = !delAdmin && nivel >= 500, cant = gran ? 0 : pocas ? 15 : 70;   // en los 500, en vez de estrellas llueven turnos
+      ov.classList.toggle("f500", gran); ov.classList.remove("f5-ya");
       for (let i = 0; i < cant; i++) {
         const e = document.createElement("span");
         e.className = "estrella";
@@ -10245,6 +10410,7 @@
         ov.appendChild(e);
       }
       ov.classList.add("open");
+      if (gran) { festejar500(ov, pocas); return; }
       if (!delAdmin && nivel >= 250) fuegosArtificiales(ov, pocas);
       try { if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 200]); } catch (e) {}
     }
@@ -10252,8 +10418,9 @@
       const ov = document.getElementById("festejo");
       ov.classList.remove("open");
       if (fuegosTimer) { clearTimeout(fuegosTimer); fuegosTimer = null; }
-      ov.querySelectorAll(".estrella, .chispa, .cohete").forEach(e => e.remove());
+      ov.querySelectorAll(".estrella, .chispa, .cohete, .f5-turno").forEach(e => e.remove());
       // Recién acá queda como visto (si una recarga la tapaba antes de verla, se perdía). El de 250 también da por visto el de 100.
+      if (festejoPrevia) { festejoPrevia = false; festejoNivel = 0; return; }
       try { if (miLegajo) FESTEJOS.forEach(n => { if (festejoNivel && n <= festejoNivel) localStorage.setItem(festejoKey(n), String(Date.now())); }); } catch (e) {}
       festejoNivel = 0;
       if (fbReady && yoUid && miLegajo) fbDb.collection(YO_COLLECTION).doc(yoUid)

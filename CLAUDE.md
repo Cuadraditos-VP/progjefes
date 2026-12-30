@@ -442,6 +442,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   tiene cosas sin publicar (lo mismo que cuenta su ⬆ Publicar, incluido lo que dejó otro de la División en el borrador), le sale
   "Tenés N cambios sin publicar. ¿Querés publicarlos ahora?" con ⬆ Publicar ahora (toca ⬆ Publicar, que muestra el detalle) y Más tarde
   (`revisarSinPublicar`, `sinPubOverlay`). "⬆ Publicar ahora" publica directo, sin la confirmación de ⬆ Publicar (`pubSinPreguntar`; a pedido de Guillermo, 20/12). Una vez por apertura; la recarga automática no cuenta (`esRecargaAuto`).
+  **También con la app siempre abierta** (a pedido de Guillermo, 30/12; varios de la División dejaban cambios sin publicar: en la PC no cierran la app y el
+  cartel no salía): a los 5 min del último cambio sin publicar y, tras Más tarde o ×, a los 30 min (`sinPubReloj`, `sinPubAnotar`, `sinPubLuego`,
+  `localStorage` `<PROP_PREF>SinPub:<legajo>`; no tapa otra ventana). Mira **del mes vigente en adelante** (los que ya pasaron no; `sinPubMeses`, `sinPubDe`) y dice
+  de qué mes es. "⬆ Publicar ahora" publica todos esos meses y vuelve al que estaba mirando (`publicarSinPub`). Prueba: `node pruebas/sinpub.js` (1 min; también la corre `correr.js`). Máquinas no tiene este cartel.
   **Solo cuenta lo que dejó esa persona** (`contarMiosSinPublicar`, `esMioBorr`): cada entrada del borrador lleva el autor (`n`, `l` = legajo,
   `o` = usuario de la PC; `borrAutor`); los colores lo llevan adentro de `col` como `_porN`/`_porL` (las reglas no dejan otro campo;
   `borrPorCol`, `sinPorCol`, `autorCol`). Si además hay cosas de otro, el cartel aclara que al publicar también salen.
@@ -473,6 +477,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   `pide` y le suma el `ab` del celular viejo (`pasarLegajo`; los `yo_*` sin `id` ni `pide` no se listan); con "📲 Pasar a la app" van
   en el código (`pases_*.ab`, `miAb`, `sumarUsosTraidos`). El admin los corrige a mano con ✎ (`cel-ab-edit`). Reglas: `REGLAS-FIREBASE-USOS.md`.
 - **Festejo de los 100 y 250 usos** (a pedido de Guillermo; en jefes también desde el 1/12): a los **250** sale lo mismo más fuegos artificiales y agradece la colaboración (`FESTEJOS`, `fuegosArtificiales`; si debe los dos, sale solo el de 250 y da por visto el de 100; el ✎ del admin anota en `festOtra` cuál puede volver a salir: 100 o 250, `true` = 100). cuando el `ab` de su doc de `yo_*` llega a 100, ese celular muestra una lluvia de estrellas y "¡Felicitaciones, Nombre!" (`revisarFestejo100`, `festejar`, `#festejo`). Una sola vez por legajo en ese celular (`localStorage` `<PROP_PREF>Festejo100:<legajo>`, se anota recién al tocar el botón; la recarga automática espera si está abierto). Si el admin le corrige los usos con ✎ a menos de 100 se anota `festOtra` en su `yo_*` y vuelve a festejar al llegar; con 🎉 en Celulares (`cel-festejar`) anota `festPend` y le sale la próxima vez que abra la app, sin importar los usos, con "Gracias por tus colaboraciones" y sin el 100 (caso Sanchez: no le salía y no se la podía molestar). Las dos marcas las borra su celular al tocar el botón. El admin no.
+  **A los 500 usos, la gran felicitación** (a pedido de Guillermo, 30/12): a pantalla completa, cae una copa, el contador sube de 0 a 500 y ahí explotan los fuegos con
+  una lluvia de turnos de la app (con sus colores), "CLUB DE LOS 500" y el agradecimiento (`festejar500`, clases `f500`/`f5-ya`). Una sola vez, igual que los otros (da por vistos los de 100 y 250).
+  El admin la ve sin que cuente en ☰ → "👁 Ver el festejo de los 500 usos" (`btnVerFestejo500`, `festejoPrevia`).
 - **Restaurar todo al original** (a pedido de Guillermo, 2/12): en Colores, "↺ Restaurar todo al original" (`restaurarTodoColores`) pone
   todos los colores de `COLORES_ORIGINALES` (los publicados en diciembre 2026) como cambios de ese aparato; después ⬆ Publicar.
 - **Licencia (LIC)**: no lleva texto (solo el color; el selector de turnos sí dice LIC). Los días de

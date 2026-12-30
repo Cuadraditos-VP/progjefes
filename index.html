@@ -4279,6 +4279,7 @@
     // Un turno cambiado (o vuelto a lo oficial) en esta PC
     function borrTurno(pi, di, code) {
       if (!usaBorrador() || borrAplicando) return;
+      sinPubAnotar();
       const p = people[pi];
       if (!p || p.id == null) return;
       const mes = currentMes, k = borrKey(p.id, di);
@@ -4311,6 +4312,7 @@
     }
     function borrColores() {
       if (!usaBorrador() || borrAplicando) return;
+      sinPubAnotar();
       const del = firebase.firestore.FieldValue.delete();
       borrEscribir(currentMes, {
         col: Object.keys(colorOverrides).length ? Object.assign({}, colorOverrides, borrPorCol()) : del
@@ -4541,6 +4543,7 @@
     // tiene turnos o colores cambiados sin publicar (lo mismo que cuenta su ⬆ Publicar, del borrador compartido),
     // le sale "Tenés N cambios sin publicar. ¿Querés publicarlos ahora?". Una vez por apertura; la recarga automática no cuenta.
     var sinPubVisto = false, sinPubT = null;
+    var pubFallo = false;   // el último ⬆ Publicar de la División no se pudo hacer
     var pubSinPreguntar = false;   // "⬆ Publicar ahora" del cartel publica directo, sin otra pregunta (a pedido de Guillermo, 20/12)
     function contarSinPublicar() {
       return soyDivision() && FB_MESES[currentMes] ? turnosAPublicar().cambiados.length + Object.keys(colorOverrides).length : 0;
@@ -4558,31 +4561,107 @@
       if (nc && esMioBorr(autorCol(b.col))) n += nc;
       return n;
     }
+    // También con la app siempre abierta (a pedido de Guillermo, 30/12; en la PC no la cierran y el cartel casi no salía): a los 5 min
+    // del último cambio sin publicar, y a los 30 min de tocar Más tarde. Mira del mes vigente en adelante (los que ya pasaron no).
+    const SINPUB_ESPERA_MS = 5 * 60 * 1000, SINPUB_LUEGO_MS = 30 * 60 * 1000;
+    const sinPubDocs = {}, sinPubOyentes = {};   // el borrador de cada mes vigente
+    function sinPubMeses() {
+      const hoy = hoyFecha(), desde = mesKeyOf(hoy.getFullYear(), hoy.getMonth() + 1);
+      return AVAILABLE_MESES.filter(m => FB_MESES[m] && m >= desde);
+    }
+    function vigilarSinPub() {
+      if (!usaBorrador() || divSinCambios()) {
+        Object.keys(sinPubOyentes).forEach(m => { sinPubOyentes[m](); delete sinPubOyentes[m]; delete sinPubDocs[m]; });
+        return;
+      }
+      sinPubMeses().forEach(m => {
+        if (sinPubOyentes[m]) return;
+        sinPubOyentes[m] = () => {};
+        sinPubOyentes[m] = fbDb.collection(BORR_COLLECTION).doc(m).onSnapshot(d => { sinPubDocs[m] = d.exists ? (d.data() || {}) : {}; },
+          err => { console.warn("Borrador de " + m + ":", err); sinPubDocs[m] = {}; });
+      });
+    }
+    // Lo que falta publicar de un mes: { mes, mios, todos }
+    function sinPubDe(mes) {
+      if (mes === currentMes) return { mes, mios: contarMiosSinPublicar(), todos: contarSinPublicar() };
+      const b = sinPubDocs[mes] || {}, e = b.e || {}, ca = changedAtDe(mes) || {}, pos = {}, r = { mes, mios: 0, todos: 0 };
+      const suma = (v, n) => { r.todos += n; if (esMioBorr(v)) r.mios += n; };
+      ((docMesOficial(mes) || {}).people || []).forEach(p => { if (p && p.id != null) pos[String(p.id)] = p.codes || []; });
+      Object.keys(e).forEach(k => {
+        const v = e[k], cut = k.lastIndexOf("_"), id = k.slice(0, cut), di = Number(k.slice(cut + 1));
+        // Ya está en lo oficial, o se publicó ese casillero después: no queda nada por publicar
+        if (!v || !pos[id] || normCode(v.c) === normCode(pos[id][di]) || (Number(ca[id + ":" + di]) || 0) >= (Number(v.t) || 0)) return;
+        suma(v, 1);
+      });
+      const cols = new Set(Object.keys(sinPorCol(b.col)).concat(Object.keys(b.let || {})));
+      if (cols.size) suma(autorCol(b.col), cols.size);
+      if (b.fer && Array.isArray(b.fer.d)) suma(b.fer, 1);
+      return r;
+    }
+    // Cuándo toca avisar: a = hora del próximo aviso, na = no antes de (tocó Más tarde). Por persona; queda aunque se recargue la página
+    function sinPubKey() { const a = borrAutor(); return PROP_PREF + "SinPub:" + a.l + (a.o ? "|" + a.o : ""); }
+    function sinPubLeer() { try { return JSON.parse(localStorage.getItem(sinPubKey()) || "{}") || {}; } catch (e) { return {}; } }
+    function sinPubGuardar(d) { try { localStorage.setItem(sinPubKey(), JSON.stringify(d)); } catch (e) {} }
+    function sinPubAnotar() {   // cambió algo: avisar a los 5 min del último cambio
+      if (!soyDivision() || divSinCambios()) return;
+      const na = sinPubLeer().na || 0;
+      sinPubGuardar({ a: Math.max(Date.now() + SINPUB_ESPERA_MS, na), na });
+    }
+    function sinPubLuego() { const t = Date.now() + SINPUB_LUEGO_MS; sinPubGuardar({ a: t, na: t }); }
+    // Muestra el cartel si hay algo. false = todavía no se puede (faltan datos o hay otra ventana abierta)
+    function avisarSinPub() {
+      vigilarSinPub();
+      const listo = fbReady && borrDoc && borrMes === currentMes && FB_MESES[currentMes] && people.length && sinPubMeses().every(m => sinPubDocs[m]);
+      if (!listo || document.querySelector(".open") || document.getElementById("logoNovedad") || document.hidden) return false;
+      const ms = sinPubMeses().map(sinPubDe).filter(x => x.mios), n = ms.reduce((s, x) => s + x.mios, 0);
+      if (!n) { sinPubGuardar({}); return true; }
+      const mesDe = x => mesInfo(x.mes).nombre.toLowerCase();
+      const txt = ms.length === 1 ? "</b> en " + mesDe(ms[0]) : "</b>: " + ms.map(x => x.mios + " en " + mesDe(x)).join(", ").replace(/, ([^,]*)$/, " y $1");
+      document.getElementById("sinPubBody").innerHTML = "<p>Tenés <b>" + (n === 1 ? "1 cambio" : n + " cambios") + " sin publicar" + txt + ".</p>" +
+        "<p>¿Querés publicarlos ahora?</p>" +
+        (ms.some(x => x.todos > x.mios) ? '<p class="sinpub-nota">Al publicar también salen los que dejó sin publicar otro de la División.</p>' : "");
+      sinPubLuego();   // si no lo resuelve, vuelve a salir a los 30 min
+      document.getElementById("sinPubOverlay").classList.add("open");
+      return true;
+    }
     function revisarSinPublicar() {
-      if (sinPubVisto || sinPubT || esRecargaAuto) return;
+      if (sinPubVisto || sinPubT) return;
+      if (esRecargaAuto) { vigilarSinPub(); if (!sinPubLeer().a) sinPubAnotar(); return; }   // no cuenta como abrirla: queda para los 5 min
       let vueltas = 0;
       const intentar = () => {
         sinPubT = null;
         if (sinPubVisto || !soyDivision() || divSinCambios() || !fbReady) return;
-        const listo = borrDoc && borrMes === currentMes && FB_MESES[currentMes] && people.length;
-        if (!listo || document.querySelector(".open") || document.getElementById("logoNovedad") || document.hidden) {
-          if (++vueltas < 200) sinPubT = setTimeout(intentar, 3000);
-          return;
-        }
-        sinPubVisto = true;
-        const n = contarMiosSinPublicar();
-        if (!n) return;
-        document.getElementById("sinPubBody").innerHTML = "<p>Tenés <b>" + (n === 1 ? "1 cambio" : n + " cambios") + " sin publicar</b>.</p>" +
-          "<p>¿Querés publicarlos ahora?</p>" +
-          (contarSinPublicar() > n ? '<p class="sinpub-nota">Al publicar también salen los que dejó sin publicar otro de la División.</p>' : "");
-        document.getElementById("sinPubOverlay").classList.add("open");
+        if (avisarSinPub()) { sinPubVisto = true; return; }
+        if (++vueltas < 200) sinPubT = setTimeout(intentar, 3000); else sinPubAnotar();
       };
       sinPubT = setTimeout(intentar, 2500);
     }
-    function cerrarSinPub() { document.getElementById("sinPubOverlay").classList.remove("open"); }
+    function sinPubReloj() {
+      vigilarSinPub();
+      if (sinPubT || !soyDivision() || divSinCambios()) return;
+      const a = sinPubLeer().a;
+      if (a && Date.now() >= a) avisarSinPub();
+    }
+    setInterval(() => { try { sinPubReloj(); } catch (e) { console.warn(e); } }, 30 * 1000);
+    function cerrarSinPub() { sinPubLuego(); document.getElementById("sinPubOverlay").classList.remove("open"); }
+    // Publica lo de cada mes vigente con el mismo ⬆ Publicar (pasa por cada mes y vuelve al que estaba mirando)
+    async function publicarSinPub() {
+      const b = document.getElementById("btnPublicarDiv"), sel = document.getElementById("monthSelect"), volver = currentMes;
+      const ir = m => { if (currentMes !== m) { sel.value = m; sel.dispatchEvent(new Event("change")); } };
+      const hasta = async (f, ms) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 100)); } return true; };
+      const meses = sinPubMeses().map(sinPubDe).filter(x => x.mios).map(x => x.mes);
+      meses.sort((x, y) => (y === volver) - (x === volver) || (x < y ? -1 : 1));   // primero el que está mirando
+      for (const m of meses) {
+        ir(m);
+        if (!(await hasta(() => currentMes === m && borrDoc && borrMes === m && contarSinPublicar() > 0, 10000))) continue;
+        pubFallo = false; pubSinPreguntar = true; b.click();
+        if (!(await hasta(() => !b.disabled, 60000)) || pubFallo) return;   // falló: queda en ese mes, con el cartelito del error
+      }
+      ir(volver);
+    }
     document.getElementById("closeSinPub").addEventListener("click", cerrarSinPub);
     document.getElementById("sinPubNo").addEventListener("click", cerrarSinPub);
-    document.getElementById("sinPubSi").addEventListener("click", () => { cerrarSinPub(); pubSinPreguntar = true; document.getElementById("btnPublicarDiv").click(); });
+    document.getElementById("sinPubSi").addEventListener("click", () => { cerrarSinPub(); publicarSinPub(); });
     // El admin ve cuántos cambios dejó sin publicar la División y quién (a pedido de Guillermo, 20/12): ☰ → "✎ Sin publicar de la División (N)".
     // Lee el borrador del mes que mira (las reglas ya le dejan leerlo).
     let borrAdmUnsub = null, borrAdmMes = "", borrAdmDoc = null;
@@ -5227,7 +5306,7 @@
         showShareToast("Listo: " + [cambios.length ? (cambios.length === 1 ? "1 turno pasó" : cambios.length + " turnos pasaron") + " a lo oficial" : "",
           cols.length ? "colores publicados" : ""].filter(Boolean).join(", ") + ".");
       } catch (err) {
-        b.disabled = false; updateDivPublishBtn();
+        pubFallo = true; b.disabled = false; updateDivPublishBtn();
         errDivision(err, "publicar");
       }
     });

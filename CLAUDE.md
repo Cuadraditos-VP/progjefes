@@ -442,6 +442,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   tiene cosas sin publicar (lo mismo que cuenta su ⬆ Publicar, incluido lo que dejó otro de la División en el borrador), le sale
   "Tenés N cambios sin publicar. ¿Querés publicarlos ahora?" con ⬆ Publicar ahora (toca ⬆ Publicar, que muestra el detalle) y Más tarde
   (`revisarSinPublicar`, `sinPubOverlay`). "⬆ Publicar ahora" publica directo, sin la confirmación de ⬆ Publicar (`pubSinPreguntar`; a pedido de Guillermo, 20/12). Una vez por apertura; la recarga automática no cuenta (`esRecargaAuto`).
+  **También con la app siempre abierta** (a pedido de Guillermo, 30/12; varios de la División dejaban cambios sin publicar: en la PC no cierran la app y el
+  cartel no salía): a los 5 min del último cambio sin publicar y, tras Más tarde o ×, a los 30 min (`sinPubReloj`, `sinPubAnotar`, `sinPubLuego`,
+  `localStorage` `<PROP_PREF>SinPub:<legajo>`; no tapa otra ventana). Mira **del mes vigente en adelante** (los que ya pasaron no; `sinPubMeses`, `sinPubDe`) y dice
+  de qué mes es. "⬆ Publicar ahora" publica todos esos meses y vuelve al que estaba mirando (`publicarSinPub`). Prueba: `node pruebas/sinpub.js` (1 min; también la corre `correr.js`). Máquinas no tiene este cartel.
   **Solo cuenta lo que dejó esa persona** (`contarMiosSinPublicar`, `esMioBorr`): cada entrada del borrador lleva el autor (`n`, `l` = legajo,
   `o` = usuario de la PC; `borrAutor`); los colores lo llevan adentro de `col` como `_porN`/`_porL` (las reglas no dejan otro campo;
   `borrPorCol`, `sinPorCol`, `autorCol`). Si además hay cosas de otro, el cartel aclara que al publicar también salen.

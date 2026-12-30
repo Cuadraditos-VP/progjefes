@@ -2293,6 +2293,24 @@ function chequear(nombre, cond, detalle) {
         await C.evaluate(() => document.getElementById("festejoOk").click());
         await C.reload(); await wait(2500);
         chequear("y el de 250 no se repite", !(await festejo()).abierto && abC() === 251, { ab: abC() });
+        if (html.includes("festejar500")) {
+          // Festejo de los 500 usos (30/12): copa, contador hasta 500, lluvia de turnos y fuegos; una sola vez
+          be.st[YOC]["uC"].ab = 499;
+          await C.reload(); await wait(3500);
+          let f5 = {};
+          for (let i = 0; i < 20 && !f5.ya; i++) { await wait(500); f5 = await C.evaluate(() => { const o = document.getElementById("festejo");
+            return { ya: o.classList.contains("f5-ya") && document.querySelectorAll("#festejo .chispa, #festejo .cohete").length > 0, gran: o.classList.contains("f500"), num: o.querySelector(".festejo-num").textContent,
+              txt: document.getElementById("festejoTxt").textContent, turnos: o.querySelectorAll(".f5-turno").length, estrellas: o.querySelectorAll(".estrella").length }; }); }
+          chequear("al llegar a los 500 usos: la gran felicitación (contador hasta 500, lluvia de turnos y fuegos)",
+            abC() === 500 && f5.ya && f5.gran && f5.num === "500" && /500 usos/.test(f5.txt) && f5.turnos > 10 && !f5.estrellas, { ab: abC(), f5 });
+          await wait(1800); await C.click("#festejoOk"); await C.reload(); await wait(2500);
+          chequear("y el de 500 no se repite", !(await festejo()).abierto && abC() === 501, { ab: abC() });
+          // El admin lo puede ver desde el ☰ sin que se anote nada
+          const adm5 = await AD.evaluate(() => { const b = document.getElementById("btnVerFestejo500"), o = document.getElementById("festejo"), k = () => Object.keys(localStorage).filter(x => /Festejo\d/.test(x)).length, n = k();
+            b.click(); const r = { abre: o.classList.contains("open") && o.classList.contains("f500") }; document.getElementById("festejoOk").click();
+            r.cierra = !o.classList.contains("open"); r.nada = k() === n; return r; });
+          chequear("el admin ve el festejo de los 500 desde el ☰ sin que cuente", adm5.abre && adm5.cierra && adm5.nada, adm5);
+        }
       }
     }
     const usoAd = await AD.evaluate(id => {

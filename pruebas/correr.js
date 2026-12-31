@@ -2874,17 +2874,17 @@ function chequear(nombre, cond, detalle) {
         chequear("doble clic intercambia los turnos de ese día entre los dos", ab.c[0] === antes[1] && ab.c[1] === antes[0], { antes, ab });
         if (ab.ven !== null) {
           chequear("al admin se le abre la ventanita del cambio con Ticket y Publicar", ab.ven);
-          if (html.includes("function francosParaDar")) await F.evaluate(() => { const b = document.querySelector('#intercFranco button[data-d2="-1"]'); if (b) b.click(); });
+          if (html.includes("function francosInterc")) await F.evaluate(() => { const b = document.querySelector('#intercFranco button[data-d2="-1"]'); if (b) b.click(); });
           await F.evaluate(() => document.getElementById("intercPublicar").click()); await wait(1500);
           const pub = await F.evaluate(d => [(ORIGINAL_CODES[0] || [])[d], (ORIGINAL_CODES[people.length - 1] || [])[d], Object.keys(editsMap).length], di);
           chequear("⬆ Publicar de la ventanita pasa los dos a lo oficial", pub[0] === antes[1] && pub[1] === antes[0] && pub[2] === 0, pub);
         }
         // Doble clic con un franco de por medio: el que se lo queda le da uno de los suyos, y se publica, imprime y anula todo junto (31/12)
-        if (html.includes("function francosParaDar")) {
+        if (html.includes("function francosInterc")) {
           const PG = F, I = [0, await F.evaluate(() => people.length - 1)];
           const fr = await PG.evaluate(([a, b]) => { document.querySelectorAll(".palette-overlay.open").forEach(o => o.classList.remove("open"));
             for (let d = 0; d < DAYS; d++) for (const [x, y] of [[a, b], [b, a]]) if (trabaja(codesFor(x)[d]) && codesFor(y)[d] === "F" && !esDiaCerrado(d)
-              && !acuerdosPendientesEn(x, d).length && !acuerdosPendientesEn(y, d).length && francosParaDar(x, y, d).length >= 2) return { d, da: x, rec: y, t: codesFor(x)[d], dias: francosParaDar(x, y, d) }; return null; }, I);
+              && !acuerdosPendientesEn(x, d).length && !acuerdosPendientesEn(y, d).length && francosInterc(x, y, d).length >= 2) return { d, da: x, rec: y, t: codesFor(x)[d], dias: francosInterc(x, y, d) }; return null; }, I);
           chequear("(franco) hay un día para probar", !!fr);
           if (fr) {
             const [e1, e2] = fr.dias, dobleF = () => PG.evaluate(([pi, d]) => { const td = document.querySelector('#groupCards td[data-pi="' + pi + '"][data-di="' + d + '"], #scheduleWrap td[data-pi="' + pi + '"][data-di="' + d + '"]');
@@ -2972,6 +2972,9 @@ function chequear(nombre, cond, detalle) {
 
     // Cartel "Cambios sin publicar" de la División, con la app siempre abierta y de varios meses (30/12)
     await require("./sinpub")(chequear);
+
+    // Pedirle un franco a un compañero: hay que darle uno a cambio (30/12)
+    await require("./franco")(chequear);
 
     console.log("");
     chequear("sin errores de JavaScript en las páginas", !errores.length, errores);

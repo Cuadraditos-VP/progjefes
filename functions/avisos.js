@@ -19,7 +19,8 @@ module.exports = function avisos(cfg) {
     // 1) Un compañero te pide un cambio (pedido nuevo, o "Pedir de nuevo" después de un "No, gracias")
     if (d.para && d.para.id && !d.estado && !d.no && (!antes || antes.no || antes.t !== d.t))
       out.push({ leg: d.para.id, tag: docId, title: "Te piden un cambio",
-        body: d.name + " te pide tu " + cod(d.para.tiene) + " del " + f + " y te da su " + cod(d.ofrece) + "." });
+        body: d.name + " te pide tu " + cod(d.para.tiene) + " del " + f + " y te da su " + cod(d.ofrece) +
+          (Array.isArray(d.francos) && d.francos.length ? " y su franco del " + d.francos.join(" o ") : "") + "." });
     // 2) Alguien respondió "Me sirve" a tu pedido del banco
     if (!d.estado && !d.para && d.respuestas && typeof d.respuestas === "object") {
       const viejas = (antes && antes.respuestas) || {};
@@ -36,7 +37,7 @@ module.exports = function avisos(cfg) {
     if (!antes && d.estado === "acordado" && d.con && !d.palabra) {
       const nro = d.num ? " Es el Nº " + d.num + ": presentalo en la División." : "";
       if (d.dirigido) out.push({ leg: d.id, tag: docId, title: "Aceptaron tu pedido",
-        body: d.con.name + " aceptó tu pedido del " + f + ": pasás a " + cod(d.quiere) + "." + nro });
+        body: d.con.name + " aceptó tu pedido del " + f + ": " + (d.tipo === "franco" ? "ese día tenés franco y el " + d.dia2 + " trabajás " + cod(d.cubre) : "pasás a " + cod(d.quiere)) + "." + nro });
       else out.push({ leg: d.con.id, tag: docId, title: "Cambio confirmado",
         body: d.name + " confirmó el cambio" + (d.tipo === "franco"
           ? " de franco: el " + f + " trabajás " + cod(d.ofrece) + " y el " + d.dia2 + " tenés franco."

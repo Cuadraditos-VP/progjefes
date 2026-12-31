@@ -1651,6 +1651,9 @@
     #coincideBody .co-uno { border: 2px solid #15803d; border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #f0fdf4; color: #1e293b; }
     #coincideBody .co-uno b { display: block; font-size: 1.1rem; margin-bottom: 6px; }
     #coincideBody .co-uno .ped-act { width: 100%; margin-top: 10px; }
+    .dir-frs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 8px 0 4px; }
+    .dir-frs .fr-opt { font-family: inherit; }
+    .dir-frs .fr-opt.selected { border-color: #1e293b; box-shadow: none; }
     .dir-big { display: grid; gap: 10px; margin: 12px 0 4px; }
     .dir-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px;
       background: #f8fafc; border: 1px solid #e2e8f0; font-size: 1.4rem; font-weight: 800; color: #1e293b; }
@@ -7991,7 +7994,7 @@
         const f = snap.exists ? snap.data() : null;
         const e = new Error("ya-no-esta"); e.code = "ya-no-esta"; e.f = f;
         if (!f || !f.quiere || cerrado(f)) throw e;
-        if (r.dirigido ? (!f.para || String(f.para.id) !== String(r.id) || f.no) : (!f.respuestas || !f.respuestas[r.id])) { e.code = "sin-interes"; throw e; }
+        if (r.dirigido ? (!f.para || String(f.para.id) !== String(r.id) || f.no || (r.dia2 && (f.francos || []).map(Number).indexOf(r.dia2) < 0)) : (!f.respuestas || !f.respuestas[r.id])) { e.code = "sin-interes"; throw e; }
         // Número de cambio (a pedido de Guillermo, 5/12): correlativo, para presentarlo en la División
         const num = siguienteNumero(ns);
         tx.set(fbDb.collection(PED_COLLECTION).doc(acuId), Object.assign({}, acu, { num }));
@@ -8098,7 +8101,7 @@
           // Pedido a un compañero (17/12): al otro le llega para responder; al que pidió, si le dijeron que no
           const f = fechaAviso(d.mes, d.dia);
           if (String(d.para.id) === yo && dirPendiente(d)) out.push({ k: "q:" + k + ":" + (d.t || 0), doc: k, dk: k, tipo: "q", t: d.t || 0,
-            txt: "<b>" + escH(d.name) + "</b> te pide tu " + escH(d.para.tiene || "turno") + " del " + f + " y te da su " + escH(d.ofrece || "turno") + "." });
+            txt: "<b>" + escH(d.name) + "</b> te pide tu " + escH(d.para.tiene || "turno") + " del " + f + " y te da su " + escH(d.ofrece || "turno") + (dirEsFranco(d) ? " y su franco del " + francosLista(d.francos) : "") + "." });
           if (String(d.id) === yo && d.no) out.push({ k: "qn:" + k + ":" + (d.no.t || 0), tipo: "o", t: d.no.t || 0,
             txt: "<b>" + escH(d.para.name) + "</b> no aceptó tu pedido del " + f + " (su " + escH(d.para.tiene || "turno") + " por tu " + escH(d.ofrece || "turno") + ")." });
           return;
@@ -8135,7 +8138,7 @@
           return;
         }
         if (d.dirigido && soyPide) out.push({ k: "c:" + k, tipo: "c", t: d.t || 0,
-          txt: "<b>" + escH(d.con.name) + "</b> aceptó tu pedido del " + f + ": pasás a " + escH(d.quiere) + "." });
+          txt: "<b>" + escH(d.con.name) + "</b> aceptó tu pedido del " + f + ": " + (d.tipo === "franco" ? "ese día tenés franco y el " + d.dia2 + " trabajás " + escH(d.cubre) : "pasás a " + escH(d.quiere)) + "." });
         if (soyCon && !d.dirigido) out.push({ k: "c:" + k, tipo: "c", t: d.t || 0,
           txt: "<b>" + d.name + "</b> confirmó el cambio" + (d.tipo === "franco"
             ? " de franco: el " + f + " trabajás " + d.ofrece + " y el " + d.dia2 + " tenés franco."
@@ -9521,6 +9524,7 @@
         '<div class="dir-uno"' + (i ? ' style="border-top:2px dashed #c4b5fd;margin-top:12px;padding-top:10px"' : "") + ">" +
         '<div class="dir-txt">' + (ds.length > 1 ? "<b>" + (i + 1) + ".</b> " : "") + "<b>" + escH(d.name) + "</b> le pide a <b>" + escH(d.para.name) + "</b>:</div>" +
         dirFilas("Le pide su", d.para.tiene, "Le da su", d.ofrece) +
+        (dirEsFranco(d) ? '<div class="dir-txt">Y a cambio, su franco del ' + francosLista(d.francos) + ".</div>" : "") +
         '<div class="dir-txt" style="color:#64748b">Esperando que ' + escH(primerNombre(d.para.name)) + " responda. Lo pidió el " + hora(d.t) + ".</div></div>").join("");
       document.getElementById("dirActions").innerHTML = "";
       dirBoton("Cerrar", "btn-clear", closeDir);
@@ -9537,17 +9541,17 @@
       const out = [];
       // 🗑 del admin: dlOc en el doc (o oc en un "no" de antes) lo saca de la lista; el pedido no se toca
       const viejos = (d, dia, k) => (Array.isArray(d.antes) ? d.antes : []).forEach((a, ai) => { if (a && !a.oc) out.push({ k, ai, dia, de: d.name, para: (d.para || d.con || {}).name,
-        pide: a.tiene, da: a.ofrece, est: "no", t: Number(a.no) || Number(a.t) || 0, tp: a.t, tr: a.no }); });
+        pide: a.tiene, da: a.ofrece, fr: a.francos, est: "no", t: Number(a.no) || Number(a.t) || 0, tp: a.t, tr: a.no }); });
       Object.keys(pedidosDocs).forEach(k => {
         const d = pedidosDocs[k];
         if (!d || d.mes !== currentMes) return;
         const dia = Number(d.dia) - 1;
         if (esDirigido(d)) {
           const est = d.no ? "no" : dirPendiente(d) ? "esp" : "ya";
-          if (!d.dlOc) out.push({ k, dia, de: d.name, para: d.para.name, pide: d.para.tiene, da: d.ofrece, est, t: d.no ? Number(d.no.t) || 0 : Number(d.t) || 0, tp: d.t, tr: d.no && d.no.t });
+          if (!d.dlOc) out.push({ k, dia, de: d.name, para: d.para.name, pide: d.para.tiene, da: d.ofrece, fr: d.francos, est, t: d.no ? Number(d.no.t) || 0 : Number(d.t) || 0, tp: d.t, tr: d.no && d.no.t });
           viejos(d, dia, k);
         } else if (d.dirigido && d.con) {
-          if (!d.dlOc) out.push({ k, dia, de: d.name, para: d.con.name, pide: d.quiere, da: d.ofrece, est: "si", num: d.num, rech: d.estado === "rechazado",
+          if (!d.dlOc) out.push({ k, dia, de: d.name, para: d.con.name, pide: d.quiere, da: d.ofrece, fr: d.dia2 ? [d.dia2] : null, est: "si", num: d.num, rech: d.estado === "rechazado",
             t: Number(d.t) || 0, tp: d.pidio, tr: d.t });
           viejos(d, dia, k);
         }
@@ -9578,7 +9582,7 @@
         const txt = x.est === "si" ? "Aceptó" + (x.num ? " · Nº " + x.num : "") + (x.rech ? " · rechazado" : "") : e[1];
         const horas = (x.tp ? "Pidió " + horaCorta(x.tp) : "") + (x.tr ? (x.tp ? " · " : "") + (x.est === "si" ? "aceptó " : x.est === "no" ? "dijo que no " : "") + horaCorta(x.tr) : "");
         return '<div class="dl-row"><div class="dl-top"><span class="dl-dia">' + escH(fechaTxt(x.dia)) + '</span><span class="dl-der"><span class="dl-est ' + e[0] + '">' + escH(txt) + '</span><button type="button" class="dl-borrar" data-i="' + i + '" title="Sacar de la lista">🗑</button></span></div>' +
-          '<div class="dl-txt"><b>' + escH(x.de) + "</b> le pidió a <b>" + escH(x.para) + "</b> su " + pill(x.pide) + " por su " + pill(x.da) + "</div>" +
+          '<div class="dl-txt"><b>' + escH(x.de) + "</b> le pidió a <b>" + escH(x.para) + "</b> su " + pill(x.pide) + " por su " + pill(x.da) + (Array.isArray(x.fr) && x.fr.length ? " y su franco del " + francosLista(x.fr) : "") + "</div>" +
           (horas ? '<div class="dl-hora">' + escH(horas) + "</div>" : "") + "</div>";
       }).join("");
       body.querySelectorAll(".dl-borrar").forEach(b => b.addEventListener("click", () => {
@@ -9656,6 +9660,39 @@
       return '<div class="dir-big"><div class="dir-fila"><span>' + l1 + "</span>" + pill(c1) + '</div><div class="dir-fila"><span>' + l2 + "</span>" + pill(c2) + "</div></div>";
     }
     function primerNombre(n) { const s = String(n || ""), i = s.indexOf(","); return (i >= 0 ? s.slice(i + 1) : s).trim().split(/\s+/)[0] || s; }
+    // ===== Pedirle un FRANCO a un compañero (a pedido de Guillermo, 30/12) =====
+    // Hay que ofrecerle a cambio al menos un franco propio de otro día en que él trabaje (igual que en el banco: nadie pierde un franco).
+    // El pedido lleva francos = [días]; el que lo recibe elige uno y queda un acordado tipo "franco" (dia y dia2).
+    // Francos de "dePi" que le sirven a "paraPi" (días 1..), sin contar el día pedido
+    function francosParaDar(dePi, paraPi, di) {
+      const out = [];
+      for (let d = 0; d < DAYS; d++) {
+        if (d === di || diaPasado(d) || esDiaCerrado(d)) continue;
+        if (actualDe(dePi, d) !== "F" || !trabaja(actualDe(paraPi, d)) || !actualDe(paraPi, d) || esLicencia(paraPi, d)) continue;
+        if (acuerdosPendientesEn(dePi, d).length || acuerdosPendientesEn(paraPi, d).length) continue;
+        out.push(d + 1);
+      }
+      return out;
+    }
+    function dirEsFranco(d) { return !!d && String((d.para && d.para.tiene) || "").toUpperCase() === "F" && Array.isArray(d.francos) && d.francos.length > 0; }
+    function francosLista(l) { l = l.map(Number); return l.length > 1 ? l.slice(0, -1).join(", ") + " o el " + l[l.length - 1] : String(l[0] || ""); }
+    // Los días para elegir. sel = [días marcados]; varios: se pueden marcar varios (el que pide) o uno solo (el que acepta)
+    function dirFrancosBotones(dias, sel, varios, dejaPi, alCambiar) {
+      const box = document.getElementById("dirFrs");
+      dias.forEach(n => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "fr-opt" + (sel.indexOf(n) >= 0 ? " selected" : ""); b.dataset.n = n;
+        b.innerHTML = escH(diaCorto(n)) + "<small>" + (varios ? "tiene " : "dejás tu ") + escH(actualDe(dejaPi, n - 1)) + "</small>";
+        b.addEventListener("click", () => {
+          const i = sel.indexOf(n);
+          if (varios) { if (i >= 0) sel.splice(i, 1); else { sel.push(n); sel.sort((x, y) => x - y); } }
+          else { sel.length = 0; sel.push(n); }
+          box.querySelectorAll(".fr-opt").forEach(x => x.classList.toggle("selected", sel.indexOf(Number(x.dataset.n)) >= 0));
+          alCambiar();
+        });
+        box.appendChild(b);
+      });
+    }
     // Tocó el turno de un compañero (pi) el día di
     function openDirigido(pi, di) {
       const p = people[pi];
@@ -9676,6 +9713,7 @@
       const sal = dirSaliente(pi, di);
       if (sal) {
         dirArmar(titulo, dirFilas("Le pediste su", sal.para.tiene, "Le das tu", sal.ofrece) +
+          (dirEsFranco(sal) ? '<div class="dir-txt">Y a cambio, tu franco del ' + francosLista(sal.francos) + ".</div>" : "") +
           '<div class="ped-note info">Esperando que ' + nom + " responda.</div>");
         dirBoton("Quitar pedido", "btn-clear", () => quitarDirigido(dirDocId(currentMes, me.p.id, p.id, di)));
         dirBoton("Listo", "btn-done", closeDir);
@@ -9688,6 +9726,8 @@
       else if (mio === suyo) traba = "Los dos tienen " + (mio ? pill(mio) : "nada") + " ese día: no hay nada que cambiar.";
       else if (acuerdosPendientesEn(me.pi, di).length || acuerdosPendientesEn(pi, di).length)
         traba = (acuerdosPendientesEn(me.pi, di).length ? "Ya tenés" : nom + " ya tiene") + " un cambio acordado ese día que falta que avale la División.";
+      const pideF = suyo === "F", misFr = pideF && !traba ? francosParaDar(me.pi, pi, di) : [];
+      if (pideF && !traba && !misFr.length) traba = "Para pedirle un franco tenés que darle uno tuyo a cambio, y no tenés ninguno en un día en que " + nom + " trabaje.";
       if (traba) {
         dirArmar(titulo, '<div class="dir-txt">' + escH(p.name) + " tiene " + pill(suyo) + " el " + (di + 1) + '.</div><div class="ped-note warn">' + traba + "</div>");
         dirBoton("Cerrar", "btn-done", closeDir);
@@ -9696,31 +9736,39 @@
       const viejo = dirigidoEntre(me.p.id, p.id, di);
       const dijoNo = viejo && viejo.no && viejo.para && viejo.para.tiene === suyo && viejo.ofrece === mio;
       dirArmar(titulo, dirFilas("Te pido tu", suyo, "Te doy mi", mio) +
-        (dijoNo ? '<div class="ped-note warn">Ya te dijo que no a este mismo cambio.</div>' : "") +
+        (pideF ? '<div class="dir-txt"><b>¿Qué franco le das a cambio?</b><br><small>Marcá uno o varios: ' + nom + ' elige uno.</small></div><div class="dir-frs" id="dirFrs"></div>' : "") +
+        (dijoNo ? '<div class="ped-note warn">' + (pideF ? "Ya te dijo que no" + (dirEsFranco(viejo) ? " (le ofrecías tu franco del " + francosLista(viejo.francos) + ")" : "") + "." : "Ya te dijo que no a este mismo cambio.") + "</div>" : "") +
         '<div class="ped-note info" id="dirNota" style="display:none"></div>');
       dirBoton("Cancelar", "btn-clear", closeDir);
-      const b = dirBoton(dijoNo ? "⇄ Pedir de nuevo" : "⇄ Pedir cambio", "btn-done", () => pedirDirigido(pi, di));
+      const selFr = [];
+      let sinApp = false;
+      const b = dirBoton(dijoNo ? "⇄ Pedir de nuevo" : "⇄ Pedir cambio", "btn-done", () => pedirDirigido(pi, di, selFr));
       b.id = "dirPedir";
+      if (pideF) {
+        b.disabled = true;
+        dirFrancosBotones(misFr, selFr, true, pi, () => { b.disabled = sinApp || !selFr.length; });
+      }
       // ¿Tiene la app? (su legajo está reservado a un celular). Si no, no le llegaría
       try {
         fbDb.collection(LEG_COLLECTION).doc(String(p.id)).get().then(snap => {
           if (snap.exists || !dirOverlay.classList.contains("open") || document.getElementById("dirPedir") !== b) return;
-          b.disabled = true;
+          sinApp = true; b.disabled = true;
           const n = document.getElementById("dirNota");
           if (n) { n.style.display = ""; n.className = "ped-note warn"; n.textContent = p.name + " todavía no tiene la app: no le llegaría el pedido."; }
         }).catch(() => {});
       } catch (e) {}
     }
-    function pedirDirigido(pi, di) {
+    function pedirDirigido(pi, di, francos) {
       const me = miPersona(), p = people[pi];
       if (!me || !p || !fbDb) return;
       const k = dirDocId(currentMes, me.p.id, p.id, di), u = fbAuth && fbAuth.currentUser;
       const mio = actualDe(me.pi, di), suyo = actualDe(pi, di);
-      const data = { mes: currentMes, id: String(me.p.id), name: me.p.name, dia: di + 1, quiere: suyo, acepta: [suyo], tipo: "turno", francos: null,
+      if (suyo === "F" && !(francos && francos.length)) return;   // un franco se pide dando otro
+      const data = { mes: currentMes, id: String(me.p.id), name: me.p.name, dia: di + 1, quiere: suyo, acepta: [suyo], tipo: suyo === "F" ? "franco" : "turno", francos: suyo === "F" ? francos.slice() : null,
         ofrece: mio, para: { id: String(p.id), name: p.name, tiene: suyo }, uid: u ? u.uid : "", t: Date.now() };
       const prev = pedidosDocs[k];
       // Si ya le había dicho que no, ese "no" queda guardado en antes (para la lista del admin)
-      const antes = (prev && Array.isArray(prev.antes) ? prev.antes : []).concat(prev && prev.no ? [{ t: prev.t || 0, no: prev.no.t || 0, ofrece: prev.ofrece || "", tiene: (prev.para && prev.para.tiene) || "" }] : []);
+      const antes = (prev && Array.isArray(prev.antes) ? prev.antes : []).concat(prev && prev.no ? [Object.assign({ t: prev.t || 0, no: prev.no.t || 0, ofrece: prev.ofrece || "", tiene: (prev.para && prev.para.tiene) || "" }, dirEsFranco(prev) ? { francos: prev.francos } : {})] : []);
       if (antes.length) data.antes = antes.slice(-10);
       pedidosDocs[k] = data;
       closeDir();
@@ -9753,10 +9801,43 @@
     function abrirDirDoc(k) {
       const d = pedidosDocs[k], me = miPersona();
       if (!d || !dirPendiente(d) || !me || String(d.para.id) !== String(me.p.id)) { showShareToast("Ese pedido ya no está."); actualizarAvisoFijo(); return; }
+      if (dirEsFranco(d)) { abrirDirFranco(k); return; }
       const f = d.mes === currentMes ? fechaTxt(Number(d.dia) - 1) : fechaAviso(d.mes, d.dia);
       dirArmar(d.name + " · " + f, dirFilas("Te pide tu", d.para.tiene, "Te da su", d.ofrece));
       dirBoton("No, gracias", "btn-clear", () => noDirigido(k));
       dirBoton("Acepto", "btn-done", () => aceptarDirigido(k));
+    }
+    // Te piden un franco y te dan uno a cambio: se elige cuál (si es uno solo, ya va marcado)
+    function abrirDirFranco(k) {
+      const d = pedidosDocs[k];
+      if (d.mes !== currentMes) {   // hacen falta los turnos de ese mes
+        const sel = document.getElementById("monthSelect");
+        if (sel && [...sel.options].some(o => o.value === d.mes)) { sel.value = d.mes; sel.dispatchEvent(new Event("change")); }
+        if (d.mes !== currentMes) { showShareToast("Todavía no están los turnos de ese mes."); return; }
+      }
+      const me = miPersona(), di = Number(d.dia) - 1, dias = dirFrancosSirven(d), sel = dias.length === 1 ? dias.slice() : [];
+      if (!me) return;
+      dirArmar(d.name + " · " + fechaTxt(di), dirFilas("Te pide tu", "F", "Te da su", d.ofrece) + (dias.length
+        ? '<div class="dir-txt"><b>' + (dias.length > 1 ? "Y te da uno de estos francos. ¿Cuál te sirve?" : "Y te da su franco del:") + '</b></div><div class="dir-frs" id="dirFrs"></div><div class="ped-note info" id="dirResumen"></div>'
+        : '<div class="ped-note warn">El franco que te daba a cambio (el ' + francosLista(d.francos) + ") ya no se puede: cambió algún turno de ese día.</div>"));
+      dirBoton("No, gracias", "btn-clear", () => noDirigido(k));
+      if (!dias.length) return;
+      const b = dirBoton("Acepto", "btn-done", () => aceptarDirigido(k, sel[0]));
+      const poner = () => {
+        b.disabled = !sel.length;
+        const r = document.getElementById("dirResumen");
+        r.style.display = sel.length ? "" : "none";
+        if (sel.length) r.innerHTML = "El " + (di + 1) + " trabajás " + pill(d.ofrece) + " y el " + sel[0] + " tenés franco (dejás tu " + pill(actualDe(me.pi, sel[0] - 1)) + ").";
+      };
+      dirFrancosBotones(dias, sel, false, me.pi, poner);
+      poner();
+    }
+    // De los francos que ofrece ese pedido (del mes que se mira), los que todavía me sirven a mí
+    function dirFrancosSirven(d) {
+      const me = miPersona(), dePi = people.findIndex(p => String(p.id) === String(d.id));
+      if (!me || dePi < 0) return [];
+      const ok = francosParaDar(dePi, me.pi, Number(d.dia) - 1);
+      return d.francos.map(Number).filter(n => ok.indexOf(n) >= 0);
     }
     function noDirigido(k) {
       const d = pedidosDocs[k];
@@ -9771,18 +9852,24 @@
         pedidosDocs[k] = d; refreshAfterEdit(); errPed(err);
       });
     }
-    function aceptarDirigido(k) {
+    function aceptarDirigido(k, dia2) {
       const d = pedidosDocs[k], me = miPersona();
       if (!d || !me || !dirPendiente(d) || String(d.para.id) !== String(me.p.id)) { closeDir(); showShareToast("Ese pedido ya no está."); return; }
       // Si en este celular ya no tenés ese turno (lo cambiaste), no se puede
       if (d.mes === currentMes && actualDe(me.pi, Number(d.dia) - 1) !== String(d.para.tiene || "").toUpperCase()) {
         closeDir(); showShareToast("Ese día ya no tenés " + (d.para.tiene || "ese turno") + ": no se puede hacer el cambio."); return;
       }
+      const esFr = dirEsFranco(d);
+      if (esFr && (d.mes !== currentMes || dirFrancosSirven(d).indexOf(Number(dia2)) < 0)) { closeDir(); showShareToast("Ese franco ya no se puede: cambió algún turno de ese día."); return; }
       const t = Date.now(), acuId = "acuerdo_" + k + "_" + t;
       const recibe = d.para.tiene || "", ofrece = d.ofrece || "";
       const acu = { mes: d.mes, dia: Number(d.dia), estado: "acordado", t, descartados: [], dirigido: true, pidio: Number(d.t) || 0,
         id: String(d.id), name: d.name, quiere: recibe, ofrece,
         con: { id: String(me.p.id), name: me.p.name, tiene: recibe, recibe: ofrece } };
+      if (esFr) {   // igual que un cambio de franco del banco
+        const deja = actualDe(me.pi, Number(dia2) - 1);
+        acu.tipo = "franco"; acu.dia2 = Number(dia2); acu.cubre = deja; acu.con.deja = deja;
+      }
       if (Array.isArray(d.antes) && d.antes.length) acu.antes = d.antes;
       dirOlvidar(k);
       delete pedidosDocs[k];
@@ -9790,7 +9877,7 @@
       closeDir();
       aplicarAcuerdos();
       refreshAfterEdit();
-      guardarAcuerdo(k, d, acuId, acu, { id: String(me.p.id), name: d.name, dirigido: true }, "Cambio aceptado con " + d.name);
+      guardarAcuerdo(k, d, acuId, acu, { id: String(me.p.id), name: d.name, dirigido: true, dia2: esFr ? Number(dia2) : 0 }, "Cambio aceptado con " + d.name);
     }
     // Los cambios que un usuario común tenía cargados en filas ajenas (de antes del 17/12) se sueltan:
     // ya no los puede tocar y le mostraban algo que no es lo real. Solo cuando ya se sabe que no es de la División.

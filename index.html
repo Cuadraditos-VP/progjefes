@@ -5230,7 +5230,10 @@
     function publicadoPorAdmin(prev, keys) {
       const pp = Object.assign({}, (prev && prev.publicadoPor) || {});
       const t = Date.now();
-      (keys || []).forEach(k => { pp[k] = { n: "admin", t, adm: 1 }; });
+      (keys || []).forEach(k => { 
+        const cut = k.lastIndexOf(":"), pi = people.findIndex(p => String(p.id) === k.slice(0, cut));
+        pp[k] = { n: "admin", t, adm: 1, d: pi < 0 ? "" : String((ORIGINAL_CODES[pi] || [])[Number(k.slice(cut + 1))] || "") };   // d = el de antes
+      });
       return pp;
     }
     // Cambia en lo oficial solo esas celdas ({ id, di, code }), leyendo lo último de Firebase
@@ -5253,10 +5256,11 @@
           if (!p) return;
           if (!Array.isArray(p.codes)) p.codes = String(p.codes || "").split(/\s+/);
           while (p.codes.length <= c.di) p.codes.push("");
+          const antes = p.codes[c.di] || "";
           p.codes[c.di] = c.code || "";
           const k = c.id + ":" + c.di;
           changedAt[k] = version;
-          publicadoPor[k] = por;
+          publicadoPor[k] = Object.assign({}, por, { d: antes });   // d = el turno de antes (para poder anularlo)
         });
         tx.update(ref, { people: ppl, changedAt, publicadoPor, version });
         if (extra) extra(tx);
@@ -5819,6 +5823,61 @@
     // Después de un intercambio con doble clic (filtro de dos nombres): ventanita con los dos, 🖨 Ticket y ⬆ Publicar
     // (admin y División; a pedido de Guillermo, 19/12, como en cajeros). Devuelve false si no hay nada para publicar.
     let intercPend = null;
+    // Francos que "da" le puede dar a "rec": días en que da tiene F y rec trabaja (los que ya pasaron no, salvo que el cambio sea de un día pasado)
+    function francosInterc(da, rec, di) {
+      const out = [];
+      for (let d = 0; d < DAYS; d++) {
+        if (d === di || esDiaCerrado(d) || (diaPasado(d) && !diaPasado(di))) continue;
+        const t = String((codesFor(rec) || [])[d] || "");
+        if (String((codesFor(da) || [])[d] || "") !== "F" || !trabaja(t)) continue;
+        if (acuerdosPendientesEn(da, d).length || acuerdosPendientesEn(rec, d).length) continue;
+        out.push({ d, t });
+      }
+      return out;
+    }
+    let cambiarEntreDos = () => {};   // la pone el filtro de nombres (cambiarDos)
+    const FRANCO_DEV = {};   // "mes|legajo|legajo|día" → día del franco que le dio (para deshacerlo si se deshace el cambio)
+    function francoDevKey(a, b, di) { return currentMes + "|" + [people[a].id, people[b].id].map(String).sort().join("|") + "|" + di; }
+    // Elegir el franco lo cambia en el momento (igual que el doble clic); elegir otro, o ninguno, vuelve atrás el de antes
+    function elegirFrancoInterc(d2) {
+      const x = intercPend;
+      if (!x || x.da == null || x.d2 === d2) return;
+      if (x.d2 != null && x.d2 >= 0) cambiarEntreDos(x.da, x.rec, x.d2);
+      x.d2 = d2;
+      const k = francoDevKey(x.a, x.b, x.di);
+      if (d2 >= 0) { cambiarEntreDos(x.da, x.rec, d2); FRANCO_DEV[k] = d2; } else delete FRANCO_DEV[k];
+      refreshAfterEdit();
+      pintarFrancoInterc();
+    }
+    function pintarFrancoInterc(falta) {
+      const el = document.getElementById("intercFranco"), x = intercPend;
+      if (!el || !x || x.da == null) return;
+      const da = escHtmlIni(people[x.da].name), rec = escHtmlIni(people[x.rec].name);
+      const marco = h => '<div style="margin-top:10px;padding:8px;border-radius:8px;border:1.5px solid ' + (falta ? "#dc2626" : "#cbd5e1") + '">' + h + "</div>";
+      if (!x.dias.length) { el.innerHTML = marco('<span style="font-size:13px;color:#64748b">' + da + " no tiene otro franco para darle a " + rec + " en un día que " + rec + " trabaje.</span>"); return; }
+      const bot = (d, html, on) => '<button type="button" data-d2="' + d + '" style="cursor:pointer;border-radius:8px;padding:5px 8px;font-size:13px;font-weight:700;color:#1e293b;border:2px solid ' +
+        (on ? "#16a34a" : "#cbd5e1") + ";background:" + (on ? "#dcfce7" : "#fff") + '">' + html + "</button>";
+      const elegido = x.dias.find(o => o.d === x.d2);
+      el.innerHTML = marco('<div style="font-size:14px;font-weight:700;margin-bottom:6px">¿Qué franco le da ' + da + " a " + rec + "?</div>" +
+        (falta ? '<div style="font-size:13px;color:#dc2626;font-weight:700;margin-bottom:6px">Elegí uno antes de publicar.</div>' : "") +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px">' + x.dias.map(o => bot(o.d, escHtmlIni(DAY_LABELS[o.d] || String(o.d + 1)), o.d === x.d2)).join("") +
+        bot(-1, "Ninguno", x.d2 === -1) + "</div>" +
+        (elegido ? '<div style="font-size:13px;color:#475569;margin-top:6px">El ' + (elegido.d + 1) + ": " + rec + " tiene franco y " + da + " trabaja " + escHtmlIni(elegido.t) + ".</div>" : ""));
+    }
+    document.getElementById("intercLista").addEventListener("click", e => {
+      const b = e.target.closest("button[data-d2]");
+      if (b && !document.getElementById("intercPublicar").disabled) elegirFrancoInterc(Number(b.dataset.d2));
+    });
+    // Si se deshace el cambio con otro doble clic, también vuelve el franco que se había dado (si no se publicó)
+    function deshacerFrancoInterc(a, b, di) {
+      const k = francoDevKey(a, b, di), d2 = FRANCO_DEV[k];
+      if (d2 == null) return false;
+      delete FRANCO_DEV[k];
+      if (!celdaParaPublicar(a, d2) || !celdaParaPublicar(b, d2)) return false;
+      cambiarEntreDos(a, b, d2);
+      refreshAfterEdit();
+      return true;
+    }
     function ofrecerPublicarInterc(a, b, di, ca, cb) {
       const pis = [a, b].filter(pi => celdaParaPublicar(pi, di));
       if (!pis.length) return false;
@@ -5829,7 +5888,11 @@
       const fila = (pi, d, c) => '<span style="font-size:15px">' + escHtmlIni(people[pi].name) + '</span><span style="justify-self:end;white-space:nowrap">' + chipViejo(d) + " → " + chip(c) + "</span>";
       document.getElementById("intercTitulo").textContent = "⇄ Cambio del " + (DAY_LABELS[di] || "día " + (di + 1));
       document.getElementById("intercLista").innerHTML = '<div style="padding:6px 8px;border-radius:5px;background:#f8fafc;display:grid;grid-template-columns:1fr max-content;column-gap:12px;row-gap:4px;align-items:center">' +
-        fila(a, ca, cb) + fila(b, cb, ca) + "</div>";
+        fila(a, ca, cb) + fila(b, cb, ca) + '</div><div id="intercFranco"></div>';
+      // Uno de los dos se queda con el franco del otro: le tiene que dar uno de los suyos (a pedido de Guillermo, 31/12)
+      const da = cb === "F" && trabaja(ca) ? a : ca === "F" && trabaja(cb) ? b : -1;
+      if (da >= 0) { intercPend.da = da; intercPend.rec = da === a ? b : a; intercPend.dias = francosInterc(da, intercPend.rec, di); }
+      pintarFrancoInterc();
       const btn = document.getElementById("intercPublicar");
       btn.disabled = false; btn.textContent = "⬆ Publicar";
       document.getElementById("intercOverlay").classList.add("open");
@@ -5843,20 +5906,23 @@
       const btn = document.getElementById("intercPublicar");
       if (!intercPend || btn.disabled) return;
       const { di, a, b } = intercPend;
-      const pis = intercPend.pis.filter(pi => celdaParaPublicar(pi, di));
-      if (!pis.length) { cerrarInterc(); return; }
-      const cambios = pis.map(pi => ({ id: people[pi].id, di, pi, code: editsMap[pi + ":" + di] || "", antes: (ORIGINAL_CODES[pi] || [])[di] || "" }));
+      const d2 = intercPend.d2;
+      if (intercPend.dias && intercPend.dias.length && d2 == null) { pintarFrancoInterc(true); return; }
+      const cambios = [];
+      [di].concat(d2 >= 0 ? [d2] : []).forEach(x => [a, b].filter(pi => celdaParaPublicar(pi, x)).forEach(pi =>
+        cambios.push({ id: people[pi].id, di: x, pi, code: editsMap[pi + ":" + x] || "", antes: (ORIGINAL_CODES[pi] || [])[x] || "" })));
+      if (!cambios.length) { cerrarInterc(); return; }
       const codes = people.map((x, i) => (ORIGINAL_CODES[i] || []).slice());
-      cambios.forEach(c => { codes[c.pi][di] = c.code; });
-      const choques = choquesConPropios({ codes, cambiados: cambios.map(c => c.id + ":" + di) });
+      cambios.forEach(c => { codes[c.pi][c.di] = c.code; });
+      const choques = choquesConPropios({ codes, cambiados: cambios.map(c => c.id + ":" + c.di) });
       if (choques.length && !confirm("¿Publicar?" + textoChoques(choques))) return;
       btn.disabled = true; btn.textContent = "Publicando…";
       try {
-        await publicarCeldas(cambios.map(c => ({ id: c.id, di, code: c.code })), false);
+        await publicarCeldas(cambios.map(c => ({ id: c.id, di: c.di, code: c.code })), false);
         if (soyDivision()) {
           borrSacar(currentMes, cambios, false);
           regDiv("publica", "Cambio del " + (di + 1) + " entre " + people[a].name + " y " + people[b].name + ": " +
-            cambios.map(c => people[c.pi].name + " " + (c.antes || "vacío") + " → " + (c.code || "vacío")).join("; "));
+            cambios.map(c => people[c.pi].name + (d2 >= 0 ? " el " + (c.di + 1) + ":" : "") + " " + (c.antes || "vacío") + " → " + (c.code || "vacío")).join("; "));
         }
         choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
         btn.textContent = "✓ Publicado";
@@ -5870,9 +5936,16 @@
     // Ticket del intercambio: uno solo, con los dos y la firma de los dos. ca / cb: lo que tenía cada uno antes.
     document.getElementById("intercTicket").addEventListener("click", () => {
       if (!intercPend) return;
-      const { a, b, di, ca, cb } = intercPend;
+      const { a, b, di, ca, cb, d2, dias, da, rec } = intercPend;
       const p = people[a], q = people[b];
       if (!p || !q) return;
+      // Con franco a cambio: los dos días en el mismo ticket (el que da el franco va primero)
+      if (d2 >= 0) {
+        const P = people[da], Q = people[rec];
+        imprimirTicket("i-" + P.id + "-" + Q.id + "-" + di, { id: P.id, name: P.name, dia: di + 1, tipo: "franco", manual: true, t: Date.now(),
+          ofrece: da === a ? ca : cb, quiere: "F", dia2: d2 + 1, cubre: (dias.find(o => o.d === d2) || {}).t, con: { id: Q.id, name: Q.name, tiene: "F", recibe: da === a ? ca : cb } });
+        return;
+      }
       imprimirTicket("i-" + p.id + "-" + q.id + "-" + di, { id: p.id, name: p.name, dia: di + 1, tipo: "turno", manual: true, t: Date.now(),
         ofrece: ca || "sin turno", quiere: cb || "sin turno",
         con: { id: q.id, name: q.name, tiene: cb || "sin turno", recibe: ca || "sin turno" } });
@@ -6023,11 +6096,12 @@
       const parte = (id, d, c) => '<span class="cd-nom">' + escHtmlIni(nom(id)) + '</span><span class="cd-camb" style="justify-self:end;white-space:nowrap">' + chipViejo(d) + " → " + chip(c) + "</span>";
       const quien = x => x.adm ? soloAdm("Administrador") : (String(x.n || "") || "División");
       const filas = [];
+      MANO_ANULAR = {};
       Object.keys(pedidosDocs).forEach(pk => {
         const a = pedidosDocs[pk];
         if (!a || a.mes !== currentMes || !["acordado", "autorizado", "rechazado"].includes(a.estado)) return;
         if (a.estado === "acordado" && !a.pasado && divSinCambios()) return;
-        const celdas = (a.estado === "rechazado" ? (cambiosDeAcuerdo(Object.assign({}, a, { estado: "acordado" })) || []) : celdasDeCerrado(a)).filter(c => c.di === di);
+        const celdas = (a.estado === "rechazado" ? celdasDeRechazado(a) : celdasDeCerrado(a)).filter(c => c.di === di);
         if (!celdas.length) return;
         const partes = celdas.map(c => {
           const otra = celdas.find(o => o !== c);
@@ -6039,7 +6113,9 @@
         else { tipo = a.num ? "Nº " + a.num : "Acordado"; por = a.pasado ? (a.pasadoPor || soloAdm("Administrador"))
           // Se avala desde acá mismo (a pedido de Guillermo, 22/12)
           : '<span style="color:#be185d;font-weight:700">falta avalar</span>' + (a.estado === "acordado" && puedeAutorizar() ? ' <button type="button" class="ped-act cd-avalar" data-k="' + escHtmlIni(pk) + '" style="margin-left:6px">Avalar</button>' : ""); }
-        if (a.estado === "rechazado") { const r = a.rechazo || {}; tipo += ' <span style="color:#b91c1c;font-weight:700">rechazado</span>'; por = r.adm ? soloAdm("Administrador") : (r.por || "División"); }
+        if (a.estado === "rechazado") { const r = a.rechazo || {}; tipo += ' <span style="color:#b91c1c;font-weight:700">' + (r.anulado ? "anulado" : "rechazado") + '</span>'; por = r.adm ? soloAdm("Administrador") : (r.por || "División"); }
+        // Anular lo avalado (a pedido de Guillermo, 31/12): lo oficial vuelve a lo de antes, con motivo
+        else if (sePuedeAnular(a)) por += ' <button type="button" class="ped-act sec cd-anular" data-k="' + escHtmlIni(pk) + '" style="margin-left:6px">Anular</button>';
         filas.push({ t: Number(a.estado === "rechazado" && a.rechazo && a.rechazo.t) || Number(a.t) || 0, tipo, partes, por });
       });
       // Lo publicado a mano (y los intercambios con doble clic, de a dos)
@@ -6059,6 +6135,7 @@
       pubs.forEach(x => {
         if (usados.has(x.key)) return;
         usados.add(x.key);
+        if (manoAnulada(x.id, di, x.t)) return;
         const t = Number(x.t) || 0;
         let par = x.con ? pubs.find(o => !usados.has(o.key) && String(o.id) === String(x.con) && String(o.con) === String(x.id) && Math.abs((Number(o.t) || 0) - t) < 60000) : null;
         // Sin "con" (cargado a mano de a uno): si otro casillero lo publicó la misma persona, casi a la misma hora
@@ -6067,7 +6144,14 @@
           String(o.n || "") === String(x.n || "") && !!o.adm === !!x.adm && Math.abs((Number(o.t) || 0) - t) < 120000 &&
           String(o.d || "") === String(x.c) && String(o.c || "") === String(x.d));
         if (par) usados.add(par.key);
-        filas.push({ t, tipo: par || x.con ? "Cambio" : "A mano", partes: [parte(x.id, x.d, x.c)].concat(par ? [parte(par.id, par.d, par.c)] : []), por: quien(x) });
+        // También se anulan (a pedido de Guillermo, 31/12)
+        const mano = pedidoDeMano(x, par, di);
+        let botMano = "";
+        if (x.t && sePuedeAnular(mano.a)) {
+          MANO_ANULAR[mano.k] = mano.a;
+          botMano = ' <button type="button" class="ped-act sec cd-anular" data-k="' + escHtmlIni(mano.k) + '" style="margin-left:6px">Anular</button>';
+        }
+        filas.push({ t, tipo: par || x.con ? "Cambio" : "A mano", partes: [parte(x.id, x.d, x.c)].concat(par ? [parte(par.id, par.d, par.c)] : []), por: quien(x) + botMano });
       });
       filas.sort((u, v) => u.t - v.t);   // el primero arriba, en el orden en que pasaron (a pedido de Guillermo, 15/12)
       document.getElementById("cambiosDiaTitulo").textContent = "📜 Cambios del " + (DAY_LABELS[di] || "día " + (di + 1));
@@ -6078,7 +6162,7 @@
         f.partes.join("") +
         // quién lo publicó: a la derecha, a media altura del grupo (a pedido de Guillermo, 15/12)
         '<span class="cd-por" style="grid-column:3;grid-row:1 / span ' + f.partes.length + ';align-self:center;font-size:12px;color:#64748b;white-space:nowrap;padding-left:10px;text-align:right">' +
-        (/rechazado/.test(f.tipo) ? '<span style="color:#b91c1c;font-weight:700">rechazado</span>' + (f.por ? " · " : "") : "") + f.por + "</span>" +
+        (/rechazado|anulado/.test(f.tipo) ? '<span style="color:#b91c1c;font-weight:700">' + (/anulado/.test(f.tipo) ? "anulado" : "rechazado") + '</span>' + (f.por ? " · " : "") : "") + f.por + "</span>" +
         "</div></div>").join("")
         : '<p style="color:#64748b;margin:6px 0">Ese día no hubo cambios de turno.</p>';
       document.getElementById("cambiosDiaOverlay").classList.add("open");
@@ -6123,6 +6207,14 @@
       const a = pedidosDocs[b.dataset.k];
       if (a && a.estado === "acordado" && !a.pasado) await oficializarAcuerdo(b.dataset.k, a);
       if (document.getElementById("cambiosDiaOverlay").classList.contains("open")) abrirCambiosDia(cdDia);
+    });
+    document.getElementById("cambiosDiaLista").addEventListener("click", async e => {
+      const b = e.target.closest(".cd-anular");
+      if (!b || b.disabled) return;
+      b.disabled = true;
+      const a = pedidosDocs[b.dataset.k] || MANO_ANULAR[b.dataset.k], di = cdDia;
+      if (a) await anularAvalado(b.dataset.k, a);
+      if (document.getElementById("cambiosDiaOverlay").classList.contains("open") && cdDia === di) abrirCambiosDia(di);
     });
     document.getElementById("closeCambiosDia").addEventListener("click", () => document.getElementById("cambiosDiaOverlay").classList.remove("open"));
     document.getElementById("cambiosDiaOverlay").addEventListener("click", e => { if (e.target.id === "cambiosDiaOverlay") e.currentTarget.classList.remove("open"); });
@@ -8080,8 +8172,17 @@
         const d = pedidosDocs[k];
         if (!d) return;
         if (d.estado === "rechazado") {
-          if (!d.con || (String(d.id) !== yo && String(d.con.id) !== yo)) return;
           const r = d.rechazo || {};
+          // Anularon un cambio que ya estaba avalado (a pedido de Guillermo, 31/12)
+          if (esAnulado(d)) {
+            if (String(d.id) !== yo && !(d.con && String(d.con.id) === yo)) return;
+            out.push({ k: "n:" + k, tipo: "x", t: r.t || d.t || 0,
+              txt: "❌ " + escH(textoRechazo(d)) + " tu cambio " + (d.num ? "Nº " + d.num + " " : "") + "del " + fechaAviso(d.mes, d.dia) + (d.tipo === "franco" && d.dia2 ? " y el " + fechaAviso(d.mes, d.dia2) : "") +
+                (d.con ? " con <b>" + escH(String(d.id) === yo ? d.con.name : d.name) + "</b>" : "") + (d.mano ? ", que ya estaba en la programación oficial." : ", que estaba avalado.") +
+                (r.motivo ? " Motivo: " + escH(r.motivo) + "." : "") + " Volvés al turno que tenías antes." });
+            return;
+          }
+          if (!d.con || (String(d.id) !== yo && String(d.con.id) !== yo)) return;
           out.push({ k: "n:" + k, tipo: "x", t: r.t || d.t || 0,
             txt: "❌ " + escH(textoRechazo(d)) + " tu cambio del " + fechaAviso(d.mes, d.dia) + " con <b>" + escH(String(d.id) === yo ? d.con.name : d.name) +
               "</b>." + (r.motivo ? " Motivo: " + escH(r.motivo) + "." : "") + " Volvés a tu turno oficial." });
@@ -8237,9 +8338,9 @@
       });
       Object.keys(pedidosDocs).forEach(k => {
         const d = pedidosDocs[k], r = d && d.rechazo;
-        if (!d || d.estado !== "rechazado" || !r || r.adm || !d.con) return;
+        if (!d || d.estado !== "rechazado" || !r || r.adm || (!d.con && !r.anulado)) return;
         out.push({ k: "dr:" + k, tipo: "d", t: r.t || 0,
-          txt: "<b>" + escH(r.por || "") + "</b> (División) rechazó el cambio del " + fechaAviso(d.mes, d.dia) + " entre " + escH(d.name) + " y " + escH(d.con.name) +
+          txt: "<b>" + escH(r.por || "") + "</b> (División) " + (r.anulado ? (d.mano ? "anuló el cambio hecho a mano" : "anuló el cambio avalado") : "rechazó el cambio") + " del " + fechaAviso(d.mes, d.dia) + (d.con ? " entre " + escH(d.name) + " y " + escH(d.con.name) : " de " + escH(d.name)) +
             (r.motivo ? ". Motivo: " + escH(r.motivo) : "") + "." });
       });
       AVAILABLE_MESES.forEach(mes => {
@@ -9070,7 +9171,163 @@
       const r = a && a.rechazo || {};
       // Solo el admin ve quién de la División lo rechazó (a pedido de Guillermo)
       // Si fue el admin, no se dice quién (a pedido de Guillermo, 30/12)
-      return r.adm ? "Se rechazó" : laDivision(r.por) + " rechazó";
+      const v = r.anulado ? "anuló" : "rechazó";
+      return r.adm ? "Se " + v : laDivision(r.por) + " " + v;
+    }
+    // ===== Anular un cambio ya avalado (a pedido de Guillermo, 31/12) =====
+    // Queda como un rechazado (estado "rechazado") con rechazo.anulado = 1 y rechazo.era = el estado que tenía.
+    function esAnulado(a) { return !!(a && a.estado === "rechazado" && a.rechazo && a.rechazo.anulado); }
+    function estadoAntesDeAnular(a) { return esAnulado(a) ? a.rechazo.era || "acordado" : a.estado; }
+    function celdasDeRechazado(a) { return celdasDeCerrado(Object.assign({}, a, { estado: esAnulado(a) ? estadoAntesDeAnular(a) : "acordado" })); }
+    function sePuedeAnular(a) {
+      return !!a && puedeAutorizar() && !divSinCambios() && (a.estado === "autorizado" || (a.estado === "acordado" && !!a.con && !!a.pasado));
+    }
+    // Botón "Anular" para Acordados y el cuadro del turno ("despues": qué redibujar)
+    function botonAnular(k, a, despues) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ped-act sec bt-anular"; b.dataset.k = k; b.textContent = "Anular";
+      b.addEventListener("click", async () => {
+        if (b.disabled) return;
+        b.disabled = true;
+        const ok = await anularAvalado(k, pedidosDocs[k] || a);
+        b.disabled = false;
+        if (ok && despues) despues();
+      });
+      return b;
+    }
+    // Lo publicado a mano o con doble clic (a pedido de Guillermo, 31/12) no tiene pedido: al anularlo se crea uno ya anulado
+    // (mano: 1; ts = cuándo se publicó cada casillero), y así el aviso, Acordados y la historia son los mismos.
+    let MANO_ANULAR = {};
+    function pedidoDeMano(x, par, di) {
+      const nomDe = id => { const p = people.find(q => String(q.id) === String(id)); return p ? p.name : String(id); };
+      const t = Math.min(Number(x.t) || 0, par ? Number(par.t) || 0 : Infinity);
+      const a = { mes: currentMes, dia: di + 1, mano: 1, t, id: String(x.id), name: nomDe(x.id), ofrece: x.d || "", quiere: x.c || "", ts: { [x.id]: Number(x.t) || 0 } };
+      if (par) {
+        a.estado = "acordado"; a.pasado = true; a.con = { id: String(par.id), name: nomDe(par.id), tiene: par.d || "", recibe: par.c || "" };
+        a.ts[par.id] = Number(par.t) || 0;
+        if (!x.adm) a.pasadoPor = String(x.n || "");
+        // Cambio de franco: lo que se publicó junto otro día entre los mismos dos, con el franco al revés, es parte del mismo cambio
+        const f = x.c === "F" && trabaja(par.c) ? [x, par] : par.c === "F" && trabaja(x.c) ? [par, x] : null;
+        if (f && Number(x.t) === Number(par.t)) {
+          const fb = docMesOficial(currentMes) || {}, en = (id, d) => {
+            const k = id + ":" + d, h = (fb.histCeldas || {})[k], pp = (fb.publicadoPor || {})[k], per = (fb.people || []).find(q => String(q.id) === String(id));
+            const l = Array.isArray(h) ? h : pp ? [Object.assign({ c: String(((per || {}).codes || [])[d] || "") }, pp)] : [];
+            return l.find(o => !o.a && Number(o.t) === Number(x.t));
+          };
+          const otros = [];
+          for (let d = 0; d < DAYS; d++) {
+            if (d === di) continue;
+            const u = en(f[0].id, d), v = en(f[1].id, d);
+            if (u && v && u.d === "F" && v.c === "F" && trabaja(u.c) && u.c === v.d) otros.push({ d, cubre: u.c });
+          }
+          if (otros.length === 1) Object.assign(a, { tipo: "franco", dia2: otros[0].d + 1, cubre: otros[0].cubre, id: String(f[0].id), name: nomDe(f[0].id), ofrece: f[0].d || "", quiere: "F",
+            con: { id: String(f[1].id), name: nomDe(f[1].id), tiene: "F", recibe: f[1].c || "" } });
+        }
+      } else { a.estado = "autorizado"; a.por = { name: String(x.n || "") }; if (x.adm) a.por.adm = true; }
+      return { k: "mano_" + a.mes + "_" + a.id + "_" + a.dia + "_" + t, a };
+    }
+    // ¿Esa publicación a mano ya se anuló? (sale como "anulado", no otra vez como publicada)
+    function manoAnulada(id, di, t) {
+      return Object.values(pedidosDocs).some(a => a && a.mano && esAnulado(a) && a.mes === currentMes && (Number(a.dia) === di + 1 || (a.tipo === "franco" && Number(a.dia2) === di + 1)) && a.ts && Number(a.ts[id]) === Number(t));
+    }
+    // A qué turno vuelve cada casillero, mirando el doc oficial del mes (d). Si alguno se volvió a cambiar después, tira error:
+    // anular este desharía también el cambio de después.
+    function vueltasDeAnular(k, a, d) {
+      const noVa = code => { const e = new Error(code); e.code = code; return e; };
+      const celdas = celdasDeCerrado(a);
+      if (!celdas.length) throw noVa("sin-mes");
+      const hc = d.histCeldas || {}, pp = d.publicadoPor || {};
+      const de = c => c.id + ":" + c.di;
+      // Historia de cada casillero sin lo que ya se anuló (cada "4" saca al aval que deshizo)
+      const pilas = celdas.map(c => (Array.isArray(hc[de(c)]) ? hc[de(c)] : []).reduce((l, x) => { if (Number(x.a) === 4) l.pop(); else l.push(x); return l; }, []));
+      const ult = pilas.map(h => h[h.length - 1] || null);
+      const cods = c => { const p = (d.people || []).find(x => String(x.id) === String(c.id)); return p ? (Array.isArray(p.codes) ? p.codes : String(p.codes || "").split(/\s+/)) : null; };
+      const tAval = celdas.map((c, i) => Number((ult[i] || pp[de(c)] || {}).t) || 0);
+      const igual = (x, y) => normCode(x || "") === normCode(y || "");
+      celdas.forEach((c, i) => {
+        const cs = cods(c), x = ult[i] || pp[de(c)];
+        // Lo último publicado en ese casillero tiene que ser este aval (el mismo momento en todos sus casilleros)
+        if (!cs || !igual(cs[c.di], c.code) || (a.mano ? !x || !!x.a || Number(x.t) !== Number((a.ts || {})[c.id]) : (x && !x.a) || (tAval[i] && tAval.some(t => t && t !== tAval[i])))) throw noVa("cambio-despues");
+      });
+      // Otro cambio cerrado después en alguno de esos casilleros (avalado o sin avalar)
+      Object.keys(pedidosDocs).forEach(o => {
+        const b = pedidosDocs[o];
+        if (o === k || !b || !cerrado(b) || b.mes !== a.mes || (Number(b.t) || 0) <= (Number(a.t) || 0)) return;
+        const toca = celdasDeCerrado(b).filter(x => celdas.some(c => String(c.id) === String(x.id) && c.di === x.di));
+        if (!toca.length) return;
+        if (b.estado === "acordado" && !b.pasado) throw noVa("otro-sin-avalar");
+        if (toca.every(x => igual((cods(x) || [])[x.di], x.code))) throw noVa("cambio-despues");
+      });
+      return celdas.map((c, i) => {
+        // El de antes: lo que había en lo oficial al avalarlo. Si no se sabe (avalado antes del 31/12, o ya estaba igual), lo que dio cada uno
+        const dio = a.tipo === "franco" ? (String(c.id) === String(a.id) ? (c.di === Number(a.dia) - 1 ? a.ofrece : "F") : (c.di === Number(a.dia) - 1 ? "F" : a.cubre))
+          : String(c.id) === String(a.id) ? a.ofrece : a.con && a.con.tiene;
+        const h = ult[i] || pp[de(c)];
+        const code = h && h.d != null && !igual(h.d, c.code) ? h.d : dio;
+        if (code == null) throw noVa("sin-turno-antes");
+        // Quién había publicado lo de antes (si se sabe): la marca vuelve a como estaba
+        const ant = pilas[i][pilas[i].length - 2];
+        let por = null;
+        if (ant && igual(ant.c, code)) { por = { n: ant.n || "", t: ant.t || 0 }; if (ant.a) por.a = ant.a; if (ant.adm) por.adm = 1; }
+        return { id: String(c.id), di: c.di, code: String(code || ""), antes: c.code || "", por };
+      });
+    }
+    function errAnular(err) {
+      const c = err && err.code;
+      if (c === "cambio-despues") alert("No se puede anular: después de avalarlo se volvió a cambiar alguno de esos turnos. Anulá primero el cambio de después, o corregilo a mano.");
+      else if (c === "otro-sin-avalar") alert("No se puede anular todavía: alguno de los dos ya acordó otro cambio con ese turno. Rechazá primero ese cambio.");
+      else if (c === "sin-turno-antes") alert("No se sabe qué turno tenían antes: corregilo a mano.");
+      else if (c === "ya-no-esta") showShareToast("Ese cambio ya no está avalado: no se tocó nada.");
+      else errDivision(err, "anular el cambio");
+    }
+    // Lo oficial vuelve a lo de antes, a los dos (o al que pidió) les llega el aviso con el motivo y ese día se puede volver a pedir
+    async function anularAvalado(k, a) {
+      if (!sePuedeAnular(a) || a.mes !== currentMes || !FB_MESES[currentMes]) return false;
+      let vuelve;
+      try { vuelve = vueltasDeAnular(k, a, docMesOficial(currentMes) || {}); } catch (err) { errAnular(err); return false; }
+      const nomDe = id => { const p = people.find(x => String(x.id) === String(id)); return p ? p.name : id; };
+      const lineas = vuelve.map(c => nomDe(c.id) + " el " + (c.di + 1) + ": " + (c.antes || "vacío") + " → " + (c.code || "vacío"));
+      const motivo = prompt("¿Anular este cambio" + (a.mano ? "" : " avalado") + "?\n\n" + lineas.join("\n") + "\n\nEscribí el motivo (" + (a.con ? "a los dos les" : "le") + " llega con el aviso):");
+      if (motivo == null) return false;
+      const m = String(motivo).trim().slice(0, 200);
+      if (!m) { alert("Escribí el motivo."); return false; }
+      const mes = currentMes, t = Date.now(), nom = nombreAutorizante(), adm = currentUser === "ADMIN";
+      const rechazo = { motivo: m, por: nom, t, anulado: 1, era: a.estado };
+      if (adm) rechazo.adm = true;
+      const refMes = fbDb.collection(TURNOS_COLLECTION).doc(mes), refPed = fbDb.collection(PED_COLLECTION).doc(k);
+      const correr = () => fbDb.runTransaction(async tx => {
+        const sm = await tx.get(refMes), sp = await tx.get(refPed);
+        const d = sm.exists ? sm.data() : null, f = sp.exists ? sp.data() : a.mano ? a : null;
+        if (!d || !Array.isArray(d.people)) { const e = new Error("sin-mes"); e.code = "sin-mes"; throw e; }
+        if (!f || !sePuedeAnular(f)) { const e = new Error("ya-no-esta"); e.code = "ya-no-esta"; throw e; }
+        const vs = vueltasDeAnular(k, f, d);
+        // Si justo cambió algo y ya no vuelve a lo que se mostró en la pregunta, no se hace
+        if (vs.some((v, i) => !vuelve[i] || v.code !== vuelve[i].code)) { const e = new Error("cambio-despues"); e.code = "cambio-despues"; throw e; }
+        const ppl = JSON.parse(JSON.stringify(d.people));
+        const changedAt = Object.assign({}, d.changedAt || {}), publicadoPor = Object.assign({}, d.publicadoPor || {});
+        vs.forEach(v => {
+          const p = ppl.find(x => String(x.id) === v.id), kk = v.id + ":" + v.di;
+          if (!Array.isArray(p.codes)) p.codes = String(p.codes || "").split(/\s+/);
+          p.codes[v.di] = v.code;
+          changedAt[kk] = t;
+          if (v.por) publicadoPor[kk] = v.por; else delete publicadoPor[kk];
+        });
+        tx.update(refMes, { people: ppl, changedAt, publicadoPor, version: t });
+        if (a.mano) tx.set(refPed, Object.assign({}, a, { estado: "rechazado", rechazo }));
+        else tx.update(refPed, { estado: "rechazado", rechazo });
+      });
+      try {
+        await correr();
+      } catch (err) { errAnular(err); return false; }
+      const act = pedidosDocs[k] || a;
+      act.estado = "rechazado"; act.rechazo = rechazo;
+      if (a.mano) pedidosDocs[k] = act;
+      // Lo que cada uno publicó en su fila por este cambio se saca (sin aviso aparte: les llega el de la anulación)
+      vuelve.forEach(v => { if (propCode(mes, v.id, v.di) === normCode(v.antes)) descartarPropio(mes, v.id, v.di, true); });
+      refreshAfterEdit(); renderAcuerdos(); updatePedidosBar();
+      regDiv("rechaza", (a.mano ? "Anuló un cambio hecho a mano " : "Anuló el cambio avalado ") + (a.num ? "Nº " + a.num + " " : "") + "(" + lineas.join("; ") + "). Motivo: " + m);
+      showShareToast("Cambio anulado. " + (a.con ? "A los dos les" : "Le") + " llega el aviso.");
+      return true;
     }
     function rechazarAcuerdo(k, a) {
       if (!puedeAutorizar() || !a || a.estado !== "acordado" || a.pasado || !a.con) return;
@@ -9102,13 +9359,13 @@
       let hecho = false;
       Object.keys(pedidosDocs).forEach(k => {
         const a = pedidosDocs[k];
-        if (!a || a.estado !== "rechazado" || a.mes !== currentMes || !a.con) return;
-        if (String(a.id) !== String(miLegajo) && String(a.con.id) !== String(miLegajo)) return;
+        if (!a || a.estado !== "rechazado" || a.mes !== currentMes || (!a.con && !esAnulado(a))) return;
+        if (String(a.id) !== String(miLegajo) && !(a.con && String(a.con.id) === String(miLegajo))) return;
         const flag = "jefRech:" + k + ":" + miLegajo;
         try { if (localStorage.getItem(flag)) return; } catch (e) {}
         const pi = people.findIndex(pp => String(pp.id) === String(miLegajo));
         if (pi < 0) return;
-        (cambiosDeAcuerdo(Object.assign({}, a, { estado: "acordado" })) || []).forEach(x => {
+        celdasDeRechazado(a).forEach(x => {
           if (String(x.id) !== String(miLegajo)) return;
           const key = pi + ":" + x.di;
           if (key in editsMap && String(editsMap[key] || "") === String(x.code || "")) removeEdit(pi, x.di);
@@ -9179,9 +9436,11 @@
       const gridA = filas => '<div class="acu-grid">' + filas.map(f => '<span>' + escH(f[0]) + '</span><span>' + f[1] + '</span>').join("") + '</div>';
       // 0 = falta resolver, 1 = en lo oficial / autorizado, 2 = rechazado
       const grupo = a => a.estado === "rechazado" ? 2 : a.estado === "autorizado" || (a.pasado && acuerdoEnOficial(a)) ? 1 : 0;
-      const estadoA = g => g === 0 ? '<span class="acu-estado pend">Falta avalar</span>' : g === 1 ? '<span class="acu-estado ok">✓ En lo oficial</span>' : '<span class="acu-estado rech">✗ Rechazado</span>';
+      const estadoA = (g, a) => g === 0 ? '<span class="acu-estado pend">Falta avalar</span>' : g === 1 ? '<span class="acu-estado ok">✓ En lo oficial</span>' : '<span class="acu-estado rech">✗ ' + (esAnulado(a) ? "Anulado" : "Rechazado") + '</span>';
+      const lineaRech = a => a.estado !== "rechazado" ? "" : '<div style="font-size:0.75rem;color:#b91c1c;font-weight:700">❌ ' + (esAnulado(a) ? (a.mano ? "Anulado (hecho a mano)" : "Anulado (estaba avalado)") : "Rechazado") + escH(a.rechazo && a.rechazo.adm ? (currentUser === "ADMIN" ? " por el admin" : "") : " por " + (nomDivVisible(a.rechazo && a.rechazo.por) || "la División")) +
+        (a.rechazo && a.rechazo.motivo ? ' · ' + escH(a.rechazo.motivo) : '') + '</div>';
       const items = Object.keys(pedidosDocs).map(k => ({ k, a: pedidosDocs[k] }))
-        .filter(x => x.a && (cerrado(x.a) || (x.a.estado === "rechazado" && x.a.con)) && x.a.mes === currentMes)
+        .filter(x => x.a && (cerrado(x.a) || (x.a.estado === "rechazado" && (x.a.con || esAnulado(x.a)))) && x.a.mes === currentMes)
         .filter(x => !acuFiltro || acuFiltro.keys.indexOf(x.k) >= 0)
         .filter(x => !busca || String(x.a.num || "") === busca)
         .sort((x, y) => (grupo(x.a) > 0) - (grupo(y.a) > 0) || x.a.dia - y.a.dia);
@@ -9227,16 +9486,17 @@
         const di = Number(a.dia) - 1;
         const claseG = " acu-cambio" + (g === 1 ? " acu-ok" : g === 2 ? " acu-rech" : "") + (g > 0 && !acuFiltro && !busca && !acuVerResueltos ? " acu-plegado" : "");
         // Autorizado por la División (sin contraparte): ya está en lo oficial
-        if (a.estado === "autorizado") {
+        if (estadoAntesDeAnular(a) === "autorizado") {
           row.className = "acu-row" + claseG;
-          row.innerHTML = '<div class="acu-top"><span>' + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + estadoA(g) + '</span></div>' +
-            '<div style="color:#5b21b6;font-weight:700">' + escH(textoAutorizado(a)) + ' · sin contraparte' + (a.palabra ? ' · de palabra' : '') + '</div>' +
+          row.innerHTML = '<div class="acu-top"><span>' + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + estadoA(g, a) + '</span></div>' +
+            '<div style="color:#5b21b6;font-weight:700">' + (a.mano ? "Hecho a mano" : escH(textoAutorizado(a))) + ' · sin contraparte' + (a.palabra ? ' · de palabra' : '') + '</div>' +
             (a.tipo === "franco"
               ? gridA([[a.name, a.dia + ' ' + camb(a.ofrece, "F") + ' · ' + a.dia2 + ' ' + camb("F", a.cubre)]])
-              : gridA([[a.name, camb(a.ofrece, a.quiere)]]));
+              : gridA([[a.name, camb(a.ofrece, a.quiere)]])) + lineaRech(a);
           const tb = document.createElement("span");
           tb.style.cssText = "display:flex;gap:6px";
-          if (puedeAutorizar()) tb.appendChild(botonTicket(k, a));
+          if (puedeAutorizar() && a.estado === "autorizado") tb.appendChild(botonTicket(k, a));
+          if (sePuedeAnular(a)) tb.appendChild(botonAnular(k, a));
           row.querySelector(".acu-top").appendChild(tb);
           if (currentUser === "ADMIN") {
             const del = document.createElement("button");
@@ -9260,7 +9520,7 @@
           return br;
         };
         row.className = "acu-row" + claseG;
-        row.innerHTML = '<div class="acu-top"><span>' + (a.num ? '<b class="acu-num">Nº ' + a.num + '</b> · ' : '') + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + (g === 1 ? "" : estadoA(g)) + '</span></div>' +
+        row.innerHTML = '<div class="acu-top"><span>' + (a.num ? '<b class="acu-num">Nº ' + a.num + '</b> · ' : '') + (DAY_LABELS[di] ? fechaTxt(di) : a.dia) + (g === 1 ? "" : estadoA(g, a)) + '</span></div>' +
           (a.tipo === "franco"
             ? '<div>Cambio de franco · días ' + a.dia + ' y ' + a.dia2 + '</div>' +
               gridA([[a.name, a.dia + ' ' + camb(a.ofrece, "F") + ' · ' + a.dia2 + ' ' + camb("F", a.cubre)],
@@ -9269,8 +9529,7 @@
           (a.pasadoPor ? '<div style="font-size:0.72rem;color:#5b21b6">' + (a.palabra ? "De palabra · lo cargó " : "Lo pasó a lo oficial ") + (nomDivVisible(a.pasadoPor) ? escH(a.pasadoPor) + ' (División)' : 'la División') + '</div>'
             : a.palabra ? '<div style="font-size:0.72rem;color:#5b21b6">De palabra' + soloAdm(' · lo cargó el admin') + '</div>' : '') +
           noOficialesDeAcuerdo(a).map(x => '<div class="ped-note warn acu-nooficial" style="margin-top:4px">⚠ ' + escH(textoNoOficial(x)) + '</div>').join("") +
-          (a.estado === "rechazado" ? '<div style="font-size:0.75rem;color:#b91c1c;font-weight:700">❌ Rechazado' + escH(a.rechazo && a.rechazo.adm ? (currentUser === "ADMIN" ? " por el admin" : "") : " por " + (nomDivVisible(a.rechazo && a.rechazo.por) || "la División")) +
-            (a.rechazo && a.rechazo.motivo ? ' · ' + escH(a.rechazo.motivo) : '') + '</div>' : '');
+          lineaRech(a);
         if (a.estado === "rechazado") {
           if (currentUser === "ADMIN") {
             const del = document.createElement("button");
@@ -9298,6 +9557,7 @@
           tb.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end";
           if (soyDivision()) tb.appendChild(botonTicket(k, a));
           if (soyDivision() && !a.pasado) tb.appendChild(botonRechazar());
+          if (sePuedeAnular(a)) tb.appendChild(botonAnular(k, a));   // (a pedido de Guillermo, 31/12)
           tb.appendChild(bo);
           row.querySelector(".acu-top").appendChild(tb);
           list.appendChild(row);
@@ -9333,6 +9593,7 @@
         btns.appendChild(botonTicket(k, a)); if (!a.pasado) btns.appendChild(botonRechazar()); btns.appendChild(b);
         // Eliminar solo cuando ya está en lo oficial (a pedido de Guillermo, 5/12): antes de avalarlo se confundía con Rechazar
         // y el cambio quedaba en el limbo (cargado en los dos celulares, sin acuerdo para avalar). Para decir que no: Rechazar.
+        if (yaOfi && sePuedeAnular(a)) btns.appendChild(botonAnular(k, a));
         if (yaOfi) btns.appendChild(del);
         row.querySelector(".acu-top").appendChild(btns);
         list.appendChild(row);
@@ -9551,7 +9812,7 @@
           if (!d.dlOc) out.push({ k, dia, de: d.name, para: d.para.name, pide: d.para.tiene, da: d.ofrece, fr: d.francos, est, t: d.no ? Number(d.no.t) || 0 : Number(d.t) || 0, tp: d.t, tr: d.no && d.no.t });
           viejos(d, dia, k);
         } else if (d.dirigido && d.con) {
-          if (!d.dlOc) out.push({ k, dia, de: d.name, para: d.con.name, pide: d.quiere, da: d.ofrece, fr: d.dia2 ? [d.dia2] : null, est: "si", num: d.num, rech: d.estado === "rechazado",
+          if (!d.dlOc) out.push({ k, dia, de: d.name, para: d.con.name, pide: d.quiere, da: d.ofrece, fr: d.dia2 ? [d.dia2] : null, est: "si", num: d.num, rech: d.estado === "rechazado", anu: esAnulado(d),
             t: Number(d.t) || 0, tp: d.pidio, tr: d.t });
           viejos(d, dia, k);
         }
@@ -9579,7 +9840,7 @@
       const ESTS = { esp: ["dl-esp", "Esperando"], si: ["dl-si", "Aceptó"], no: ["dl-no", "No aceptó"], ya: ["dl-ya", "Ya no vale"] };
       body.innerHTML = its.map((x, i) => {
         const e = ESTS[x.est];
-        const txt = x.est === "si" ? "Aceptó" + (x.num ? " · Nº " + x.num : "") + (x.rech ? " · rechazado" : "") : e[1];
+        const txt = x.est === "si" ? "Aceptó" + (x.num ? " · Nº " + x.num : "") + (x.rech ? (x.anu ? " · anulado" : " · rechazado") : "") : e[1];
         const horas = (x.tp ? "Pidió " + horaCorta(x.tp) : "") + (x.tr ? (x.tp ? " · " : "") + (x.est === "si" ? "aceptó " : x.est === "no" ? "dijo que no " : "") + horaCorta(x.tr) : "");
         return '<div class="dl-row"><div class="dl-top"><span class="dl-dia">' + escH(fechaTxt(x.dia)) + '</span><span class="dl-der"><span class="dl-est ' + e[0] + '">' + escH(txt) + '</span><button type="button" class="dl-borrar" data-i="' + i + '" title="Sacar de la lista">🗑</button></span></div>' +
           '<div class="dl-txt"><b>' + escH(x.de) + "</b> le pidió a <b>" + escH(x.para) + "</b> su " + pill(x.pide) + " por su " + pill(x.da) + (Array.isArray(x.fr) && x.fr.length ? " y su franco del " + francosLista(x.fr) : "") + "</div>" +
@@ -12173,11 +12434,18 @@
         }
         const ca = String((codesFor(a) || [])[di] || ""), cb = String((codesFor(b) || [])[di] || "");
         if (ca === cb) { showShareToast("Los dos tienen " + (ca || "nada") + " ese día: no hay nada que cambiar."); return; }
-        poner(a, di, ca, cb); poner(b, di, cb, ca);
+        cambiarDos(a, b, di);
         refreshAfterEdit();
-        if (!ofrecerPublicarInterc(a, b, di, ca, cb))
-          showShareToast("Día " + (di + 1) + ": " + people[a].name + " ahora " + (cb || "nada") + " · " + people[b].name + " ahora " + (ca || "nada"));
+        if (!ofrecerPublicarInterc(a, b, di, ca, cb)) {
+          const conF = deshacerFrancoInterc(a, b, di);
+          showShareToast("Día " + (di + 1) + ": " + people[a].name + " ahora " + (cb || "nada") + " · " + people[b].name + " ahora " + (ca || "nada") + (conF ? " · también volvió el franco que se había dado" : ""));
+        }
       }
+      function cambiarDos(a, b, di) {
+        const ca = String((codesFor(a) || [])[di] || ""), cb = String((codesFor(b) || [])[di] || "");
+        poner(a, di, ca, cb); poner(b, di, cb, ca);
+      }
+      cambiarEntreDos = cambiarDos;
       // Lo que mostraba la celda antes de cambiarla en este aparato: si el intercambio la deja igual a eso, no queda como cambio
       // (caso Itatí, 12/12: había publicado E en su fila; al intercambiar ida y vuelta quedaba "E" por publicar y pisaba lo oficial)
       const sinCambio = {};

@@ -1975,7 +1975,7 @@ function chequear(nombre, cond, detalle) {
           const anular = (pg, k, motivo) => pg.evaluate(async ([d, k, motivo]) => {
             // En máquinas no hay "Cambios del día": se anula desde Acordados
             const hayCd = typeof abrirCambiosDia === "function", lista = document.getElementById(hayCd ? "cambiosDiaLista" : "acuerdosList");
-            const bots = () => hayCd ? [...lista.querySelectorAll(".cd-anular")].filter(x => x.dataset.k === k) : [...lista.querySelectorAll(".bt-anular")];
+            const bots = () => hayCd ? [...lista.querySelectorAll(".cd-anular")].filter(x => x.dataset.k === k) : [...lista.querySelectorAll(".bt-anular")].filter(x => x.dataset.k === k);
             if (hayCd) abrirCambiosDia(d); else { acuFiltro = { keys: [k], txt: "prueba" }; renderAcuerdos(); }
             const b = bots()[0];
             const op = window.prompt, oa = window.alert; let aviso = "", pregunta = "";
@@ -2014,7 +2014,7 @@ function chequear(nombre, cond, detalle) {
             chequear("si cancela la pregunta del motivo, no anula nada", no.estado === "acordado" && no.queda && ofiD() === antes, no);
             const si2 = await anular(AD, k2, "Se avaló de más");
             chequear("el admin anula el segundo: los dos vuelven a lo que tenían antes", si2.estado === "rechazado" && !si2.queda && /anulado/i.test(si2.texto) && codDe(s.ida, dR) === yR && (cT ? codDe(idT, dR) === cT : codDe(idT, dR) !== yR), { si2, ofi: ofiD() });
-            const avC = await A.evaluate(() => calcAvisos().map(x => x.txt).join(" | "));
+            const avC = await A.evaluate(() => calcAvisos().map(x => x.txt).filter(x => /anuló/.test(x)).join(" | "));
             chequear("a A le llega que se anuló, con el motivo y sin nombrar al admin", /Se anuló tu cambio[^|]*estaba avalado[^|]*Se avaló de más/.test(avC) && !/admin/i.test(avC), avC);
           }
           const botAn = pg => pg.evaluate(() => { acuFiltro = null; renderAcuerdos(); return document.querySelectorAll("#acuerdosList .bt-anular").length; });
@@ -2039,6 +2039,34 @@ function chequear(nombre, cond, detalle) {
             const hAn = await D.evaluate(([s, d]) => { const x = document.createElement("div"); x.innerHTML = historiaCelda(s.a, d, true) || ""; return [...x.querySelectorAll(".hist-fila")].map(f => f.textContent); }, [s, dR]);
             chequear("la historia del casillero termina en \"anulado\", con el turno al que volvió", /anulado/.test(hAn[hAn.length - 1]) && hAn[hAn.length - 1].includes(xR), hAn);
           }
+          // Lo publicado a mano o con doble clic también se anula desde "Cambios del día" (a pedido de Guillermo, 31/12)
+          if (html.includes("function pedidoDeMano")) {
+            const hechoAMano = async par => {
+              const antesM = [codDe(s.ida, dR), codDe(s.idb, dR)];
+              const nM = par ? [antesM[1], antesM[0]] : ["MD", antesM[1]];
+              await D.evaluate(([s, d, n, par]) => publicarCeldas((par ? [[s.ida, n[0]], [s.idb, n[1]]] : [[s.ida, n[0]]]).map(x => ({ id: x[0], di: d, code: x[1] })), false), [s, dR, nM, par]);
+              await wait(2500);
+              const pub = [codDe(s.ida, dR), codDe(s.idb, dR)];
+              const r = await D.evaluate(async ([d, na]) => {
+                abrirCambiosDia(d);
+                const fila = [...document.querySelectorAll("#cambiosDiaLista .cd-fila")].filter(f => f.innerText.includes(na) && f.querySelector(".cd-anular")).pop();
+                const nombres = fila ? fila.querySelectorAll(".cd-nom").length : 0, n0 = document.querySelectorAll("#cambiosDiaLista .cd-fila").length;
+                const op = window.prompt, oa = window.alert; let aviso = ""; window.prompt = () => "Mal cargado"; window.alert = t => { aviso = t; };
+                if (fila) fila.querySelector(".cd-anular").click();
+                await new Promise(r => setTimeout(r, 3000)); window.prompt = op; window.alert = oa;
+                const out = { nombres, aviso, filas: [n0, document.querySelectorAll("#cambiosDiaLista .cd-fila").length], txt: document.getElementById("cambiosDiaLista").innerText };
+                document.getElementById("closeCambiosDia").click(); return out;
+              }, [dR, await D.evaluate(a => people[a].name, s.a)]);
+              await wait(1500);
+              const ahora = [codDe(s.ida, dR), codDe(s.idb, dR)];
+              chequear(par ? "un cambio a mano entre dos (cruzado) se anula desde Cambios del día y vuelven los dos" : "un turno cambiado a mano (uno solo) se anula igual",
+                pub.join() === nM.join() && ahora.join() === antesM.join() && r.nombres === (par ? 2 : 1) && r.filas[0] === r.filas[1] && /anulado/.test(r.txt), { antesM, nM, pub, ahora, r });
+            };
+            await hechoAMano(true); await hechoAMano(false);
+            const avM = await B.evaluate(() => calcAvisos().map(x => x.txt).join(" | "));
+            chequear("y a B le llega el aviso con el motivo", /anuló tu cambio[^|]*ya estaba en la programación oficial[^|]*Mal cargado/.test(avM), avM);
+            chequear("después de anular lo hecho a mano no queda marca en la D", await D.evaluate(([s, d]) => !cellMark(s.a, d) && !cellMark(s.b, d), [s, dR]));
+          }
           // Un autorizado (sin contraparte)
           const kAu = await D.evaluate(() => Object.keys(pedidosDocs).find(k => pedidosDocs[k].estado === "autorizado" && pedidosDocs[k].mes === currentMes) || "");
           if (kAu) {
@@ -2046,7 +2074,7 @@ function chequear(nombre, cond, detalle) {
             const au = await D.evaluate(async k => { const a = pedidosDocs[k], op = window.prompt; window.prompt = () => "No correspondía";
               // Con el botón de Acordados
               acuFiltro = { keys: [k], txt: "prueba" }; renderAcuerdos();
-              const bt = document.querySelector("#acuerdosList .bt-anular"); if (bt) bt.click();
+              const bt = [...document.querySelectorAll("#acuerdosList .bt-anular")].find(x => x.dataset.k === k); if (bt) bt.click();
               await new Promise(r => setTimeout(r, 2500));
               const ok = !!bt && pedidosDocs[k].estado === "rechazado"; acuFiltro = null; renderAcuerdos(); window.prompt = op; return { ok, id: String(a.id), dia: a.dia, ofrece: a.ofrece, quiere: a.quiere }; }, kAu);
             await wait(2000);

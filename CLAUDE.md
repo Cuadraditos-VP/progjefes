@@ -304,7 +304,9 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   a lo de antes (`vueltasDeAnular`: la `d` que `publicarCeldas` guarda en `publicadoPor` desde el 31/12; si no se sabe, lo que dio cada uno), se sacan los propios iguales y a los dos les
   llega "La División anuló tu cambio…, que estaba avalado" (si fue el admin, "Se anuló…"); al admin, quién fue. Queda `estado: "rechazado"` con
   `rechazo = {motivo, por, t, anulado: 1, era}` (`esAnulado`, `estadoAntesDeAnular`) y en Acordados "✗ Anulado". No deja si después se volvió a cambiar alguno de
-  esos turnos o si alguno ya acordó otro cambio con ese turno (dice por qué). Lo publicado a mano no tiene Anular. No necesita reglas nuevas.
+  esos turnos o si alguno ya acordó otro cambio con ese turno (dice por qué). No necesita reglas nuevas.
+  **También lo hecho a mano o con doble clic** (a pedido de Guillermo, 31/12), solo desde "Cambios del día": como no tiene pedido, al anularlo se crea uno ya
+  anulado en `pedidos_*` (`pedidoDeMano`, id `mano_…`, `mano: 1`, `ts` = cuándo se publicó cada casillero; `manoAnulada` saca el renglón original).
   El mismo botón está en Acordados (`botonAnular`, `bt-anular`) (también al tocar la celda en la vista D, que abre Acordados).
 - **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).
   **"Ver mes"** solo en el celular: en la PC (≥760px con mouse) no se ve y del día se sale con Escape.

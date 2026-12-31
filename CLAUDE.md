@@ -299,6 +299,12 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   solo el cuadro); otro Ctrl + H lo cierra.
   **Avalar desde ahí** (a pedido de Guillermo, 22/12): al lado de "falta avalar" hay un botón **Avalar** (admin y División desde la etapa 2;
   `cd-avalar`), que hace lo mismo que "Pasar a lo oficial" de Acordados (`oficializarAcuerdo`); el cuadro sigue abierto y se actualiza.
+  **Anular lo avalado** (a pedido de Guillermo, 31/12): en "📜 Cambios del día", al lado de quién lo avaló hay un botón **Anular** (admin y División desde la
+  etapa 2; `cd-anular`, `sePuedeAnular`, `anularAvalado`) en los acordados pasados a lo oficial, los de palabra y los autorizados. Pide el motivo, lo oficial vuelve
+  a lo de antes (`vueltasDeAnular`: la `d` que `publicarCeldas` guarda en `publicadoPor` desde el 31/12; si no se sabe, lo que dio cada uno), se sacan los propios iguales y a los dos les
+  llega "La División anuló tu cambio…, que estaba avalado" (si fue el admin, "Se anuló…"); al admin, quién fue. Queda `estado: "rechazado"` con
+  `rechazo = {motivo, por, t, anulado: 1, era}` (`esAnulado`, `estadoAntesDeAnular`) y en Acordados "✗ Anulado". No deja si después se volvió a cambiar alguno de
+  esos turnos o si alguno ya acordó otro cambio con ese turno (dice por qué). Lo publicado a mano no tiene Anular. No necesita reglas nuevas.
 - **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).
   **"Ver mes"** solo en el celular: en la PC (≥760px con mouse) no se ve y del día se sale con Escape.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"

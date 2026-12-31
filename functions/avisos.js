@@ -77,6 +77,35 @@ module.exports = function avisos(cfg) {
       { leg: d.con.id, title: "Falta avalar tu cambio", body: txt(d.name) }
     ] };
   }
+  // Turnos cambiados a mano o con doble clic por el admin o la División (a pedido de Guillermo, 31/12). Mira publicadoPor del doc
+  // oficial del mes: lo publicado después de "antes" (o desde "desde", si no hay antes) y sin "a" (lo del banco avisa por su pedido).
+  // Un solo aviso por persona, con todos sus días. Los días que ya pasaron no. keys = los casilleros (para la marca de ya mandado)
+  function alPublicar(mes, antes, d, ahora, desde) {
+    if (!d || !Array.isArray(d.people) || !d.publicadoPor || (!antes && !desde)) return [];
+    const cod1 = (doc, id, di) => { const p = ((doc && doc.people) || []).find(x => String(x.id) === id); if (!p) return "";
+      return String((Array.isArray(p.codes) ? p.codes : String(p.codes || "").split(/\s+/))[di] || ""); };
+    const m = /^(\d{4})-(\d{2})$/.exec(String(mes || "")), por = {};
+    if (!m) return [];
+    Object.keys(d.publicadoPor).forEach(k => {
+      const x = d.publicadoPor[k] || {}, cut = k.lastIndexOf(":"), id = k.slice(0, cut), di = Number(k.slice(cut + 1));
+      if (x.a || !x.n || !x.t || !(di >= 0)) return;
+      // Al anular vuelve la marca de antes, con su hora vieja: no es una publicación nueva
+      if (antes ? Number(x.t) <= (Number(((antes.publicadoPor || {})[k] || {}).t) || 0) : Number(x.t) < desde) return;
+      if (Date.UTC(+m[1], +m[2] - 1, di + 1, 27) <= ahora) return;   // ese día ya terminó (24 h en Argentina)
+      const c = cod1(d, id, di), h = ((d.histCeldas || {})[k] || []).slice(-1)[0];
+      const era = antes ? cod1(antes, id, di) : h && Number(h.t) === Number(x.t) ? h.d : x.d;
+      if (era != null && String(era) === c) return;
+      const g = id + (x.ya ? "_ya" : "");
+      (por[g] = por[g] || { leg: id, ya: !!x.ya, l: [] }).l.push({ di, c, k: k.replace(":", "_") + "_" + x.t });
+    });
+    return Object.keys(por).map(g => {
+      const p = por[g], l = p.l.sort((x, y) => x.di - y.di), tiene = x => (x.c ? "tenés " + cod(x.c) : "quedaste sin turno");
+      const dias = l.map(x => "el " + fecha(mes, x.di + 1) + " " + tiene(x)).join(", ");
+      return { leg: p.leg, tag: "turno_" + mes + "_" + g + "_" + l[0].di, keys: l.map(x => "man_" + mes + "_" + x.k),
+        title: p.ya ? "Cambio confirmado" : l.length > 1 ? "Cambiaron tus turnos" : "Cambiaron tu turno",
+        body: (p.ya ? "Tu cambio fue confirmado: " : "Ahora ") + dias + "." };
+    });
+  }
   // Lo que se avaló desde "desde" (ms), para avisar lo de antes de subir estos avisos. mes = doc oficial (ahí está cuándo se avaló)
   function avaladoDesde(docId, d, mes, desde) {
     if (!d || d.palabra || !(d.estado === "autorizado" || (d.estado === "acordado" && d.pasado))) return [];
@@ -107,5 +136,5 @@ module.exports = function avisos(cfg) {
       return [{ leg: String(d.id), tag: "adm", title: "El administrador te contestó", body: corto(d.resp.txt) }];
     return [];
   }
-  return { avaladoDesde, fecha, alCambiar, recordatorio, mesesRecordatorio, alChat, alMensaje };
+  return { avaladoDesde, alPublicar, fecha, alCambiar, recordatorio, mesesRecordatorio, alChat, alMensaje };
 };

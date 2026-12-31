@@ -45,6 +45,20 @@ ok("avalado hace poco: les avisa a los dos", A.avaladoDesde("a", con({ pasado: t
 ok("avalado antes de esa hora: no", A.avaladoDesde("a", con({ pasado: true }), mesOf(300, 2), 400).length === 0);
 ok("sin avalar, anulado o cambiado después a mano: no", A.avaladoDesde("a", acu, mesOf(500, 2), 400).length === 0 &&
   A.avaladoDesde("a", anu, mesOf(500, 2), 400).length === 0 && A.avaladoDesde("a", con({ pasado: true }), mesOf(500), 400).length === 0);
+// A mano o con doble clic (31/12)
+const HOY = Date.UTC(2026, 11, 3, 15), mesDe = (codA, codB, pp) => ({ people: [{ id: "100", codes: codA }, { id: "300", codes: codB }], publicadoPor: pp });
+const m0 = mesDe(["N", "N", "T", "T", "F"], ["N", "N", "N", "F", "E"], { "300:2": { n: "x", t: 5 } });
+const m1 = mesDe(["N", "N", "T", "F", "E"], ["N", "N", "N", "T", "F"], { "300:2": { n: "x", t: 5 }, "100:3": { n: "VALE", t: 9 }, "100:4": { n: "VALE", t: 9 }, "300:3": { n: "VALE", t: 9, ya: 1 }, "300:4": { n: "VALE", t: 9, ya: 1 } });
+r = A.alPublicar("2026-12", m0, m1, HOY);
+ok("doble clic con franco: un solo aviso a cada uno, con los dos días y sin decir quién", r.length === 2 && r[0].leg === "100" && r[0].body === "Ahora el vie 4/12 tenés F, el sáb 5/12 tenés E." &&
+  !/VALE/.test(r[0].title + r[0].body) && r[0].keys.length === 2, r);
+ok("al que se había adelantado: fue confirmado", r.length === 2 && r[1].title === "Cambio confirmado" && /^Tu cambio fue confirmado: el vie 4\/12 tenés T/.test(r[1].body), r);
+ok("lo que no se tocó no avisa", A.alPublicar("2026-12", m1, m1, HOY).length === 0);
+ok("lo del banco (con a) no avisa dos veces", A.alPublicar("2026-12", m0, mesDe(["N", "N", "T", "F", "F"], ["N", "N", "N", "T", "E"], { "100:3": { n: "x", t: 9, a: 2 } }), HOY).length === 0);
+ok("al anular vuelve la marca vieja: no avisa como cambio nuevo", A.alPublicar("2026-12", mesDe(["N", "N", "T", "F", "F"], [], { "100:3": { n: "x", t: 9, a: 2 } }), mesDe(["N", "N", "T", "T", "F"], [], { "100:3": { n: "x", t: 4 } }), HOY).length === 0);
+ok("un día que ya pasó no avisa", A.alPublicar("2026-12", m0, m1, Date.UTC(2026, 11, 8)).length === 0);
+ok("un mes recién subido no avisa", A.alPublicar("2026-12", null, m1, HOY).length === 0);
+ok("lo de las últimas horas, por única vez", A.alPublicar("2026-12", null, m1, HOY, 9).length === 2 && A.alPublicar("2026-12", null, m1, HOY, 10).length === 0);
 ok("el numerador no avisa", A.alCambiar("numerador", null, { n: 3 }).length === 0);
 const H = 3600000, dia0 = Date.UTC(2026, 11, 5, 3);
 ok("47 h antes: recordatorio de 48 h a los dos", (x => x && x.h === 48 && x.avisos.length === 2)(A.recordatorio(acu, dia0 - 47 * H)));

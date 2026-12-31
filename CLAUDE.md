@@ -213,6 +213,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Se sube con `bash functions/subir.sh` en Cloud Shell (pone la región de la base en `functions/region.json`). Reglas: `REGLAS-FIREBASE-AVISOS.md`.
   **También suena al avalar, rechazar o anular** (a pedido de Guillermo, 31/12): a los dos (o a uno, si se autorizó sin contraparte), con el turno en que queda o el motivo,
   sin decir quién fue (punto 4 de `alCambiar`). Los cambios de palabra, al cargarlos, no.
+  **Y lo cambiado a mano o con doble clic** por el admin o la División (a pedido de Guillermo, 31/12): `avisosTurnos` mira `publicadoPor` del doc oficial del mes (`alPublicar`); un aviso por persona
+  con todos sus días ("Ahora el vie 4/12 tenés F, el sáb 5/12 tenés E"; si se había adelantado, "Tu cambio fue confirmado"). Días pasados y meses recién subidos, no.
   Por única vez, `avisarAvalados` (en `functions/index.js`, corre con el recordatorio de cada hora) avisa lo avalado desde 6 h antes del 31/12 a las 0:35 (`AVALADOS_DESDE`);
   la marca `<pedido>_av` en `push_enviados_*` evita avisar dos veces el mismo aval. Después del 4/1 se puede borrar.
   Si se cambia un texto de Novedades de esos avisos, cambiarlo también en `functions/avisos.js` y volver a subir.

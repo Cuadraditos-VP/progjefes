@@ -1,6 +1,7 @@
 // Avisos en el celular (notificaciones push) de Programación Jefes — a pedido de Guillermo, 18/12/2026.
 // Corre en Firebase (Cloud Functions). Se sube con:  bash functions/subir.sh  (en Cloud Shell, ver functions/LEEME.md)
 //  - avisosPedidos: cada vez que cambia un pedido (pedidos_jefes) avisa al que corresponde.
+//  - avisosTurnos: turnos que el admin o la División cambian a mano o con doble clic (31/12).
 //  - recordatorioAvalar: cada hora mira los cambios acordados sin avalar (48 y 24 h antes).
 //  - avisosChats / avisosMensajes: mensajes nuevos de un compañero, de la División o del administrador (19/12).
 // Las direcciones de cada celular están en push_jefes (las guarda la app al tocar "🔔 Activar avisos").
@@ -21,7 +22,7 @@ setGlobalOptions({ region: REGION, maxInstances: 2 });
 
 initializeApp();
 const db = getFirestore();
-const PUSH = "push_" + APP, YO = "yo_" + APP, PED = "pedidos_" + APP, CHATS = "chats_" + APP, MSJ = "mensajes_" + APP, DIV = "division_" + APP, ENVIADOS = "push_enviados_" + APP;
+const PUSH = "push_" + APP, YO = "yo_" + APP, PED = "pedidos_" + APP, CHATS = "chats_" + APP, MSJ = "mensajes_" + APP, DIV = "division_" + APP, ENVIADOS = "push_enviados_" + APP, TURNOS = "jefes";
 
 // Manda el aviso a todos los celulares de ese legajo (los que activaron los avisos)
 async function enviar(leg, a) {
@@ -55,15 +56,27 @@ async function marcar(id) {
   try { await db.collection(ENVIADOS).doc(id).create({ t: Date.now() }); return true; }
   catch (e) { return Number(e && e.code) !== 6; }   // 6 = ya existe
 }
+// Turnos cambiados a mano o con doble clic: cada publicación se avisa una sola vez
+async function enviarTurnos(lista) {
+  await Promise.all(lista.map(async a => {
+    const nuevas = await Promise.all(a.keys.map(marcar));
+    if (nuevas.some(Boolean)) await enviar(a.leg, a);
+  }));
+}
 // Por única vez (a pedido de Guillermo, 31/12/2026): lo avalado desde 6 horas antes de armar estos avisos. Se puede borrar en enero.
 const AVALADOS_DESDE = 1798666541000, AVALADOS_HASTA = AVALADOS_DESDE + 4 * 24 * 3600000;
 async function avisarAvalados(ahora, docs) {
   if (ahora > AVALADOS_HASTA) return;
   const meses = {};
+  for (const mes of A.mesesRecordatorio(ahora)) {
+    const m = await db.collection(TURNOS).doc(mes).get();
+    meses[mes] = m.exists ? m.data() : null;
+    await enviarTurnos(A.alPublicar(mes, null, meses[mes], ahora, AVALADOS_DESDE));   // a mano o con doble clic
+  }
   for (const doc of docs) {
     const d = doc.data();
     if (!d || !d.mes || !(d.estado === "autorizado" || d.pasado)) continue;
-    if (!(d.mes in meses)) { const m = await db.collection("jefes").doc(d.mes).get(); meses[d.mes] = m.exists ? m.data() : null; }
+    if (!(d.mes in meses)) { const m = await db.collection(TURNOS).doc(d.mes).get(); meses[d.mes] = m.exists ? m.data() : null; }
     const l = A.avaladoDesde(doc.id, d, meses[d.mes], AVALADOS_DESDE);
     if (l.length && await marcar(doc.id + "_av")) await Promise.all(l.map(a => enviar(a.leg, a)));
   }
@@ -76,6 +89,12 @@ exports.avisosPedidos = onDocumentWritten(PED + "/{id}", async ev => {
   // El aval se avisa una sola vez (la misma marca que usa avisarAvalados)
   if (lista.some(a => a.title === "Cambio avalado") && !(await marcar(ev.params.id + "_av"))) lista = lista.filter(a => a.title !== "Cambio avalado");
   await Promise.all(lista.map(a => enviar(a.leg, a)));
+});
+
+exports.avisosTurnos = onDocumentWritten(TURNOS + "/{mes}", async ev => {
+  const antes = ev.data.before.exists ? ev.data.before.data() : null;
+  const d = ev.data.after.exists ? ev.data.after.data() : null;
+  if (antes) await enviarTurnos(A.alPublicar(ev.params.mes, antes, d, Date.now()));
 });
 
 exports.recordatorioAvalar = onSchedule({ schedule: "every 60 minutes", timeZone: "America/Argentina/Buenos_Aires" }, async () => {

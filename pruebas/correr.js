@@ -1490,8 +1490,7 @@ function chequear(nombre, cond, detalle) {
         const row = [...document.querySelectorAll("#celularesList .acu-row")].find(r => r.textContent.includes(id));
         row.querySelector(".btn-etapa").click(); document.getElementById("closeCelulares").click(); }, idD); await wait(2000); };
       const verEtapa = () => D.evaluate(([s]) => { const vis = id => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== "none"; };
-        const r = { cambios: vis("btnPedidos"), pub: vis("btnPublicarDiv"), menu: vis("btnDivMenu"), marca: cellMark(s.a, s.d),
-          prop: Object.values(D_MARKS).filter(m => m === "dprop").length };
+        const r = { cambios: vis("btnPedidos"), pub: vis("btnPublicarDiv"), menu: vis("btnDivMenu"), marca: cellMark(s.a, s.d) };
         document.querySelector('td[data-pi="' + s.a + '"][data-di="' + s.d + '"]').click();
         const ov = document.getElementById("shiftOverlay"), lst = document.getElementById("acuerdosOverlay");
         r.picker = ov.classList.contains("open"); r.lista = lst.classList.contains("open");
@@ -1503,7 +1502,6 @@ function chequear(nombre, cond, detalle) {
       const e1 = await verEtapa();
       chequear("etapa 1 (de práctica): sin Cambios ni ⬆ Publicar, con ☰ (feriados y colores)", !e1.cambios && !e1.pub && e1.menu, e1);
       chequear("etapa 1: en D no se ve el acuerdo sin avalar y tocar la celda la cambia a mano", e1.marca !== "dacu" && e1.picker && !e1.lista, e1);
-      chequear("etapa 1: en D no se ven los cambios que cada uno publicó en su fila", e1.prop === 0, e1);
       // Etapa 1: igual ve las rayitas de los pedidos sin acordar y, al tocarlas, el pedido (solo mirar, sin Autorizar)
       const e1p = await D.evaluate(() => { const td = document.querySelector("td.prop, td.prop-sirve, td.prop-mio");
         if (!td) return { hay: false };
@@ -1516,7 +1514,6 @@ function chequear(nombre, cond, detalle) {
       await ponerEtapa();
       const e2 = await verEtapa();
       chequear("etapa 2: vuelven ⬆ Publicar, Cambios y el acuerdo, sin 🖨 Ticket", e2.cambios && e2.pub && e2.marca === "dacu" && e2.lista && !e2.ticket, e2);
-      chequear("etapa 2: en D se ven, con esquinita azul, los cambios que cada uno publicó en su fila", e2.prop > 0, e2);
       await ponerEtapa();
       const e3 = await verEtapa();
       chequear("etapa 3: todo, con 🖨 Ticket", e3.cambios && e3.lista && e3.ticket, e3);
@@ -1666,7 +1663,7 @@ function chequear(nombre, cond, detalle) {
           chequear("a A le llega el aviso del descarte", /descart/.test(avDs), avDs);
         }
         if (html.includes("shiftPublicarPropio")) {
-          // Lo que A publicó en su fila (azul): la División lo pasa a lo oficial con el ⬆ Publicar del cuadro del turno
+          // Lo que A publicó en su fila (azul): el admin lo pasa a lo oficial con el ⬆ Publicar del cuadro del turno
           const dPp = (dMa + 3) % 28;
           const ofPp = await A.evaluate(([s, d]) => oficialDe(s.a, d), [s, dPp]);
           const cPp = ["N", "M", "T", "MD"].find(c => c !== ofPp);
@@ -1674,14 +1671,16 @@ function chequear(nombre, cond, detalle) {
           await wait(2500);
           const sinBtnB = await B.evaluate(([s, d]) => { openShiftPicker(s.a, d); const b = !!document.getElementById("shiftPublicarPropio"); closeShiftPicker(); return !b; }, [s, dPp]);
           chequear("un común no ve ⬆ Publicar en el cuadro del turno", sinBtnB);
-          const pp = await D.evaluate(([s, d]) => { ponerVista("division"); refreshAfterEdit(); openShiftPicker(s.a, d);
+          const enD = await D.evaluate(([s, d]) => { ponerVista("division"); refreshAfterEdit(); return { ve: codesFor(s.a)[d] || "", ofi: ORIGINAL_CODES[s.a][d] || "" }; }, [s, dPp]);
+          chequear("en D no se ve lo que A publicó en su fila (igual que cajeros)", enD.ve === enD.ofi && enD.ve !== cPp, enD);
+          const pp = await AD.evaluate(([s, d]) => { window.confirm = () => true; ponerVista("actual"); refreshAfterEdit(); openShiftPicker(s.a, d);
             const b = document.getElementById("shiftPublicarPropio"); const r = { hay: !!b, marca: cellMark(s.a, d) }; if (b) b.click(); return r; }, [s, dPp]);
           await wait(2500);
-          chequear("la División ve ⬆ Publicar en el cuadro de un turno que el dueño publicó (azul)", pp.hay, pp);
+          chequear("el admin, en la A, ve ⬆ Publicar en el cuadro de un turno que el dueño publicó (azul)", pp.hay, pp);
           const ofi2 = await B.evaluate(([s, d]) => oficialDe(s.a, d), [s, dPp]);
           chequear("al tocarlo pasa a lo oficial", String(ofi2).toUpperCase() === cPp, { ofi2, cPp });
-          const despues = await D.evaluate(([s, d]) => ({ abierto: document.getElementById("shiftOverlay").classList.contains("open"), marca: cellMark(s.a, d) }), [s, dPp]);
-          chequear("se cierra el cuadro y queda en verde", !despues.abierto && despues.marca !== "dprop", despues);
+          const despues = await AD.evaluate(([s, d]) => ({ abierto: document.getElementById("shiftOverlay").classList.contains("open"), marca: cellMark(s.a, d) }), [s, dPp]);
+          chequear("se cierra el cuadro y queda en verde", !despues.abierto && despues.marca !== "pub", despues);
         }
         if (html.includes("shiftPublicar\"")) {
           // La División cambia a mano: el cuadro queda abierto con 🖨 Ticket y ⬆ Publicar (solo esa celda)
@@ -1711,15 +1710,14 @@ function chequear(nombre, cond, detalle) {
         await D.evaluate(([s]) => [cellMark(s.a, s.d), cellMark(s.b, s.d)], [s]));
       chequear("en D se ve el acuerdo de A y B cargado", JSON.stringify(await D.evaluate(([s]) => [codesFor(s.a)[s.d], codesFor(s.b)[s.d]], [s])) === JSON.stringify([s.y, s.x]),
         await D.evaluate(([s]) => [codesFor(s.a)[s.d], codesFor(s.b)[s.d]], [s]));
-      // Fuera de los acuerdos, D es lo oficial más lo que cada uno publicó en su fila (etapa 2 en adelante, esquinita azul)
-      const soloIni = await D.evaluate(() => { let distintas = 0, sinMarca = 0, propiasVistas = 0;
+      // Fuera de los acuerdos, D es lo oficial: lo que cada uno publicó en su fila no se ve (31/12, igual que cajeros)
+      const soloIni = await D.evaluate(() => { let distintas = 0, sinMarca = 0;
         people.forEach((p, pi) => (ORIGINAL_CODES[pi] || []).forEach((c, di) => { if (D_KEYS[pi + ":" + di]) return;
           if ((codesFor(pi)[di] || "") === (c || "")) return;
           distintas++; const m = D_MARKS[pi + ":" + di];
-          if (m !== "dprop" && m !== "own") sinMarca++;
-          if (m === "dprop" && (p.codes[di] || "") === (codesFor(pi)[di] || "")) propiasVistas++; }));
-        return { distintas, sinMarca, propiasVistas }; });
-      chequear("en D, fuera de lo oficial solo se ve lo que cada uno publicó en su fila (en azul)", soloIni.sinMarca === 0 && soloIni.propiasVistas > 0, soloIni);
+          if (m !== "own") sinMarca++; }));
+        return { distintas, sinMarca }; });
+      chequear("en D no se ve lo que cada uno publicó en su fila", soloIni.sinMarca === 0, soloIni);
       const toqueD = await D.evaluate(([s]) => { const ov = document.getElementById("shiftOverlay");
         const td = document.querySelector('td[data-pi="' + s.a + '"][data-di="' + s.d + '"]'); td.click();
         const r = { picker: ov.classList.contains("open"), lista: document.getElementById("acuerdosOverlay").classList.contains("open"),

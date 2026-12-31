@@ -37,7 +37,7 @@ module.exports = async function (chequear) {
       await PD.evaluate(() => { window.confirm = q => { window.__preg = q; return true; }; document.querySelectorAll(".palette-overlay.open").forEach(o => o.classList.remove("open")); });
       if (DOBLE) {
         for (const [k, id] of [[1, V.id], [2, O.id]]) { await PD.fill("#filtroNom" + k, String(id)); await wait(200); await PD.press("#filtroNom" + k, "Enter"); await wait(300); }
-        const doble = v => PD.evaluate(v => { viewMode = v; rebuildDMarks(); refreshAfterEdit(); const td = document.querySelector('td[data-pi="1"][data-di="14"]');
+        const doble = v => PD.evaluate(v => { ponerVista(v); refreshAfterEdit(); const td = document.querySelector('td[data-pi="1"][data-di="14"]');
           for (let j = 0; j < 2; j++) td.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); }, v);
         await doble("actual"); await wait(500);
         const enA = await PD.evaluate(() => ({ abre: document.getElementById("intercOverlay").classList.contains("open"), edits: Object.keys(editsMap).length, dice: (document.getElementById("shareToast") || {}).innerText || "" }));

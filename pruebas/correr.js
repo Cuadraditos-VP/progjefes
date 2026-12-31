@@ -2855,7 +2855,7 @@ function chequear(nombre, cond, detalle) {
       await F.setViewportSize({ width: 1400, height: 800 }); await wait(800);
       // (al admin se le abren solas las Novedades por lo de las pruebas anteriores: se cierran, como haría él)
       await F.evaluate(() => document.querySelectorAll(".palette-overlay.open").forEach(o => o.classList.remove("open")));
-      await F.evaluate(() => { viewMode = "division"; rebuildDMarks(); refreshAfterEdit(); });   // el doble clic es solo en la D
+      await F.evaluate(() => { ponerVista("division"); refreshAfterEdit(); });   // el doble clic es solo en la D
       const [na, nb] = await F.evaluate(() => [people[0].name, people[people.length - 1].name]);
       await F.fill("#filtroNom1", na); await wait(200); await F.keyboard.press("Enter"); await wait(200);
       await F.fill("#filtroNom2", nb); await wait(200); await F.keyboard.press("Enter"); await wait(500);

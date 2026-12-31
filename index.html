@@ -5820,6 +5820,61 @@
     // Después de un intercambio con doble clic (filtro de dos nombres): ventanita con los dos, 🖨 Ticket y ⬆ Publicar
     // (admin y División; a pedido de Guillermo, 19/12, como en cajeros). Devuelve false si no hay nada para publicar.
     let intercPend = null;
+    // Francos que "da" le puede dar a "rec": días en que da tiene F y rec trabaja (los que ya pasaron no, salvo que el cambio sea de un día pasado)
+    function francosParaDar(da, rec, di) {
+      const out = [];
+      for (let d = 0; d < DAYS; d++) {
+        if (d === di || esDiaCerrado(d) || (diaPasado(d) && !diaPasado(di))) continue;
+        const t = String((codesFor(rec) || [])[d] || "");
+        if (String((codesFor(da) || [])[d] || "") !== "F" || !trabaja(t)) continue;
+        if (acuerdosPendientesEn(da, d).length || acuerdosPendientesEn(rec, d).length) continue;
+        out.push({ d, t });
+      }
+      return out;
+    }
+    let cambiarEntreDos = () => {};   // la pone el filtro de nombres (cambiarDos)
+    const FRANCO_DEV = {};   // "mes|legajo|legajo|día" → día del franco que le dio (para deshacerlo si se deshace el cambio)
+    function francoDevKey(a, b, di) { return currentMes + "|" + [people[a].id, people[b].id].map(String).sort().join("|") + "|" + di; }
+    // Elegir el franco lo cambia en el momento (igual que el doble clic); elegir otro, o ninguno, vuelve atrás el de antes
+    function elegirFrancoInterc(d2) {
+      const x = intercPend;
+      if (!x || x.da == null || x.d2 === d2) return;
+      if (x.d2 != null && x.d2 >= 0) cambiarEntreDos(x.da, x.rec, x.d2);
+      x.d2 = d2;
+      const k = francoDevKey(x.a, x.b, x.di);
+      if (d2 >= 0) { cambiarEntreDos(x.da, x.rec, d2); FRANCO_DEV[k] = d2; } else delete FRANCO_DEV[k];
+      refreshAfterEdit();
+      pintarFrancoInterc();
+    }
+    function pintarFrancoInterc(falta) {
+      const el = document.getElementById("intercFranco"), x = intercPend;
+      if (!el || !x || x.da == null) return;
+      const da = escHtmlIni(people[x.da].name), rec = escHtmlIni(people[x.rec].name);
+      const marco = h => '<div style="margin-top:10px;padding:8px;border-radius:8px;border:1.5px solid ' + (falta ? "#dc2626" : "#cbd5e1") + '">' + h + "</div>";
+      if (!x.dias.length) { el.innerHTML = marco('<span style="font-size:13px;color:#64748b">' + da + " no tiene otro franco para darle a " + rec + " en un día que " + rec + " trabaje.</span>"); return; }
+      const bot = (d, html, on) => '<button type="button" data-d2="' + d + '" style="cursor:pointer;border-radius:8px;padding:5px 8px;font-size:13px;font-weight:700;color:#1e293b;border:2px solid ' +
+        (on ? "#16a34a" : "#cbd5e1") + ";background:" + (on ? "#dcfce7" : "#fff") + '">' + html + "</button>";
+      const elegido = x.dias.find(o => o.d === x.d2);
+      el.innerHTML = marco('<div style="font-size:14px;font-weight:700;margin-bottom:6px">¿Qué franco le da ' + da + " a " + rec + "?</div>" +
+        (falta ? '<div style="font-size:13px;color:#dc2626;font-weight:700;margin-bottom:6px">Elegí uno antes de publicar.</div>' : "") +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px">' + x.dias.map(o => bot(o.d, escHtmlIni(DAY_LABELS[o.d] || String(o.d + 1)), o.d === x.d2)).join("") +
+        bot(-1, "Ninguno", x.d2 === -1) + "</div>" +
+        (elegido ? '<div style="font-size:13px;color:#475569;margin-top:6px">El ' + (elegido.d + 1) + ": " + rec + " tiene franco y " + da + " trabaja " + escHtmlIni(elegido.t) + ".</div>" : ""));
+    }
+    document.getElementById("intercLista").addEventListener("click", e => {
+      const b = e.target.closest("button[data-d2]");
+      if (b && !document.getElementById("intercPublicar").disabled) elegirFrancoInterc(Number(b.dataset.d2));
+    });
+    // Si se deshace el cambio con otro doble clic, también vuelve el franco que se había dado (si no se publicó)
+    function deshacerFrancoInterc(a, b, di) {
+      const k = francoDevKey(a, b, di), d2 = FRANCO_DEV[k];
+      if (d2 == null) return false;
+      delete FRANCO_DEV[k];
+      if (!celdaParaPublicar(a, d2) || !celdaParaPublicar(b, d2)) return false;
+      cambiarEntreDos(a, b, d2);
+      refreshAfterEdit();
+      return true;
+    }
     function ofrecerPublicarInterc(a, b, di, ca, cb) {
       const pis = [a, b].filter(pi => celdaParaPublicar(pi, di));
       if (!pis.length) return false;
@@ -5830,7 +5885,11 @@
       const fila = (pi, d, c) => '<span style="font-size:15px">' + escHtmlIni(people[pi].name) + '</span><span style="justify-self:end;white-space:nowrap">' + chipViejo(d) + " → " + chip(c) + "</span>";
       document.getElementById("intercTitulo").textContent = "⇄ Cambio del " + (DAY_LABELS[di] || "día " + (di + 1));
       document.getElementById("intercLista").innerHTML = '<div style="padding:6px 8px;border-radius:5px;background:#f8fafc;display:grid;grid-template-columns:1fr max-content;column-gap:12px;row-gap:4px;align-items:center">' +
-        fila(a, ca, cb) + fila(b, cb, ca) + "</div>";
+        fila(a, ca, cb) + fila(b, cb, ca) + '</div><div id="intercFranco"></div>';
+      // Uno de los dos se queda con el franco del otro: le tiene que dar uno de los suyos (a pedido de Guillermo, 31/12)
+      const da = cb === "F" && trabaja(ca) ? a : ca === "F" && trabaja(cb) ? b : -1;
+      if (da >= 0) { intercPend.da = da; intercPend.rec = da === a ? b : a; intercPend.dias = francosParaDar(da, intercPend.rec, di); }
+      pintarFrancoInterc();
       const btn = document.getElementById("intercPublicar");
       btn.disabled = false; btn.textContent = "⬆ Publicar";
       document.getElementById("intercOverlay").classList.add("open");
@@ -5844,20 +5903,23 @@
       const btn = document.getElementById("intercPublicar");
       if (!intercPend || btn.disabled) return;
       const { di, a, b } = intercPend;
-      const pis = intercPend.pis.filter(pi => celdaParaPublicar(pi, di));
-      if (!pis.length) { cerrarInterc(); return; }
-      const cambios = pis.map(pi => ({ id: people[pi].id, di, pi, code: editsMap[pi + ":" + di] || "", antes: (ORIGINAL_CODES[pi] || [])[di] || "" }));
+      const d2 = intercPend.d2;
+      if (intercPend.dias && intercPend.dias.length && d2 == null) { pintarFrancoInterc(true); return; }
+      const cambios = [];
+      [di].concat(d2 >= 0 ? [d2] : []).forEach(x => [a, b].filter(pi => celdaParaPublicar(pi, x)).forEach(pi =>
+        cambios.push({ id: people[pi].id, di: x, pi, code: editsMap[pi + ":" + x] || "", antes: (ORIGINAL_CODES[pi] || [])[x] || "" })));
+      if (!cambios.length) { cerrarInterc(); return; }
       const codes = people.map((x, i) => (ORIGINAL_CODES[i] || []).slice());
-      cambios.forEach(c => { codes[c.pi][di] = c.code; });
-      const choques = choquesConPropios({ codes, cambiados: cambios.map(c => c.id + ":" + di) });
+      cambios.forEach(c => { codes[c.pi][c.di] = c.code; });
+      const choques = choquesConPropios({ codes, cambiados: cambios.map(c => c.id + ":" + c.di) });
       if (choques.length && !confirm("¿Publicar?" + textoChoques(choques))) return;
       btn.disabled = true; btn.textContent = "Publicando…";
       try {
-        await publicarCeldas(cambios.map(c => ({ id: c.id, di, code: c.code })), false);
+        await publicarCeldas(cambios.map(c => ({ id: c.id, di: c.di, code: c.code })), false);
         if (soyDivision()) {
           borrSacar(currentMes, cambios, false);
           regDiv("publica", "Cambio del " + (di + 1) + " entre " + people[a].name + " y " + people[b].name + ": " +
-            cambios.map(c => people[c.pi].name + " " + (c.antes || "vacío") + " → " + (c.code || "vacío")).join("; "));
+            cambios.map(c => people[c.pi].name + (d2 >= 0 ? " el " + (c.di + 1) + ":" : "") + " " + (c.antes || "vacío") + " → " + (c.code || "vacío")).join("; "));
         }
         choques.forEach(x => descartarPropio(currentMes, x.id, x.di));
         btn.textContent = "✓ Publicado";
@@ -5871,9 +5933,16 @@
     // Ticket del intercambio: uno solo, con los dos y la firma de los dos. ca / cb: lo que tenía cada uno antes.
     document.getElementById("intercTicket").addEventListener("click", () => {
       if (!intercPend) return;
-      const { a, b, di, ca, cb } = intercPend;
+      const { a, b, di, ca, cb, d2, dias, da, rec } = intercPend;
       const p = people[a], q = people[b];
       if (!p || !q) return;
+      // Con franco a cambio: los dos días en el mismo ticket (el que da el franco va primero)
+      if (d2 >= 0) {
+        const P = people[da], Q = people[rec];
+        imprimirTicket("i-" + P.id + "-" + Q.id + "-" + di, { id: P.id, name: P.name, dia: di + 1, tipo: "franco", manual: true, t: Date.now(),
+          ofrece: da === a ? ca : cb, quiere: "F", dia2: d2 + 1, cubre: (dias.find(o => o.d === d2) || {}).t, con: { id: Q.id, name: Q.name, tiene: "F", recibe: da === a ? ca : cb } });
+        return;
+      }
       imprimirTicket("i-" + p.id + "-" + q.id + "-" + di, { id: p.id, name: p.name, dia: di + 1, tipo: "turno", manual: true, t: Date.now(),
         ofrece: ca || "sin turno", quiere: cb || "sin turno",
         con: { id: q.id, name: q.name, tiene: cb || "sin turno", recibe: ca || "sin turno" } });
@@ -8105,7 +8174,7 @@
           if (esAnulado(d)) {
             if (String(d.id) !== yo && !(d.con && String(d.con.id) === yo)) return;
             out.push({ k: "n:" + k, tipo: "x", t: r.t || d.t || 0,
-              txt: "❌ " + escH(textoRechazo(d)) + " tu cambio " + (d.num ? "Nº " + d.num + " " : "") + "del " + fechaAviso(d.mes, d.dia) +
+              txt: "❌ " + escH(textoRechazo(d)) + " tu cambio " + (d.num ? "Nº " + d.num + " " : "") + "del " + fechaAviso(d.mes, d.dia) + (d.tipo === "franco" && d.dia2 ? " y el " + fechaAviso(d.mes, d.dia2) : "") +
                 (d.con ? " con <b>" + escH(String(d.id) === yo ? d.con.name : d.name) + "</b>" : "") + (d.mano ? ", que ya estaba en la programación oficial." : ", que estaba avalado.") +
                 (r.motivo ? " Motivo: " + escH(r.motivo) + "." : "") + " Volvés al turno que tenías antes." });
             return;
@@ -9134,12 +9203,29 @@
         a.estado = "acordado"; a.pasado = true; a.con = { id: String(par.id), name: nomDe(par.id), tiene: par.d || "", recibe: par.c || "" };
         a.ts[par.id] = Number(par.t) || 0;
         if (!x.adm) a.pasadoPor = String(x.n || "");
+        // Cambio de franco: lo que se publicó junto otro día entre los mismos dos, con el franco al revés, es parte del mismo cambio
+        const f = x.c === "F" && trabaja(par.c) ? [x, par] : par.c === "F" && trabaja(x.c) ? [par, x] : null;
+        if (f && Number(x.t) === Number(par.t)) {
+          const fb = docMesOficial(currentMes) || {}, en = (id, d) => {
+            const k = id + ":" + d, h = (fb.histCeldas || {})[k], pp = (fb.publicadoPor || {})[k], per = (fb.people || []).find(q => String(q.id) === String(id));
+            const l = Array.isArray(h) ? h : pp ? [Object.assign({ c: String(((per || {}).codes || [])[d] || "") }, pp)] : [];
+            return l.find(o => !o.a && Number(o.t) === Number(x.t));
+          };
+          const otros = [];
+          for (let d = 0; d < DAYS; d++) {
+            if (d === di) continue;
+            const u = en(f[0].id, d), v = en(f[1].id, d);
+            if (u && v && u.d === "F" && v.c === "F" && trabaja(u.c) && u.c === v.d) otros.push({ d, cubre: u.c });
+          }
+          if (otros.length === 1) Object.assign(a, { tipo: "franco", dia2: otros[0].d + 1, cubre: otros[0].cubre, id: String(f[0].id), name: nomDe(f[0].id), ofrece: f[0].d || "", quiere: "F",
+            con: { id: String(f[1].id), name: nomDe(f[1].id), tiene: "F", recibe: f[1].c || "" } });
+        }
       } else { a.estado = "autorizado"; a.por = { name: String(x.n || "") }; if (x.adm) a.por.adm = true; }
       return { k: "mano_" + a.mes + "_" + a.id + "_" + a.dia + "_" + t, a };
     }
     // ¿Esa publicación a mano ya se anuló? (sale como "anulado", no otra vez como publicada)
     function manoAnulada(id, di, t) {
-      return Object.values(pedidosDocs).some(a => a && a.mano && esAnulado(a) && a.mes === currentMes && Number(a.dia) === di + 1 && a.ts && Number(a.ts[id]) === Number(t));
+      return Object.values(pedidosDocs).some(a => a && a.mano && esAnulado(a) && a.mes === currentMes && (Number(a.dia) === di + 1 || (a.tipo === "franco" && Number(a.dia2) === di + 1)) && a.ts && Number(a.ts[id]) === Number(t));
     }
     // A qué turno vuelve cada casillero, mirando el doc oficial del mes (d). Si alguno se volvió a cambiar después, tira error:
     // anular este desharía también el cambio de después.
@@ -12261,11 +12347,18 @@
         }
         const ca = String((codesFor(a) || [])[di] || ""), cb = String((codesFor(b) || [])[di] || "");
         if (ca === cb) { showShareToast("Los dos tienen " + (ca || "nada") + " ese día: no hay nada que cambiar."); return; }
-        poner(a, di, ca, cb); poner(b, di, cb, ca);
+        cambiarDos(a, b, di);
         refreshAfterEdit();
-        if (!ofrecerPublicarInterc(a, b, di, ca, cb))
-          showShareToast("Día " + (di + 1) + ": " + people[a].name + " ahora " + (cb || "nada") + " · " + people[b].name + " ahora " + (ca || "nada"));
+        if (!ofrecerPublicarInterc(a, b, di, ca, cb)) {
+          const conF = deshacerFrancoInterc(a, b, di);
+          showShareToast("Día " + (di + 1) + ": " + people[a].name + " ahora " + (cb || "nada") + " · " + people[b].name + " ahora " + (ca || "nada") + (conF ? " · también volvió el franco que se había dado" : ""));
+        }
       }
+      function cambiarDos(a, b, di) {
+        const ca = String((codesFor(a) || [])[di] || ""), cb = String((codesFor(b) || [])[di] || "");
+        poner(a, di, ca, cb); poner(b, di, cb, ca);
+      }
+      cambiarEntreDos = cambiarDos;
       // Lo que mostraba la celda antes de cambiarla en este aparato: si el intercambio la deja igual a eso, no queda como cambio
       // (caso Itatí, 12/12: había publicado E en su fila; al intercambiar ida y vuelta quedaba "E" por publicar y pisaba lo oficial)
       const sinCambio = {};

@@ -737,7 +737,7 @@ function chequear(nombre, cond, detalle) {
       await wait(2500);
       const inv = await I1.evaluate(() => ({ leg: miLegajo, ext: soyExterno(), ve: veCambiosAjenos(),
         pregunta: document.getElementById("yoOverlay").classList.contains("open"), url: location.search }));
-      chequear("con el link queda habilitado sin elegir nombre", inv.leg === "inv-" + code && inv.ext && inv.ve && !inv.pregunta, inv);
+      chequear("con el link queda habilitado sin elegir nombre", inv.leg === "inv-" + code && inv.ext && inv.ve === !html.includes("function soloOficial") && !inv.pregunta, inv);
       chequear("el link se saca de la dirección", !/inv=/.test(inv.url), inv.url);
       await wait(1500);
       chequear("el invitado ve la programación protegida", await veDatos(I1));
@@ -2977,6 +2977,9 @@ function chequear(nombre, cond, detalle) {
 
     // El que ya había cargado el cambio en su fila: "fue confirmado", y el doble clic solo en la D (31/12)
     await require("./adelantado")(chequear);
+
+    // Los invitados sin legajo ven solo lo oficial (31/12)
+    if (html.includes("function soloOficial")) await require("./invitado")(chequear);
 
     console.log("");
     chequear("sin errores de JavaScript en las páginas", !errores.length, errores);

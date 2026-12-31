@@ -4570,6 +4570,8 @@
       divLeg = String(miLegajo);
       divUnsub = fbDb.collection(DIV_COLLECTION).doc(divLeg).onSnapshot(d => {
         divisionDoc = d.exists ? d.data() : null;
+        // Un invitado ve más o menos según sea o no de la División (soloOficial): se rehace lo que muestra
+        if (esInvitado(miLegajo)) { try { rebuildPedidos(); resetPeopleFromOfficial(); refreshAfterEdit(); } catch (e) { console.warn(e); } }
         setDivisionUI();
         if (!divisionDoc) soltarEditsAjenos(); else revisarSinPublicar();
         try { revisarPush(); } catch (e) { console.warn(e); }
@@ -6922,7 +6924,7 @@
         ? Object.values(pedidosDocs).filter(d => d && d.mes === currentMes && d.estado === "acordado" && d.con && (!d.pasado || !acuerdoEnOficial(d))).length : 0;
       if (nSinResolver) bpA.dataset.acu = nSinResolver; else delete bpA.dataset.acu;
       bpA.title = nSinResolver ? nSinResolver + (nSinResolver === 1 ? " cambio acordado sin resolver" : " cambios acordados sin resolver") : "Pedidos de cambio de turno";
-      document.getElementById("pedidosLabel").textContent = !veCambiosAjenos()
+      document.getElementById("pedidosLabel").textContent = soloOficial() ? externoDe(miLegajo).name : !veCambiosAjenos()
         ? "Elegí quién sos para ver los pedidos"
         : n + (n === 1 ? " pedido" : " pedidos") + (me ? " · " + me.p.name : soyExterno() ? " · " + externoDe(miLegajo).name : "");
       const btnYo = document.getElementById("btnYo");
@@ -7108,7 +7110,8 @@
       if (!box || di == null) return;
       const me = miPersona();
       if (!veCambiosAjenos()) {
-        box.innerHTML = '<div class="bd-vacio">Elegí quién sos para ver las propuestas de cambio.</div>';
+        box.innerHTML = '<div class="bd-vacio">' + (soloOficial() ? "Los pedidos de cambio son solo para los jefes. En la grilla ves la programación oficial."
+          : "Elegí quién sos para ver las propuestas de cambio.") + "</div>";
         return;
       }
       let html = '<div class="bd-top"><span class="bd-fecha">' + escH(DAY_LABELS[di].split(" ")[0]) + " " + (di + 1) + "/" + MES.m + "</span>" +
@@ -7436,7 +7439,7 @@
       if (!p) return;
       // División en etapa 1: ve los pedidos (solo mirar: sin autorizar ni responder)
       const soloVer = divSinCambios();
-      if (!veCambiosAjenos()) { openYo(); return; }
+      if (!veCambiosAjenos()) { if (!soloOficial()) openYo(); return; }
       const diTocado = di;
       if (!pedidoDe(p.id, di) && refDia(pi, di) != null) di = refDia(pi, di);
       const recienAbierto = !(pedidoOverlay.classList.contains("open") && pedPi === pi && pedDi === di);
@@ -8592,11 +8595,15 @@
     // ve la programación oficial y solo lo que él cambió en su celular. El admin ve todo.
     function veCambiosAjenos() {
       try { if (currentUser === "ADMIN") return true; } catch (e) {}
-      try { return !!miLegajo; } catch (e) { return false; }
+      try { return !!miLegajo && !soloOficial(); } catch (e) { return false; }
     }
+    // Los invitados sin legajo (ej. Caja Central) ven solo lo oficial: la inicial más lo que avaló la División o el admin
+    // (a pedido de Guillermo, 31/12). Ni lo que cada uno cargó en su fila, ni los acordados sin avalar, ni los pedidos.
+    // Un invitado que es de la División sigue como la División.
+    function soloOficial() { return currentUser !== "ADMIN" && esInvitado(miLegajo) && !soyDivision(); }
     // Pone arriba de la oficial lo que publicó cada uno en su fila
     function aplicarPropios() {
-      if (!veCambiosAjenos()) return;
+      if (!veCambiosAjenos()) { ACU_CELDAS = {}; return; }
       const tAcu = aplicarAcuerdosATodos();
       people.forEach(p => {
         const d = propDe(currentMes, p.id);

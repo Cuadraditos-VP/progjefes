@@ -2841,7 +2841,7 @@
     }
     function markClass(pi, di) {
       const m = cellMark(pi, di);
-      return m === "own" ? "edited" : (m === "pub" ? "changed" : (m === "cj" ? "cjchanged" : (m === "cjp" || m === "dprop" ? "cjpropio" : (m === "dacu" ? "dacordado" : (m === "daval" ? "davalado" : (m === "dped" ? "dpedido" : (m === "ofi" ? "oficial" : "")))))));
+      return m === "own" ? "edited" : (m === "pub" ? "changed" : (m === "cj" ? "cjchanged" : (m === "cjp" ? "cjpropio" : (m === "dacu" ? "dacordado" : (m === "daval" ? "davalado" : (m === "dped" ? "dpedido" : (m === "ofi" ? "oficial" : "")))))));
     }
     function cellWasEdited(pi, fromDi, toDi) {
       if (viewMode !== "actual") return false;
@@ -4082,7 +4082,7 @@
           codigos: Array.isArray(prev.codigos) && prev.codigos.length ? prev.codigos : ALL_SHIFT_CODES.slice(),
           colores: prev.colores || Object.assign({}, colorMap),
           changedAt,
-          publicadoPor: publicadoPorAdmin(prev, [key]),
+          publicadoPor: publicadoPorAdmin(prev, [key], tp.codes),
           people: people.map((x, i) => ({ id: x.id, name: x.name, codes: tp.codes[i] })),
           inicial: people.map((x, i) => ({ id: x.id, name: x.name, codes: (INITIAL_CODES[i] || x.codes).slice() }))
         });
@@ -4227,7 +4227,7 @@
         codigos: ALL_SHIFT_CODES.slice(),
         colores: Object.assign({}, colorMap),
         changedAt: Object.assign({}, (loadFbCache(currentMes) || {}).changedAt || {}),
-        publicadoPor: publicadoPorAdmin(loadFbCache(currentMes), tp.cambiados),
+        publicadoPor: publicadoPorAdmin(loadFbCache(currentMes), tp.cambiados, tp.codes),
         people: people.map((p, i) => ({ id: p.id, name: p.name, codes: tp.codes[i] })),
         inicial: people.map((p, i) => ({ id: p.id, name: p.name, codes: (INITIAL_CODES[i] || p.codes).slice() }))
       };
@@ -5227,12 +5227,19 @@
     // Lo que el admin ya tenía anotado de quién publicó cada celda, sin las que publica ahora
     // Lo que publica el admin también queda anotado (adm: 1), para verlo en verde aunque vuelva a lo de la inicial (3/12).
     // Al empleado le llega "Cambiaron tu turno…", sin decir quién (a pedido de Guillermo, 30/12; antes no le llegaba nada).
-    function publicadoPorAdmin(prev, keys) {
+    // ¿El dueño ya se había adelantado y tenía cargado ese mismo turno en su fila? (queda ya: 1 y le llega "fue confirmado"; a pedido de Guillermo, 31/12)
+    function yaLoTenia(id, di, code, antes) {
+      const pub = propCode(currentMes, String(id), di);
+      return pub != null && normCode(pub) === normCode(code || "") && normCode(antes || "") !== normCode(code || "");
+    }
+    function publicadoPorAdmin(prev, keys, codes) {
       const pp = Object.assign({}, (prev && prev.publicadoPor) || {});
       const t = Date.now();
       (keys || []).forEach(k => { 
         const cut = k.lastIndexOf(":"), pi = people.findIndex(p => String(p.id) === k.slice(0, cut));
         pp[k] = { n: "admin", t, adm: 1, d: pi < 0 ? "" : String((ORIGINAL_CODES[pi] || [])[Number(k.slice(cut + 1))] || "") };   // d = el de antes
+        const di = Number(k.slice(cut + 1));
+        if (codes && pi >= 0 && yaLoTenia(k.slice(0, cut), di, (codes[pi] || [])[di], pp[k].d)) pp[k].ya = 1;
       });
       return pp;
     }
@@ -5260,7 +5267,7 @@
           p.codes[c.di] = c.code || "";
           const k = c.id + ":" + c.di;
           changedAt[k] = version;
-          publicadoPor[k] = Object.assign({}, por, { d: antes });   // d = el turno de antes (para poder anularlo)
+          publicadoPor[k] = Object.assign({}, por, { d: antes }, yaLoTenia(c.id, c.di, c.code, antes) ? { ya: 1 } : {});   // d = el turno de antes (para poder anularlo)
         });
         tx.update(ref, { people: ppl, changedAt, publicadoPor, version });
         if (extra) extra(tx);
@@ -5276,7 +5283,7 @@
       const pub = propCode(currentMes, p.id, di);
       if (pub == null || normCode(pub) === normCode((ORIGINAL_CODES[pi] || [])[di] || "")) return null;
       const m = cellMark(pi, di);
-      if (m !== "pub" && m !== "dprop") return null;
+      if (m !== "pub") return null;
       if (normCode((codesFor(pi) || [])[di] || "") !== normCode(pub)) return null;
       return pub;
     }
@@ -8283,6 +8290,12 @@
           const di = Number(key.slice(cut + 1));
           const per = fb.people.find(q => String(q.id) === yo);
           const c = per && Array.isArray(per.codes) ? String(per.codes[di] || "") : "";
+          // Ya lo había cargado así en su fila: solo se le confirma, sin decir quién fue (a pedido de Guillermo, 31/12)
+          if (x.ya) {
+            out.push({ k: "ya:" + mes + ":" + key + ":" + (x.t || 0), tipo: "z", t: x.t || 0,
+              txt: "✅ Tu cambio del " + fechaAviso(mes, di + 1) + " fue confirmado" + (c ? ": tenés <b>" + escH(c) + "</b>" : "") + "." });
+            return;
+          }
           if (x.adm) {
             // Lo cambió el admin (a pedido de Guillermo, 30/12): no se dice quién fue. Si ya le llega otro aviso por lo mismo, no se repite
             const ds = ((propDocs[mes + "_" + yo] || {}).descartados || {})["d" + di];
@@ -9013,7 +9026,7 @@
     // oficiales, caso Rojas en cajeros.)
     const D_OCULTAR_VIEJO = {};
     function marcasCerrados() {
-      const marcas = {}, keys = {}, tPed = {};
+      const marcas = {}, keys = {};
       const codes = people.map((p, pi) => (INITIAL_CODES[pi] || p.codes || []).slice());
       const pos = {};
       people.forEach((p, pi) => { if (p && p.id != null) pos[String(p.id)] = pi; });
@@ -9053,25 +9066,9 @@
         const key = pi + ":" + c.di;
         codes[pi][c.di] = c.code;
         marcas[key] = c.m;
-        if (c.k) { (keys[key] = keys[key] || []).push(c.k); tPed[key] = c.t; }
+        if (c.k) (keys[key] = keys[key] || []).push(c.k);
       });
-      // Etapa 2 en adelante (y el admin): lo que cada uno publicó en SU fila (propios), con esquinita azul,
-      // igual que lo ven todos en la A: manda sobre lo oficial; sobre un cambio del banco, solo si lo publicó después.
-      if (!divSinCambios()) people.forEach((p, pi) => {
-        const d = p && p.id != null ? propDe(currentMes, p.id) : null;
-        if (!d || !d.edits) return;
-        Object.keys(d.edits).forEach(k => {
-          const di = Number(k.slice(1));
-          if (!(di >= 0 && di < DAYS)) return;
-          const key = pi + ":" + di;
-          const code = String(d.edits[k] || "").trim().toUpperCase();
-          if (code === (codes[pi][di] || "")) return;
-          const t = Number((d.t || {})[k]) || Number(d.updated) || 0;
-          if (tPed[key] && t < tPed[key]) return;
-          codes[pi][di] = code;
-          marcas[key] = "dprop";
-        });
-      });
+      // Lo que cada uno publicó en SU fila (propios) no se ve en D mientras no pase a lo oficial (a pedido de Guillermo, 31/12: igual que cajeros)
       // Los pedidos del banco sin acordar ya no llevan esquinita: se ven con la rayita gris (propClase)
       Object.keys(editsMap).forEach(key => {
         const [pi, di] = key.split(":").map(Number);
@@ -12426,6 +12423,9 @@
           showShareToast("Solo podés cambiar tu fila. Para cambiar con un compañero, tocá su turno y pedile el cambio.");
           return;
         }
+        // Solo en la D (a pedido de Guillermo, 31/12): en la A se ve lo que cada uno cargó en su fila y, si los dos se habían
+        // adelantado, el doble clic lo daba vuelta y les descartaba el cambio
+        if (viewMode !== "division") { showShareToast("Los cambios con doble clic se hacen en la vista D."); return; }
         if (!puedeEditar(a, di) || !puedeEditar(b, di)) return;
         if (typeof puedeAutorizar === "function" && puedeAutorizar() && !divSinCambios() &&
             (acuerdosPendientesEn(a, di).length || acuerdosPendientesEn(b, di).length)) {

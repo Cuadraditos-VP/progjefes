@@ -5226,7 +5226,7 @@
 
     // Lo que el admin ya tenía anotado de quién publicó cada celda, sin las que publica ahora
     // Lo que publica el admin también queda anotado (adm: 1), para verlo en verde aunque vuelva a lo de la inicial (3/12).
-    // Al empleado no le llega aviso por esto (a pedido de Guillermo).
+    // Al empleado le llega "Cambiaron tu turno…", sin decir quién (a pedido de Guillermo, 30/12; antes no le llegaba nada).
     function publicadoPorAdmin(prev, keys) {
       const pp = Object.assign({}, (prev && prev.publicadoPor) || {});
       const t = Date.now();
@@ -6039,7 +6039,7 @@
         else { tipo = a.num ? "Nº " + a.num : "Acordado"; por = a.pasado ? (a.pasadoPor || soloAdm("Administrador"))
           // Se avala desde acá mismo (a pedido de Guillermo, 22/12)
           : '<span style="color:#be185d;font-weight:700">falta avalar</span>' + (a.estado === "acordado" && puedeAutorizar() ? ' <button type="button" class="ped-act cd-avalar" data-k="' + escHtmlIni(pk) + '" style="margin-left:6px">Avalar</button>' : ""); }
-        if (a.estado === "rechazado") { const r = a.rechazo || {}; tipo += ' <span style="color:#b91c1c;font-weight:700">rechazado</span>'; por = r.adm ? "Administrador" : (r.por || "División"); }
+        if (a.estado === "rechazado") { const r = a.rechazo || {}; tipo += ' <span style="color:#b91c1c;font-weight:700">rechazado</span>'; por = r.adm ? soloAdm("Administrador") : (r.por || "División"); }
         filas.push({ t: Number(a.estado === "rechazado" && a.rechazo && a.rechazo.t) || Number(a.t) || 0, tipo, partes, por });
       });
       // Lo publicado a mano (y los intercambios con doble clic, de a dos)
@@ -6078,7 +6078,7 @@
         f.partes.join("") +
         // quién lo publicó: a la derecha, a media altura del grupo (a pedido de Guillermo, 15/12)
         '<span class="cd-por" style="grid-column:3;grid-row:1 / span ' + f.partes.length + ';align-self:center;font-size:12px;color:#64748b;white-space:nowrap;padding-left:10px;text-align:right">' +
-        (/rechazado/.test(f.tipo) ? '<span style="color:#b91c1c;font-weight:700">rechazado</span> · ' : "") + f.por + "</span>" +
+        (/rechazado/.test(f.tipo) ? '<span style="color:#b91c1c;font-weight:700">rechazado</span>' + (f.por ? " · " : "") : "") + f.por + "</span>" +
         "</div></div>").join("")
         : '<p style="color:#64748b;margin:6px 0">Ese día no hubo cambios de turno.</p>';
       document.getElementById("cambiosDiaOverlay").classList.add("open");
@@ -8043,6 +8043,7 @@
     }
     // Doc oficial del mes (turnos, changedAt, publicadoPor)
     function docMesOficial(m) { return loadFbCache(m) || MES_DATA[m]; }
+    const AVISO_ADM_MANO_DESDE = Date.UTC(2026, 11, 30, 19, 20);   // avisos de lo que cambia a mano el admin: desde el 30/12/2026
     const AVISO_DIV_MANO_DESDE = new Date(2026, 11, 3).getTime();   // avisos de "la División cambió tu turno": desde el 3/12/2026
     // publicadoPor del mes que se está mirando (se guarda un momento: cellMark lo pide por cada celda)
     let ppMemo = { mes: null, t: 0, pp: {} };
@@ -8082,7 +8083,7 @@
           if (!d.con || (String(d.id) !== yo && String(d.con.id) !== yo)) return;
           const r = d.rechazo || {};
           out.push({ k: "n:" + k, tipo: "x", t: r.t || d.t || 0,
-            txt: "❌ " + escH(textoRechazo(d)) + " rechazó tu cambio del " + fechaAviso(d.mes, d.dia) + " con <b>" + escH(String(d.id) === yo ? d.con.name : d.name) +
+            txt: "❌ " + escH(textoRechazo(d)) + " tu cambio del " + fechaAviso(d.mes, d.dia) + " con <b>" + escH(String(d.id) === yo ? d.con.name : d.name) +
               "</b>." + (r.motivo ? " Motivo: " + escH(r.motivo) + "." : "") + " Volvés a tu turno oficial." });
           return;
         }
@@ -8091,7 +8092,7 @@
           if (String(d.id) === yo) out.push({ k: "z:" + k, tipo: "z", t: d.t || 0,
             txt: "✅ <b>" + escH(textoAutorizado(d)) + "</b>: tu " + (d.palabra ? "cambio de palabra" : "pedido") + " del " + f + (d.tipo === "franco"
               ? ". Ese día tenés franco y el " + d.dia2 + " trabajás " + escH(d.cubre) + "."
-              : ". Pasás a " + escH(d.quiere) + ".") + " Ya está en la programación oficial." });
+              : ". Pasás a " + escH(d.quiere) + ".") + (d.por && d.por.adm ? "" : " Ya está en la programación oficial.") });   // si fue el admin, no lo dice (a pedido de Guillermo, 30/12)
           else if (Array.isArray(d.descartados) && d.descartados.map(String).indexOf(yo) >= 0)
             out.push({ k: "o:" + k, tipo: "o", t: d.t || 0, txt: "El pedido de <b>" + escH(d.name) + "</b> del " + f + " lo resolvió la División (ya no hace falta tu cambio)." });
           return;
@@ -8133,7 +8134,7 @@
         if (d.palabra) {
           if (soyPide || soyCon) out.push({ k: "p:" + k, tipo: "p", t: d.t || 0,
             txt: "✅ " + (d.pasadoPor ? escH(laDivision(d.pasadoPor)) + " cargó tu" : "Tu") + " cambio de palabra del " + f +
-              " con <b>" + escH(soyPide ? d.con.name : d.name) + "</b>" + (d.pasadoPor ? "" : " fue avalado") + ": pasás a " + escH(soyPide ? d.quiere : d.con.recibe) + ". Ya está en la programación oficial." });
+              " con <b>" + escH(soyPide ? d.con.name : d.name) + "</b>" + (d.pasadoPor ? "" : " fue avalado") + ": pasás a " + escH(soyPide ? d.quiere : d.con.recibe) + "." + (d.pasadoPor ? " Ya está en la programación oficial." : "") });
           return;
         }
         if (d.dirigido && soyPide) out.push({ k: "c:" + k, tipo: "c", t: d.t || 0,
@@ -8166,7 +8167,7 @@
           const ds = d.descartados[dk] || {}, di = Number(dk.slice(1));
           const ofi = p ? ((p.codes || [])[di] || "") : "";
           out.push({ k: "x:" + k + ":" + dk + ":" + (ds.t || 0), tipo: "x", t: ds.t || 0,
-            txt: (ds.por ? escH(laDivision(ds.por)) : "El admin") + " descartó tu cambio del " + fechaAviso(d.mes, di + 1) + " (" + (ds.c || "vacío") + "). Vuelve a " + (ofi || "vacío") + "." });
+            txt: (ds.por ? escH(laDivision(ds.por)) + " descartó" : "Se descartó") + " tu cambio del " + fechaAviso(d.mes, di + 1) + " (" + (ds.c || "vacío") + "). Vuelve a " + (ofi || "vacío") + "." });
         });
       });
       // La División cambió a mano un turno de su fila y lo publicó (a pedido de Guillermo, 3/12; solo de ahí en adelante)
@@ -8175,12 +8176,21 @@
         if (!pp || !Array.isArray(fb.people)) return;
         Object.keys(pp).forEach(key => {
           const x = pp[key] || {};
-          if (x.adm || x.a || !x.n || (Number(x.t) || 0) < AVISO_DIV_MANO_DESDE) return;
+          if (x.a || !x.n || (Number(x.t) || 0) < (x.adm ? AVISO_ADM_MANO_DESDE : AVISO_DIV_MANO_DESDE)) return;
           const cut = key.lastIndexOf(":");
           if (key.slice(0, cut) !== yo) return;
           const di = Number(key.slice(cut + 1));
           const per = fb.people.find(q => String(q.id) === yo);
           const c = per && Array.isArray(per.codes) ? String(per.codes[di] || "") : "";
+          if (x.adm) {
+            // Lo cambió el admin (a pedido de Guillermo, 30/12): no se dice quién fue. Si ya le llega otro aviso por lo mismo, no se repite
+            const ds = ((propDocs[mes + "_" + yo] || {}).descartados || {})["d" + di];
+            if (ds && Math.abs((ds.t || 0) - (x.t || 0)) < 2 * 60000) return;
+            if (pedQuitados().some(q => q.mes === mes && Number(q.dia) === di + 1 && (q.t || 0) >= (x.t || 0) && String(q.ahora || "") === c)) return;
+            out.push({ k: "am:" + mes + ":" + key + ":" + (x.t || 0), tipo: "z", t: x.t || 0,
+              txt: "✅ Cambiaron tu turno del " + fechaAviso(mes, di + 1) + ": ahora " + (c ? "tenés <b>" + escH(c) + "</b>" : "ese día quedó vacío") + "." });
+            return;
+          }
           out.push({ k: "dm:" + mes + ":" + key + ":" + (x.t || 0), tipo: "z", t: x.t || 0,
             txt: "✅ " + escH(laDivision(x.n)) + " cambió tu turno del " + fechaAviso(mes, di + 1) + ": ahora " +
               (c ? "tenés <b>" + escH(c) + "</b>" : "ese día quedó vacío") + ". Ya está en la programación oficial." });
@@ -9059,7 +9069,8 @@
     function textoRechazo(a) {
       const r = a && a.rechazo || {};
       // Solo el admin ve quién de la División lo rechazó (a pedido de Guillermo)
-      return r.adm ? "El administrador" : laDivision(r.por);
+      // Si fue el admin, no se dice quién (a pedido de Guillermo, 30/12)
+      return r.adm ? "Se rechazó" : laDivision(r.por) + " rechazó";
     }
     function rechazarAcuerdo(k, a) {
       if (!puedeAutorizar() || !a || a.estado !== "acordado" || a.pasado || !a.con) return;
@@ -9258,7 +9269,7 @@
           (a.pasadoPor ? '<div style="font-size:0.72rem;color:#5b21b6">' + (a.palabra ? "De palabra · lo cargó " : "Lo pasó a lo oficial ") + (nomDivVisible(a.pasadoPor) ? escH(a.pasadoPor) + ' (División)' : 'la División') + '</div>'
             : a.palabra ? '<div style="font-size:0.72rem;color:#5b21b6">De palabra' + soloAdm(' · lo cargó el admin') + '</div>' : '') +
           noOficialesDeAcuerdo(a).map(x => '<div class="ped-note warn acu-nooficial" style="margin-top:4px">⚠ ' + escH(textoNoOficial(x)) + '</div>').join("") +
-          (a.estado === "rechazado" ? '<div style="font-size:0.75rem;color:#b91c1c;font-weight:700">❌ Rechazado por ' + escH(a.rechazo && a.rechazo.adm ? "el admin" : (nomDivVisible(a.rechazo && a.rechazo.por) || "la División")) +
+          (a.estado === "rechazado" ? '<div style="font-size:0.75rem;color:#b91c1c;font-weight:700">❌ Rechazado' + escH(a.rechazo && a.rechazo.adm ? (currentUser === "ADMIN" ? " por el admin" : "") : " por " + (nomDivVisible(a.rechazo && a.rechazo.por) || "la División")) +
             (a.rechazo && a.rechazo.motivo ? ' · ' + escH(a.rechazo.motivo) : '') + '</div>' : '');
         if (a.estado === "rechazado") {
           if (currentUser === "ADMIN") {

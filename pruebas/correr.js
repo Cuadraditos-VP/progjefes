@@ -821,7 +821,29 @@ function chequear(nombre, cond, detalle) {
       chequear("queda publicado en Firebase", pub && pub.people[s.b].codes[d3] === nuevo, pub && pub.people[s.b].codes[d3]);
       chequear("C lo ve", (await C.evaluate(([s, d3]) => people[s.b].codes[d3], [s, d3])) === nuevo);
       chequear("C lo ve en verde en la fila de B (lo publicó el admin)", (await C.evaluate(([s, d3]) => cellMark(s.b, d3), [s, d3])) === "ofi");
-      chequear("a B no le llega aviso por lo que publicó el admin", !(await B.evaluate(() => calcAvisos().some(a => /cambió tu turno/.test(a.txt)))));
+      const avAdm = await B.evaluate(() => calcAvisos().filter(a => /ambi(ó|aron) tu turno/.test(a.txt)).map(a => a.txt).join(" | "));
+      chequear("a B le llega que le cambiaron el turno, sin decir quién fue", /^✅ Cambiaron tu turno del [^|]*$/.test(avAdm) && avAdm.includes(">" + nuevo + "<") && !/admin|programación oficial/i.test(avAdm), avAdm);
+      const avTx = await B.evaluate(s => {
+        const base = { mes: s.mes, dia: 20, t: Date.now(), id: miLegajo, name: "YO", ofrece: "T", quiere: "N", palabra: true };
+        const con = { id: "0", name: "OTRO", tiene: "N", recibe: "T" };
+        const ver = d => { pedidosDocs.zzPrueba = Object.assign({}, base, d); const a = calcAvisos().filter(x => /:zzPrueba$/.test(x.k)).map(x => x.txt).join(" | "); delete pedidosDocs.zzPrueba; return a; };
+        return { autAdm: ver({ estado: "autorizado", palabra: false, por: { name: "x", adm: true } }), autDiv: ver({ estado: "autorizado", palabra: false, por: { name: "x" } }),
+          recAdm: ver({ estado: "rechazado", con, rechazo: { motivo: "zz", por: "x", adm: true, t: 1 } }), recDiv: ver({ estado: "rechazado", con, rechazo: { motivo: "zz", por: "x", t: 1 } }),
+          palAdm: ver({ estado: "acordado", con, pasado: true }), palDiv: ver({ estado: "acordado", con, pasado: true, pasadoPor: "x" }) };
+      }, s);
+      chequear("si el admin rechaza un cambio, el aviso no dice que fue él (y sí el motivo)",
+        /^❌ Se rechazó tu cambio del .*Motivo: zz/.test(avTx.recAdm) && !/admin/i.test(avTx.recAdm) && /^❌ La División rechazó tu cambio del /.test(avTx.recDiv), avTx);
+      const avDs = await B.evaluate(s => {
+        const k = s.mes + "_" + miLegajo, antes = propDocs[k];
+        const ver = por => { propDocs[k] = { mes: s.mes, id: miLegajo, edits: {}, t: {}, descartados: { d19: Object.assign({ c: "T", t: Date.now() }, por) } };
+          return calcAvisos().filter(a => /descartó/.test(a.txt)).map(a => a.txt).join(" | "); };
+        const r = { adm: ver({}), div: ver({ por: "x" }) };
+        if (antes) propDocs[k] = antes; else delete propDocs[k];
+        return r;
+      }, s);
+      chequear("si el admin descarta un cambio, el aviso no dice que fue él", /^Se descartó tu cambio del /.test(avDs.adm) && !/admin/i.test(avDs.adm) && /^La División descartó tu cambio del /.test(avDs.div), avDs);
+      chequear("lo que avala el admin no dice \"Ya está en la programación oficial\" (lo de la División sí)",
+        /Pasás a N\.$/.test(avTx.autAdm) && /pasás a N\.$/.test(avTx.palAdm) && /programación oficial\.$/.test(avTx.autDiv) && /programación oficial\.$/.test(avTx.palDiv), avTx);
       // El admin lo vuelve a lo de la inicial: sigue en verde para todos
       await AD.evaluate(([s, d3]) => { openShiftPicker(s.b, d3); applyShift((INITIAL_CODES[s.b] || [])[d3] || ""); document.getElementById("closeShift").click();
         document.getElementById("btnPublish").click(); }, [s, d3]);

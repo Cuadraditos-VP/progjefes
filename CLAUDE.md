@@ -317,6 +317,10 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   pasado) y "Ninguno". Elegir un día lo cambia en el momento (`elegirFrancoInterc`), y ⬆ Publicar no sale sin elegir. Se publican los dos días juntos, el 🖨 Ticket lleva
   los dos, y otro doble clic para deshacer vuelve también el franco (`deshacerFrancoInterc`, si no se publicó ni se recargó). "Anular" reconoce los dos días por la misma
   hora de publicación y los turnos al revés, y anula los dos (`pedidoDeMano` con `tipo: "franco"`).
+  **Tu cambio fue confirmado** (a pedido de Guillermo, 31/12): si el dueño se había adelantado y ya tenía cargado en su fila ese mismo turno, al publicarlo el admin o la
+  División queda `ya: 1` en `publicadoPor` (`yaLoTenia`) y le llega "✅ Tu cambio del N fue confirmado: tenés X" en lugar de "Cambiaron tu turno".
+  **Doble clic solo en la D** (a pedido de Guillermo, 31/12): en la A se ve lo que cada uno cargó en su fila y, si los dos se habían adelantado, el doble clic lo daba vuelta
+  y descartaba lo de los dos (caso Ventriglia). En la A sale un cartelito que manda a la D. Acá la D también muestra lo que cargó cada uno: si se adelantaron, vale su turno oficial (`valorInterc`).
 - **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).
   **"Ver mes"** solo en el celular: en la PC (≥760px con mouse) no se ve y del día se sale con Escape.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"

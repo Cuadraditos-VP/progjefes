@@ -2857,19 +2857,20 @@ function chequear(nombre, cond, detalle) {
       await F.setViewportSize({ width: 1400, height: 800 }); await wait(800);
       // (al admin se le abren solas las Novedades por lo de las pruebas anteriores: se cierran, como haría él)
       await F.evaluate(() => document.querySelectorAll(".palette-overlay.open").forEach(o => o.classList.remove("open")));
+      await F.evaluate(() => { viewMode = "division"; rebuildDMarks(); refreshAfterEdit(); });   // el doble clic es solo en la D
       const [na, nb] = await F.evaluate(() => [people[0].name, people[people.length - 1].name]);
       await F.fill("#filtroNom1", na); await wait(200); await F.keyboard.press("Enter"); await wait(200);
       await F.fill("#filtroNom2", nb); await wait(200); await F.keyboard.press("Enter"); await wait(500);
       const vis = await F.evaluate(() => [...document.querySelectorAll("#scheduleWrap tbody tr, #groupCards tbody tr")].filter(t => t.offsetParent)
         .map(t => ({ pi: t.dataset.pi, tb: t.parentElement })));
       chequear("con dos nombres la grilla muestra solo esas dos filas, juntas", vis.length === 2 && vis[0].pi === "0", vis.map(v => v.pi));
-      const di = await F.evaluate(() => { const a = people[0].codes, b = people[people.length - 1].codes;
+      const di = await F.evaluate(() => { const a = codesFor(0), b = codesFor(people.length - 1);
         for (let d = 0; d < a.length; d++) if (a[d] && b[d] && a[d] !== b[d] && puedeEditar(0, d) && puedeEditar(people.length - 1, d)) return d; return -1; });
       if (di >= 0) {
-        const antes = await F.evaluate(d => [people[0].codes[d], people[people.length - 1].codes[d]], di);
+        const antes = await F.evaluate(d => [codesFor(0)[d], codesFor(people.length - 1)[d]], di);
         await F.evaluate(d => { const td = document.querySelector(':is(#scheduleWrap, #groupCards) td[data-pi="0"][data-di="' + d + '"]');
           for (let i = 0; i < 2; i++) td.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); }, di); await wait(700);
-        const ab = await F.evaluate(d => ({ c: [people[0].codes[d], people[people.length - 1].codes[d]],
+        const ab = await F.evaluate(d => ({ c: [codesFor(0)[d], codesFor(people.length - 1)[d]],
           ven: document.getElementById("intercOverlay") ? document.getElementById("intercOverlay").classList.contains("open") : null }), di);
         chequear("doble clic intercambia los turnos de ese día entre los dos", ab.c[0] === antes[1] && ab.c[1] === antes[0], { antes, ab });
         if (ab.ven !== null) {
@@ -2975,6 +2976,9 @@ function chequear(nombre, cond, detalle) {
 
     // Pedirle un franco a un compañero: hay que darle uno a cambio (30/12)
     await require("./franco")(chequear);
+
+    // El que ya había cargado el cambio en su fila: "fue confirmado", y el doble clic solo en la D (31/12)
+    await require("./adelantado")(chequear);
 
     console.log("");
     chequear("sin errores de JavaScript en las páginas", !errores.length, errores);

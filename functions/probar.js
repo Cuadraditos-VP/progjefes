@@ -39,6 +39,12 @@ ok("anulado: les avisa a los dos", r.length === 2 && r.every(x => x.title === "C
 ok("lo ya anulado no avisa de nuevo", A.alCambiar("a", anu, Object.assign({}, anu, { num: 8 })).length === 0);
 r = A.alCambiar("mano_1", null, Object.assign({}, anu, { mano: 1, num: undefined }));
 ok("anulado de lo hecho a mano: les avisa a los dos", r.length === 2 && r[0].title === "Cambio anulado", r);
+// Lo avalado antes de subir los avisos (una sola vez)
+const mesOf = (t, a) => ({ publicadoPor: { "100:4": { n: "x", t, a } } });
+ok("avalado hace poco: les avisa a los dos", A.avaladoDesde("a", con({ pasado: true }), mesOf(500, 2), 400).length === 2);
+ok("avalado antes de esa hora: no", A.avaladoDesde("a", con({ pasado: true }), mesOf(300, 2), 400).length === 0);
+ok("sin avalar, anulado o cambiado después a mano: no", A.avaladoDesde("a", acu, mesOf(500, 2), 400).length === 0 &&
+  A.avaladoDesde("a", anu, mesOf(500, 2), 400).length === 0 && A.avaladoDesde("a", con({ pasado: true }), mesOf(500), 400).length === 0);
 ok("el numerador no avisa", A.alCambiar("numerador", null, { n: 3 }).length === 0);
 const H = 3600000, dia0 = Date.UTC(2026, 11, 5, 3);
 ok("47 h antes: recordatorio de 48 h a los dos", (x => x && x.h === 48 && x.avisos.length === 2)(A.recordatorio(acu, dia0 - 47 * H)));

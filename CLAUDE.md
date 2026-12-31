@@ -213,6 +213,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   Se sube con `bash functions/subir.sh` en Cloud Shell (pone la región de la base en `functions/region.json`). Reglas: `REGLAS-FIREBASE-AVISOS.md`.
   **También suena al avalar, rechazar o anular** (a pedido de Guillermo, 31/12): a los dos (o a uno, si se autorizó sin contraparte), con el turno en que queda o el motivo,
   sin decir quién fue (punto 4 de `alCambiar`). Los cambios de palabra, al cargarlos, no.
+  Por única vez, `avisarAvalados` (en `functions/index.js`, corre con el recordatorio de cada hora) avisa lo avalado desde 6 h antes del 31/12 a las 0:35 (`AVALADOS_DESDE`);
+  la marca `<pedido>_av` en `push_enviados_*` evita avisar dos veces el mismo aval. Después del 4/1 se puede borrar.
   Si se cambia un texto de Novedades de esos avisos, cambiarlo también en `functions/avisos.js` y volver a subir.
   **Numerito en el ícono de la app** (a pedido de Guillermo, 19/12): las novedades sin ver (el globito rojo de Cambios) van al ícono con
   `navigator.setAppBadge` (en iPhone, número con la app instalada y avisos permitidos; en Android, según el celular, un puntito). La app lo pone

@@ -77,6 +77,14 @@ module.exports = function avisos(cfg) {
       { leg: d.con.id, title: "Falta avalar tu cambio", body: txt(d.name) }
     ] };
   }
+  // Lo que se avaló desde "desde" (ms), para avisar lo de antes de subir estos avisos. mes = doc oficial (ahí está cuándo se avaló)
+  function avaladoDesde(docId, d, mes, desde) {
+    if (!d || d.palabra || !(d.estado === "autorizado" || (d.estado === "acordado" && d.pasado))) return [];
+    const x = ((mes && mes.publicadoPor) || {})[d.id + ":" + (Number(d.dia) - 1)];
+    // a: 1 = autorizó, 2 = avaló un acuerdo. Si después se publicó otra cosa en ese casillero, ya no corresponde
+    if (!x || (Number(x.a) !== 1 && Number(x.a) !== 2) || !(Number(x.t) >= desde)) return [];
+    return alCambiar(docId, d.estado === "acordado" ? Object.assign({}, d, { pasado: false }) : null, d).filter(a => a.title === "Cambio avalado");
+  }
   // Meses a revisar para los recordatorios: el de hoy y el siguiente (en Argentina)
   function mesesRecordatorio(ahora) {
     const d = new Date(ahora - 3 * H), a = d.getUTCFullYear(), m = d.getUTCMonth();
@@ -99,5 +107,5 @@ module.exports = function avisos(cfg) {
       return [{ leg: String(d.id), tag: "adm", title: "El administrador te contestó", body: corto(d.resp.txt) }];
     return [];
   }
-  return { fecha, alCambiar, recordatorio, mesesRecordatorio, alChat, alMensaje };
+  return { avaladoDesde, fecha, alCambiar, recordatorio, mesesRecordatorio, alChat, alMensaje };
 };

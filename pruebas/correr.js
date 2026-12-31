@@ -1985,17 +1985,33 @@ function chequear(nombre, cond, detalle) {
             document.getElementById("closeCambiosDia").click(); return r;
           }, [dR, k, motivo]);
           const ofiD = () => [codDe(s.ida, dR), codDe(s.idb, dR), codDe(s.idc, dR)].join("/");
-          const k2 = await AD.evaluate(([s, d, k1]) => Object.keys(pedidosDocs).find(k => { const a = pedidosDocs[k];
+          let k2 = await AD.evaluate(([s, d, k1]) => Object.keys(pedidosDocs).find(k => { const a = pedidosDocs[k];
             return k !== k1 && a && a.estado === "acordado" && a.pasado && String(a.id) === s.ida && a.dia === d + 1; }) || "", [s, dR, kAd]);
+          let idT = s.idc, cT = "";   // con quién es el segundo cambio, y qué turno tenía
+          if (!k2) {
+            // No hubo un segundo cambio ese día: la División carga uno de palabra de A con alguien que tenga otro turno
+            const x = await D.evaluate(async ([s, d]) => {
+              const A = people[s.a], ya = ORIGINAL_CODES[s.a][d];
+              const pi = people.findIndex((p, i) => p && p.id != null && i !== s.a && i !== s.b && ORIGINAL_CODES[i][d] && ORIGINAL_CODES[i][d] !== ya && ORIGINAL_CODES[i][d] !== ORIGINAL_CODES[s.b][d]);
+              const T = people[pi], ct = ORIGINAL_CODES[pi][d], k = "palabra_prueba_anular";
+              const doc = { mes: currentMes, dia: d + 1, estado: "acordado", palabra: true, t: Date.now(), id: String(A.id), name: A.name, quiere: ct, ofrece: ya,
+                con: { id: String(T.id), name: T.name, tiene: ct, recibe: ya }, pasado: true, pasadoPor: nombreAutorizante() };
+              await publicarCeldas([{ id: String(A.id), di: d, code: ct }, { id: String(T.id), di: d, code: ya }], 3, tx => tx.set(fbDb.collection(PED_COLLECTION).doc(k), doc));
+              return { k, id: String(T.id), ct };
+            }, [s, dR]);
+            await wait(2000);
+            k2 = x.k; idT = x.id; cT = x.ct;
+            chequear("(anular) el segundo cambio queda en lo oficial", codDe(s.ida, dR) === cT && codDe(idT, dR) === yR, x);
+          }
           if (k2) {
             const antes = ofiD(), mal = await anular(D, kAd, "x");
             chequear("no deja anular un cambio si después se avaló otro con el mismo turno", mal.boton && /No se puede anular/.test(mal.aviso) && mal.estado === "acordado" && ofiD() === antes, mal);
             const no = await anular(D, k2, null);
             chequear("si cancela la pregunta del motivo, no anula nada", no.estado === "acordado" && no.queda && ofiD() === antes, no);
             const si2 = await anular(AD, k2, "Se avaló de más");
-            chequear("el admin anula el segundo: los dos vuelven a lo que tenían antes", si2.estado === "rechazado" && !si2.queda && /anulado/.test(si2.texto) && codDe(s.ida, dR) === yR && codDe(s.idc, dR) !== yR, { si2, ofi: ofiD() });
-            const avC = await C.evaluate(() => calcAvisos().map(x => x.txt).join(" | "));
-            chequear("al compañero le llega que se anuló, con el motivo y sin nombrar al admin", /Se anuló tu cambio[^|]*estaba avalado[^|]*Se avaló de más/.test(avC) && !/admin/i.test(avC), avC);
+            chequear("el admin anula el segundo: los dos vuelven a lo que tenían antes", si2.estado === "rechazado" && !si2.queda && /anulado/.test(si2.texto) && codDe(s.ida, dR) === yR && (cT ? codDe(idT, dR) === cT : codDe(idT, dR) !== yR), { si2, ofi: ofiD() });
+            const avC = await A.evaluate(() => calcAvisos().map(x => x.txt).join(" | "));
+            chequear("a A le llega que se anuló, con el motivo y sin nombrar al admin", /Se anuló tu cambio[^|]*estaba avalado[^|]*Se avaló de más/.test(avC) && !/admin/i.test(avC), avC);
           }
           const si = await anular(D, kAd, "Error de la División");
           await wait(1500);
@@ -2016,8 +2032,9 @@ function chequear(nombre, cond, detalle) {
           // Un autorizado (sin contraparte)
           const kAu = await D.evaluate(() => Object.keys(pedidosDocs).find(k => pedidosDocs[k].estado === "autorizado" && pedidosDocs[k].mes === currentMes) || "");
           if (kAu) {
+            chequear("antes de anularlo, al admin le llegó que la División lo autorizó", await AD.evaluate(() => avisosAdmin().some(x => /\(División\) autorizó/.test(x.txt))));
             const au = await D.evaluate(async k => { const a = pedidosDocs[k], op = window.prompt; window.prompt = () => "No correspondía";
-              const ok = await anularAvalado(k, a); window.prompt = op; return { ok, id: a.id, dia: a.dia, ofrece: a.ofrece, quiere: a.quiere }; }, kAu);
+              const ok = await anularAvalado(k, a); window.prompt = op; return { ok, id: String(a.id), dia: a.dia, ofrece: a.ofrece, quiere: a.quiere }; }, kAu);
             await wait(2000);
             chequear("también se anula un autorizado sin contraparte", au.ok && codDe(au.id, au.dia - 1) === au.ofrece, { au, ofi: codDe(au.id, au.dia - 1) });
             const txAu = await A.evaluate(() => calcAvisos().map(x => x.txt).join(" | "));
@@ -2138,7 +2155,7 @@ function chequear(nombre, cond, detalle) {
       const colB2 = await B.evaluate(() => String(colorMap.T || "").toUpperCase());
       chequear("B ve otra vez el color original", colB2 === rest.orig, colB2);
       const avAdD = await AD.evaluate(() => { revisarAvisos(); return document.getElementById("avisosOverlay").classList.contains("open") ? document.getElementById("avisosList").innerText : ""; });
-      chequear("al admin le llega lo que hizo la División", /\(División\) autorizó/.test(avAdD) && /\(División\) pasó a lo oficial (el|un) cambio/.test(avAdD) && /\(División\) cargó (el|un) cambio de palabra/.test(avAdD) && /\(División\) publicó/.test(avAdD), avAdD);
+      chequear("al admin le llega lo que hizo la División", /\(División\) (autorizó|anuló el cambio avalado)/.test(avAdD) && /\(División\) pasó a lo oficial (el|un) cambio/.test(avAdD) && /\(División\) cargó (el|un) cambio de palabra/.test(avAdD) && /\(División\) publicó/.test(avAdD), avAdD);
       // Un acordado avalado le llega al admin en UN solo aviso, con los dos nombres (a pedido de Guillermo, 8/12)
       const lineasAcu = avAdD.split("\n").filter(l => /\(División\) pasó a lo oficial/.test(l));
       chequear("el acordado avalado llega al admin en un solo aviso, con los dos", lineasAcu.length === 1 && / entre .+ y .+: .+; .+/.test(lineasAcu[0]), lineasAcu);

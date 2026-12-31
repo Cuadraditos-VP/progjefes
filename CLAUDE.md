@@ -211,6 +211,8 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   `avisosPedidos` (al cambiar un `pedidos_*`; textos en `functions/avisos.js`, se prueban con `node functions/probar.js`) y `recordatorioAvalar`
   (cada hora; marca lo mandado en `push_enviados_*`). Antes de mandar mira que el `yo_*` de ese uid siga siendo de ese legajo (si no, borra el token).
   Se sube con `bash functions/subir.sh` en Cloud Shell (pone la región de la base en `functions/region.json`). Reglas: `REGLAS-FIREBASE-AVISOS.md`.
+  **También suena al avalar, rechazar o anular** (a pedido de Guillermo, 31/12): a los dos (o a uno, si se autorizó sin contraparte), con el turno en que queda o el motivo,
+  sin decir quién fue (punto 4 de `alCambiar`). Los cambios de palabra, al cargarlos, no.
   Si se cambia un texto de Novedades de esos avisos, cambiarlo también en `functions/avisos.js` y volver a subir.
   **Numerito en el ícono de la app** (a pedido de Guillermo, 19/12): las novedades sin ver (el globito rojo de Cambios) van al ícono con
   `navigator.setAppBadge` (en iPhone, número con la app instalada y avisos permitidos; en Android, según el celular, un puntito). La app lo pone

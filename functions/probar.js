@@ -21,6 +21,24 @@ ok("pedido de un franco: dice qué francos da a cambio", r.length === 1 && /te p
 r = A.alCambiar("a", null, Object.assign({}, acu, { dirigido: true, quiere: "F", tipo: "franco", dia2: 9, cubre: "T" }));
 ok("pedido de un franco aceptado: dice los dos días", r.length === 1 && /ese día tenés franco y el 9 trabajás T\./.test(r[0].body), r);
 ok("de palabra no avisa", A.alCambiar("a", null, Object.assign({}, acu, { palabra: true })).length === 0);
+// Avalado, rechazado y anulado (31/12)
+const con = x => Object.assign({}, acu, x);
+r = A.alCambiar("a", acu, con({ pasado: true, pasadoPor: "VALE" }));
+ok("avalado: les avisa a los dos, con el turno de cada uno y sin decir quién", r.length === 2 && r[0].leg === "100" && /Nº 7 .*con GOMEZ fue avalado: pasás a N\./.test(r[0].body) &&
+  r[1].leg === "300" && /con ARES fue avalado: pasás a T\./.test(r[1].body) && !/VALE/.test(JSON.stringify(r)), r);
+ok("lo ya avalado no avisa de nuevo", A.alCambiar("a", con({ pasado: true }), con({ pasado: true, num: 8 })).length === 0);
+r = A.alCambiar("a", con({ tipo: "franco", quiere: "F", dia2: 9, cubre: "E" }), con({ tipo: "franco", quiere: "F", dia2: 9, cubre: "E", pasado: true }));
+ok("avalado de franco: dice los dos días", r.length === 2 && /el 5 tenés franco y el 9 trabajás E\./.test(r[0].body) && /el 5 trabajás T y el 9 tenés franco\./.test(r[1].body), r);
+r = A.alCambiar("u", null, { mes: "2026-12", dia: 5, estado: "autorizado", id: "100", name: "ARES", ofrece: "T", quiere: "N", por: { name: "VALE" } });
+ok("autorizado sin contraparte: le avisa al que pidió", r.length === 1 && r[0].leg === "100" && /del .* fue avalado: pasás a N\./.test(r[0].body), r);
+r = A.alCambiar("a", acu, con({ estado: "rechazado", rechazo: { motivo: "falta gente", por: "VALE" } }));
+ok("rechazado: les avisa a los dos con el motivo", r.length === 2 && r.every(x => x.title === "Cambio rechazado" && /fue rechazado: .*Motivo: falta gente/.test(x.body) && !/VALE/.test(x.body)), r);
+const anu = con({ pasado: true, estado: "rechazado", rechazo: { motivo: "error", anulado: 1 } });
+r = A.alCambiar("a", con({ pasado: true }), anu);
+ok("anulado: les avisa a los dos", r.length === 2 && r.every(x => x.title === "Cambio anulado" && /que estaba avalado, fue anulado/.test(x.body)), r);
+ok("lo ya anulado no avisa de nuevo", A.alCambiar("a", anu, Object.assign({}, anu, { num: 8 })).length === 0);
+r = A.alCambiar("mano_1", null, Object.assign({}, anu, { mano: 1, num: undefined }));
+ok("anulado de lo hecho a mano: les avisa a los dos", r.length === 2 && r[0].title === "Cambio anulado", r);
 ok("el numerador no avisa", A.alCambiar("numerador", null, { n: 3 }).length === 0);
 const H = 3600000, dia0 = Date.UTC(2026, 11, 5, 3);
 ok("47 h antes: recordatorio de 48 h a los dos", (x => x && x.h === 48 && x.avisos.length === 2)(A.recordatorio(acu, dia0 - 47 * H)));

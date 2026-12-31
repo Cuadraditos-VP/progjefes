@@ -43,6 +43,23 @@ module.exports = function avisos(cfg) {
           ? " de franco: el " + f + " trabajás " + cod(d.ofrece) + " y el " + d.dia2 + " tenés franco."
           : " del " + f + ": pasás a " + cod(d.con.recibe) + ".") + nro });
     }
+    // 4) Avalado, rechazado o anulado (a pedido de Guillermo, 31/12): a los dos. No dice quién fue
+    const dos = [{ leg: d.id, otro: d.con && d.con.name }].concat(d.con && d.con.id ? [{ leg: d.con.id, otro: d.name, con: true }] : []);
+    const dias = f + (d.tipo === "franco" && d.dia2 ? " y el " + fecha(d.mes, d.dia2) : "");
+    const tu = x => "Tu cambio" + (d.num ? " Nº " + d.num : "") + " del " + dias + (x.otro ? " con " + x.otro : "");
+    const avalado = (d.estado === "acordado" && d.con && !d.palabra && d.pasado && antes && antes.estado === "acordado" && !antes.pasado) ||
+      (d.estado === "autorizado" && !d.palabra && (!antes || antes.estado !== "autorizado"));
+    if (avalado) dos.forEach(x => out.push({ leg: x.leg, tag: docId, title: "Cambio avalado",
+      body: tu(x) + " fue avalado: " + (d.tipo === "franco" && d.dia2
+        ? (x.con ? "el " + d.dia + " trabajás " + cod(d.ofrece) + " y el " + d.dia2 + " tenés franco."
+                 : "el " + d.dia + " tenés franco y el " + d.dia2 + " trabajás " + cod(d.cubre) + ".")
+        : "pasás a " + cod(x.con ? d.con.recibe : d.quiere) + ".") }));
+    // Lo hecho a mano no tenía pedido: al anularlo se crea uno ya anulado (mano: 1)
+    if (d.estado === "rechazado" && (antes ? antes.estado !== "rechazado" : d.mano)) {
+      const r = d.rechazo || {}, motivo = String(r.motivo || "").trim();
+      dos.forEach(x => out.push({ leg: x.leg, tag: docId, title: r.anulado ? "Cambio anulado" : "Cambio rechazado",
+        body: tu(x) + (r.anulado ? ", que estaba avalado, fue anulado" : " fue rechazado") + ": volvés a tu turno de antes." + (motivo ? " Motivo: " + motivo : "") }));
+    }
     return out;
   }
   // Recordatorio: cambio acordado sin avalar, 48 h y 24 h antes del día (a las 0 h de Argentina). null si no toca

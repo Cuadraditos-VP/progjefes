@@ -9098,6 +9098,19 @@
     function sePuedeAnular(a) {
       return !!a && puedeAutorizar() && !divSinCambios() && (a.estado === "autorizado" || (a.estado === "acordado" && !!a.con && !!a.pasado));
     }
+    // Botón "Anular" para Acordados y el cuadro del turno ("despues": qué redibujar)
+    function botonAnular(k, a, despues) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ped-act sec bt-anular"; b.textContent = "Anular";
+      b.addEventListener("click", async () => {
+        if (b.disabled) return;
+        b.disabled = true;
+        const ok = await anularAvalado(k, pedidosDocs[k] || a);
+        b.disabled = false;
+        if (ok && despues) despues();
+      });
+      return b;
+    }
     // A qué turno vuelve cada casillero, mirando el doc oficial del mes (d). Si alguno se volvió a cambiar después, tira error:
     // anular este desharía también el cambio de después.
     function vueltasDeAnular(k, a, d) {
@@ -9362,6 +9375,7 @@
           const tb = document.createElement("span");
           tb.style.cssText = "display:flex;gap:6px";
           if (puedeAutorizar() && a.estado === "autorizado") tb.appendChild(botonTicket(k, a));
+          if (sePuedeAnular(a)) tb.appendChild(botonAnular(k, a));
           row.querySelector(".acu-top").appendChild(tb);
           if (currentUser === "ADMIN") {
             const del = document.createElement("button");
@@ -9422,6 +9436,7 @@
           tb.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end";
           if (soyDivision()) tb.appendChild(botonTicket(k, a));
           if (soyDivision() && !a.pasado) tb.appendChild(botonRechazar());
+          if (sePuedeAnular(a)) tb.appendChild(botonAnular(k, a));   // (a pedido de Guillermo, 31/12)
           tb.appendChild(bo);
           row.querySelector(".acu-top").appendChild(tb);
           list.appendChild(row);
@@ -9457,6 +9472,7 @@
         btns.appendChild(botonTicket(k, a)); if (!a.pasado) btns.appendChild(botonRechazar()); btns.appendChild(b);
         // Eliminar solo cuando ya está en lo oficial (a pedido de Guillermo, 5/12): antes de avalarlo se confundía con Rechazar
         // y el cambio quedaba en el limbo (cargado en los dos celulares, sin acuerdo para avalar). Para decir que no: Rechazar.
+        if (yaOfi && sePuedeAnular(a)) btns.appendChild(botonAnular(k, a));
         if (yaOfi) btns.appendChild(del);
         row.querySelector(".acu-top").appendChild(btns);
         list.appendChild(row);

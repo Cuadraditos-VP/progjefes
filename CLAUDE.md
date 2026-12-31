@@ -305,6 +305,7 @@ prueba (y copiala a la gemela). `pruebas/` es igual en las dos apps: mantenelo i
   llega "La División anuló tu cambio…, que estaba avalado" (si fue el admin, "Se anuló…"); al admin, quién fue. Queda `estado: "rechazado"` con
   `rechazo = {motivo, por, t, anulado: 1, era}` (`esAnulado`, `estadoAntesDeAnular`) y en Acordados "✗ Anulado". No deja si después se volvió a cambiar alguno de
   esos turnos o si alguno ya acordó otro cambio con ese turno (dice por qué). Lo publicado a mano no tiene Anular. No necesita reglas nuevas.
+  El mismo botón está en Acordados (`botonAnular`, `bt-anular`) (también al tocar la celda en la vista D, que abre Acordados).
 - **Compartir el almanaque** (a pedido de Guillermo, 13/12): solo el propio; el admin, el de cualquiera; la División, no (`btnShareCal`).
   **"Ver mes"** solo en el celular: en la PC (≥760px con mouse) no se ve y del día se sale con Escape.
 - **Pedir cambio desde el cuadro del turno**: al tocar un turno propio (no pasado, no LIC) aparece arriba "⇄ Pedir cambio el N"

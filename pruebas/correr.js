@@ -1971,18 +1971,22 @@ function chequear(nombre, cond, detalle) {
           chequear("y el primero sigue resuelto (no vuelve a \"Falta avalar\")", r2.ofi && !r2.falta && !Number(r2.acu), r2);
         }
         // Anular un cambio avalado desde "Cambios del día" (a pedido de Guillermo, 31/12)
-        if (html.includes("cd-anular")) {
+        if (html.includes("function anularAvalado")) {
           const anular = (pg, k, motivo) => pg.evaluate(async ([d, k, motivo]) => {
-            abrirCambiosDia(d);
-            const b = [...document.querySelectorAll("#cambiosDiaLista .cd-anular")].find(x => x.dataset.k === k);
+            // En máquinas no hay "Cambios del día": se anula desde Acordados
+            const hayCd = typeof abrirCambiosDia === "function", lista = document.getElementById(hayCd ? "cambiosDiaLista" : "acuerdosList");
+            const bots = () => hayCd ? [...lista.querySelectorAll(".cd-anular")].filter(x => x.dataset.k === k) : [...lista.querySelectorAll(".bt-anular")];
+            if (hayCd) abrirCambiosDia(d); else { acuFiltro = { keys: [k], txt: "prueba" }; renderAcuerdos(); }
+            const b = bots()[0];
             const op = window.prompt, oa = window.alert; let aviso = "", pregunta = "";
             window.prompt = t => { pregunta = t; return motivo; }; window.alert = t => { aviso = t; };
             if (b) b.click();
             await new Promise(r => setTimeout(r, 3000));
             window.prompt = op; window.alert = oa;
-            const r = { boton: !!b, aviso, pregunta, texto: document.getElementById("cambiosDiaLista").innerText, estado: pedidosDocs[k].estado,
-              queda: [...document.querySelectorAll("#cambiosDiaLista .cd-anular")].some(x => x.dataset.k === k) };
-            document.getElementById("closeCambiosDia").click(); return r;
+            const r = { boton: !!b, aviso, pregunta, texto: lista.textContent, estado: pedidosDocs[k].estado,
+              queda: bots().length > 0 };
+            if (hayCd) document.getElementById("closeCambiosDia").click(); else { acuFiltro = null; renderAcuerdos(); }
+            return r;
           }, [dR, k, motivo]);
           const ofiD = () => [codDe(s.ida, dR), codDe(s.idb, dR), codDe(s.idc, dR)].join("/");
           let k2 = await AD.evaluate(([s, d, k1]) => Object.keys(pedidosDocs).find(k => { const a = pedidosDocs[k];
@@ -2009,9 +2013,15 @@ function chequear(nombre, cond, detalle) {
             const no = await anular(D, k2, null);
             chequear("si cancela la pregunta del motivo, no anula nada", no.estado === "acordado" && no.queda && ofiD() === antes, no);
             const si2 = await anular(AD, k2, "Se avaló de más");
-            chequear("el admin anula el segundo: los dos vuelven a lo que tenían antes", si2.estado === "rechazado" && !si2.queda && /anulado/.test(si2.texto) && codDe(s.ida, dR) === yR && (cT ? codDe(idT, dR) === cT : codDe(idT, dR) !== yR), { si2, ofi: ofiD() });
+            chequear("el admin anula el segundo: los dos vuelven a lo que tenían antes", si2.estado === "rechazado" && !si2.queda && /anulado/i.test(si2.texto) && codDe(s.ida, dR) === yR && (cT ? codDe(idT, dR) === cT : codDe(idT, dR) !== yR), { si2, ofi: ofiD() });
             const avC = await A.evaluate(() => calcAvisos().map(x => x.txt).join(" | "));
             chequear("a A le llega que se anuló, con el motivo y sin nombrar al admin", /Se anuló tu cambio[^|]*estaba avalado[^|]*Se avaló de más/.test(avC) && !/admin/i.test(avC), avC);
+          }
+          const botAn = pg => pg.evaluate(() => { acuFiltro = null; renderAcuerdos(); return document.querySelectorAll("#acuerdosList .bt-anular").length; });
+          chequear("en Acordados, la División y el admin tienen Anular en lo avalado; un empleado no", await botAn(D) > 0 && await botAn(AD) > 0 && await botAn(A) === 0);
+          if (html.includes("function ponerBotonesAcuerdo")) {
+            const enCuadro = await D.evaluate(([s, d]) => { openShiftPicker(s.b, d); const n = document.querySelectorAll("#shiftIni .bt-anular").length; closeShiftPicker(); return n; }, [s, dR]);
+            chequear("en el cuadro del turno de la D también está Anular", enCuadro === 1, enCuadro);
           }
           const si = await anular(D, kAd, "Error de la División");
           await wait(1500);
@@ -2034,7 +2044,11 @@ function chequear(nombre, cond, detalle) {
           if (kAu) {
             chequear("antes de anularlo, al admin le llegó que la División lo autorizó", await AD.evaluate(() => avisosAdmin().some(x => /\(División\) autorizó/.test(x.txt))));
             const au = await D.evaluate(async k => { const a = pedidosDocs[k], op = window.prompt; window.prompt = () => "No correspondía";
-              const ok = await anularAvalado(k, a); window.prompt = op; return { ok, id: String(a.id), dia: a.dia, ofrece: a.ofrece, quiere: a.quiere }; }, kAu);
+              // Con el botón de Acordados
+              acuFiltro = { keys: [k], txt: "prueba" }; renderAcuerdos();
+              const bt = document.querySelector("#acuerdosList .bt-anular"); if (bt) bt.click();
+              await new Promise(r => setTimeout(r, 2500));
+              const ok = !!bt && pedidosDocs[k].estado === "rechazado"; acuFiltro = null; renderAcuerdos(); window.prompt = op; return { ok, id: String(a.id), dia: a.dia, ofrece: a.ofrece, quiere: a.quiere }; }, kAu);
             await wait(2000);
             chequear("también se anula un autorizado sin contraparte", au.ok && codDe(au.id, au.dia - 1) === au.ofrece, { au, ofi: codDe(au.id, au.dia - 1) });
             const txAu = await A.evaluate(() => calcAvisos().map(x => x.txt).join(" | "));
